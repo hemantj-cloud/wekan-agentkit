@@ -5,9 +5,10 @@ import { eq, sql } from 'drizzle-orm';
 import { MeResponse, PutDraftRequest, SaveRequest, SiteReadRequest, hostOf } from '@agentkit/domain';
 import type { Db } from './db/client';
 import { users, workspaces } from './db/schema';
-import { HttpError, badRequest } from './errors';
+import { HttpError, badRequest, notFound, unauthorized } from './errors';
 import { ensureSession, endSession, readSession, rotateSession, sweepExpired, userFor } from './auth/session';
 import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from './auth/google';
+import { loadWorkspace } from './services/workspace';
 import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
@@ -152,6 +153,16 @@ export function buildServer(deps: Deps) {
     const body = SaveRequest.parse(req.body);
     const session = await sessionOf(req, reply);
     return saveOnboarding(db, session, await userFor(db, session), body);
+  });
+
+  /* ---------- workspace ---------- */
+  app.get('/api/workspace', async (req) => {
+    const user = await userFor(db, await readSession(db, req));
+    if (!user) throw unauthorized();
+    const [ws] = await db.select().from(workspaces).where(eq(workspaces.ownerUserId, user.id));
+    if (!ws) throw notFound('You don’t have a workspace yet.');
+    const state = await loadWorkspace(db, ws.id);
+    return { workspace: { ...state, id: ws.id, owner: ws.owner } };
   });
 
   return app;

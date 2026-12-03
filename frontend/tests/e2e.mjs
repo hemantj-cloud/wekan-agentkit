@@ -1,0 +1,114 @@
+/*
+ * End-to-end onboarding run against the local stack (frontend :5180 → backend :3100 → Neon agentkit DB).
+ * Usage: BASE=http://localhost:5180 SITE=stripe.com node tests/e2e.mjs
+ * Optional: SESSION_COOKIE=<wk_sid value> to finish the save step as a signed-in user.
+ */
+import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const SIGNIN = process.env.E2E_SIGNIN === '1';
+
+const BASE = process.env.BASE ?? 'http://localhost:5180';
+const SITE = process.env.SITE ?? 'stripe.com';
+const OUT = process.env.OUT ?? 'test-results';
+mkdirSync(OUT, { recursive: true });
+const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+const browser = await chromium.launch({ executablePath: chrome, headless: true });
+const failures = [];
+const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) failures.push(what); };
+
+async function overflow(page) {
+  return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+}
+
+for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+
+  await page.goto(BASE + '/');
+  await page.getByLabel('Client name').fill('Test Client ' + label);
+  await page.getByLabel('Client website').fill(SITE);
+  check(!(await page.content()).includes('Fill demo data'), label + ': no Fill demo data on the client step');
+  await page.screenshot({ path: `${OUT}/${label}-01-client.png` });
+  await page.getByRole('button', { name: /Find opportunities/ }).click();
+  await page.waitForURL(/\/start\/reading/);
+  await page.screenshot({ path: `${OUT}/${label}-02-reading.png` });
+  await page.waitForURL(/\/start\/questions/, { timeout: 30_000 }).catch(async () => {
+    // A failed read offers questions instead.
+    await page.getByRole('button', { name: /Answer a few questions/ }).click();
+  });
+  await page.waitForURL(/\/start\/questions/);
+  check(!(await overflow(page)), label + ': questions has no horizontal overflow');
+  await page.screenshot({ path: `${OUT}/${label}-03-questions.png` });
+
+  for (let i = 0; i < 3 && /questions/.test(page.url()); i++) {
+    await page.locator('.q-option[role=radio]').first().click();
+    await page.locator('.step-dock').getByRole('button', { name: /Continue/ }).click();
+    await page.waitForTimeout(400);
+  }
+  await page.waitForURL(/\/start\/extra/);
+  await page.getByRole('textbox').first().fill('They miss calls when the team is busy.');
+  await page.screenshot({ path: `${OUT}/${label}-04-extra.png` });
+  await page.locator('.step-dock').getByRole('button', { name: /See opportunities/ }).click();
+  await page.waitForURL(/\/start\/opportunities/);
+  await page.waitForTimeout(3000);
+  check(!(await overflow(page)), label + ': opportunities has no horizontal overflow');
+  await page.screenshot({ path: `${OUT}/${label}-05-opportunities.png`, fullPage: true });
+
+  // Refresh keeps progress (server-side draft).
+  await page.reload();
+  await page.waitForURL(/\/start\/opportunities/);
+  check(true, label + ': refresh stays on opportunities');
+
+  // Pick the first solution and continue to preview → economics → save.
+  const dockBtn = page.locator('.step-dock button.btn-primary');
+  for (let i = 0; i < 6 && !/\/start\/save/.test(page.url()); i++) {
+    if (await dockBtn.count()) { await dockBtn.last().click({ timeout: 5000 }).catch(() => {}); }
+    else { const p = page.locator('main button.btn-primary').first(); await p.click({ timeout: 5000 }).catch(() => {}); }
+    await page.waitForTimeout(1500);
+  }
+  check(/\/start\/save/.test(page.url()), label + ': reached the save step (' + page.url() + ')');
+  await page.screenshot({ path: `${OUT}/${label}-06-save.png` });
+  await page.getByRole('button', { name: /Continue building and selling/ }).click();
+  await page.waitForTimeout(500);
+  const g = page.getByRole('button', { name: /Continue with Google/ });
+  check(await g.isVisible(), label + ': save asks for Google sign-in');
+  await page.screenshot({ path: `${OUT}/${label}-07-signin.png` });
+  if (SIGNIN && label === 'desktop') {
+    const sid = (await context.cookies()).find(c => c.name === 'wk_sid')?.value;
+    execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', sid], { cwd: '../backend' });
+    await page.goto(BASE + '/start/save');
+    await page.getByRole('button', { name: /Continue building and selling/ }).click();
+    await page.getByLabel('Agency name').fill('E2E Studio');
+    await page.getByRole('button', { name: /Create my workspace/ }).click();
+    await page.waitForURL(/\/home/, { timeout: 20_000 });
+    await page.waitForTimeout(2500);
+    const text = await page.locator('main').innerText();
+    check(/E2E Studio/.test(text) && /Test Client desktop/.test(text), 'save: workspace, client and solution loaded from the database');
+    await page.screenshot({ path: `${OUT}/${label}-08-home.png` });
+    execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', '--cleanup'], { cwd: '../backend' });
+  }
+  check(errors.length === 0, label + ': no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+  await context.close();
+}
+
+// Share page: public, no economics.
+{
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(BASE + '/share/leads?n=Corner%20Bakery&h=cornerbakery.com&k=general');
+  await page.waitForTimeout(1500);
+  const text = await page.locator('body').innerText();
+  check(/Interactive demo for Corner Bakery/.test(text), 'share: shows the client name');
+  check(!/margin|profit|hourly rate|per hour|setup price/i.test(text), 'share: no economics on the client-facing page');
+  await page.screenshot({ path: `${OUT}/share.png` });
+  await page.goto(BASE + '/share/nope');
+  check(/isn’t valid/.test(await page.locator('body').innerText()), 'share: invalid template message');
+}
+
+await browser.close();
+if (failures.length) { console.error('\n' + failures.length + ' check(s) failed'); process.exit(1); }
+console.log('\nall checks passed');

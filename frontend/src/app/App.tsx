@@ -1,0 +1,45 @@
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthProvider } from '../auth/AuthProvider';
+import { StatusProvider } from './status';
+import { Shell } from './Shell';
+import { OnboardingRoute } from './OnboardingRoute';
+import { SharePage } from './SharePage';
+import { Landing } from './Landing';
+import { ErrorBoundary } from './ErrorBoundary';
+import { PRODUCT_NAME } from '../brand';
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [pathname]);
+  return null;
+}
+
+function NotFound() {
+  return <main className="page" id="main" tabIndex={-1}><h1>Page not found</h1><p className="lede">This link doesn’t match anything here.</p><a className="btn-primary" href="/">Go to the start</a></main>;
+}
+
+export function App() {
+  useEffect(() => { document.title = PRODUCT_NAME; }, []);
+  return <BrowserRouter>
+    <AuthProvider>
+      <ScrollToTop/>
+      <Routes>
+        <Route path="/share/:templateId" element={<Shell publicPage><ErrorBoundary><SharePage/></ErrorBoundary></Shell>}/>
+        <Route path="*" element={<Shell><StatusProvider><ErrorBoundary><AppRoutes/></ErrorBoundary></StatusProvider></Shell>}/>
+      </Routes>
+    </AuthProvider>
+  </BrowserRouter>;
+}
+
+function AppRoutes() {
+  return <Routes>
+    <Route path="/" element={<OnboardingRoute/>}/>
+    <Route path="/start" element={<OnboardingRoute/>}/>
+    <Route path="/start/:step" element={<OnboardingRoute/>}/>
+    <Route path="/home" element={<Landing/>}/>
+    <Route path="/solutions/*" element={<Navigate to="/home" replace/>}/>
+    <Route path="/clients/*" element={<Navigate to="/home" replace/>}/>
+    <Route path="*" element={<NotFound/>}/>
+  </Routes>;
+}

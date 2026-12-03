@@ -12,7 +12,7 @@ export function testEnv(): Env {
   return {
     NODE_ENV: 'test', PORT: 0, DATABASE_URL: process.env.TEST_DATABASE_URL!,
     SESSION_SECRET: 'test-secret-'.padEnd(64, 'x'), GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret',
-    GOOGLE_REDIRECT_URI: 'http://localhost:5173/api/auth/google/callback', PUBLIC_APP_URL: 'http://localhost:5173',
+    GOOGLE_REDIRECT_URI: 'http://localhost:5180/api/auth/google/callback', PUBLIC_APP_URL: 'http://localhost:5180',
   };
 }
 
