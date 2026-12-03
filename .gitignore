@@ -9,3 +9,4 @@ playwright-report
 .test-build
 *.log
 .DS_Store
+.deploy

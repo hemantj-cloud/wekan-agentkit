@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## This repo and its two reference folders
 
-`agentkit/` is the only project repo. All new code, assets and docs go here. It starts empty: no stack, scripts or tests exist yet. When you scaffold something, add its real commands to a **Commands** section in this file. Don't write commands here before they exist.
+`agentkit/` is the only project repo. All new code, assets and docs go here. When you add a script, add it to **Commands** below. The migration plan and progress tracker live in `../docs/screens_and_routes/` (start at its README).
 
 Two sibling folders are **read-only references**. Copy what you need into `agentkit/` and adapt it. Never edit them, import from them, or symlink to them, and don't add build or runtime dependencies on them.
 
@@ -14,6 +14,38 @@ Two sibling folders are **read-only references**. Copy what you need into `agent
 | `../persona-ai` | An older product (creator AI personas): a Next.js frontend, a Fastify + Neon backend and a NitroStack MCP service. | Backend modules and integrations that make the prototype's simulated parts real. |
 
 Each reference has its own CLAUDE.md (`../Ui-inspiration/CLAUDE.md`, `../persona-ai/CLAUDE.md`) with a code map. Read the relevant one before porting from it.
+
+## Commands
+
+Run from `agentkit/` unless noted. Node 20+ (developed on 24).
+
+```bash
+npm install                      # all workspaces: packages/domain, backend, frontend
+npm run dev                      # API on :3100 (tsx watch) + web on :5180 (Vite, proxies /api → :3100)
+npm run typecheck                # domain, backend, frontend
+npm test                         # domain (vitest), backend (vitest against the agentkit_test Neon DB), frontend
+npm run build                    # backend esbuild bundle (dist/ + .deploy/) and frontend vite build
+npm run db:generate              # drizzle-kit: new SQL migration from backend/src/db/schema.ts
+npm run db:migrate               # apply migrations to the agentkit DB
+cd backend && npx tsx --env-file=.env scripts/migrate.ts --test   # apply migrations to agentkit_test
+cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome onboarding e2e (BASE=… to target prod, E2E_SIGNIN=1 locally to test save)
+```
+
+Single test: `cd backend && npx vitest run test/onboarding.test.ts -t "stage guard"`.
+
+Port 5173 is left free for the prototype's own dev server.
+
+### Deploy (Vercel, team hemant-defe)
+
+- API: `cd backend && npm run build && cd .deploy && vercel deploy --prod` → https://wekan-agentkit-api.vercel.app
+- Web: `cd frontend && VITE_PUBLIC_APP_URL=https://wekan-agentkit.vercel.app npx vite build && node scripts/prepare-deploy.mjs && cd .deploy && vercel deploy --prod` → https://wekan-agentkit.vercel.app (rewrites `/api/*` to the API so cookies are first-party)
+- Migrations are run from the CLI (`npm run db:migrate`), never on cold start.
+
+### Layout
+
+- `packages/domain`: product rules ported from the prototype (no sample data) plus zod API schemas. No I/O.
+- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping, rate limit), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
+- `frontend/src`: `app/` (router, shell, OnboardingRoute, share page), `api/`, `auth/`, `screens/` (ported prototype components), `styles/`.
 
 ## Product (as defined by Ui-inspiration)
 
