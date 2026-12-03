@@ -1,0 +1,113 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## This repo and its two reference folders
+
+`agentkit/` is the only project repo. All new code, assets and docs go here. It starts empty: no stack, scripts or tests exist yet. When you scaffold something, add its real commands to a **Commands** section in this file. Don't write commands here before they exist.
+
+Two sibling folders are **read-only references**. Copy what you need into `agentkit/` and adapt it. Never edit them, import from them, or symlink to them, and don't add build or runtime dependencies on them.
+
+| Folder | What it is | What to take from it |
+|---|---|---|
+| `../Ui-inspiration` | The UI developer's React 18 + Vite prototype ("WeKan AI Kit"). Everything in it is local and simulated. | UI, screens, user flows, product rules, design tokens and all media/brand assets. |
+| `../persona-ai` | An older product (creator AI personas): a Next.js frontend, a Fastify + Neon backend and a NitroStack MCP service. | Backend modules and integrations that make the prototype's simulated parts real. |
+
+Each reference has its own CLAUDE.md (`../Ui-inspiration/CLAUDE.md`, `../persona-ai/CLAUDE.md`) with a code map. Read the relevant one before porting from it.
+
+## Product (as defined by Ui-inspiration)
+
+AgentKit helps an agency founder find which AI solutions to sell each client, demo them, work out the economics, then build, test, deploy and maintain them. Solutions run as MCP servers hosted on NitroStack. The product answers five founder questions:
+
+| Question | Surface |
+|---|---|
+| What can I sell? | Onboarding opportunities, Clients, client detail |
+| How can I sell it? | Opportunity page: problem, diagram, interactive demo with execution canvas, walkthrough, Q&A, share link |
+| How much can I make? | Economics calculator, Home, Billing |
+| How can I build it? | Build, Test |
+| How can I ship it? | Deploy, Maintain |
+
+- **Onboarding flow:** client (name + website) → reading the homepage → 1–3 adaptive questions → anything else → opportunities → preview → economics → save. Sign-in comes at the save step, after the founder has seen value.
+- **Workspace:** Home · Clients · Templates · Active solutions · Billing.
+- **Solution lifecycle:** Economics → Build → Test → Preview → Deploy → Verify → Maintain.
+- **Out of scope:** proposals, pitch decks, agreements and negotiation are deliberately not in the app. The client says yes outside it, and the founder clicks "Client said yes: start building".
+
+### Which Ui-inspiration docs are current
+
+- **Current:** `README.md`, `CLAUDE.md`, `DESIGN.md`, `docs/PRODUCT_TRANSFORMATION.md` (v9: architecture, routes, business rules, research basis).
+- **Older iterations, ideas only:** `DESIGN_RULES.md` (NitroStack-blue palette), `docs/JOURNEY.md` and `docs/DECISIONS.md` (proposal/agreement stages, CRM-style navigation), `QA_ACCEPTANCE.md` and `docs/WEKAN_AWL_DEMO.md` (AWL demo scenario). Where they conflict with the current docs, the current docs win. The non-conflicting rules still apply, for example DESIGN_RULES' anti-slop list, the visual-to-information mapping, and "client-facing views never show agency cost or margin".
+- **Visual reference:** screenshots in `review/v8`, `review/v9` and `review/awl` show the intended rendered result.
+
+### Domain logic to port (`../Ui-inspiration/src/product/`)
+
+These modules hold the product rules. The screens only read them and never duplicate their logic. Keep that split in agentkit.
+
+- `catalogue.ts`: the seven template definitions. This is the single source of truth for capabilities, integrations, value model and build/maintenance steps.
+- `pricing.ts`: economics, published vs illustrative rates.
+- `discovery.ts`: evidence-based ranking. A score of 3 or more is a match and 5 or more is strong; with no evidence there is no recommendation.
+- `intake.ts`: the adaptive questions.
+- `conversation.ts`: demo scripts and traces.
+- `advisor.ts`: the scripted helper.
+- `model.ts`: records, the test runner, fingerprinting, the deployment state machine and health.
+- `billing.ts`: ledgers.
+- `samples.ts`: Fill demo data.
+- `suite.ts`: scenario tests.
+- `server/site-reader.mjs`: homepage reader with SSRF guards.
+
+`docs/PRODUCT_TRANSFORMATION.md` "Key rules" has the exact rules for discovery, economics, test fingerprints, deployment resume and billing.
+
+### Product invariants
+
+- Keep real, estimated, fictional and simulated data separate and labelled. Honesty labels (simulated, fictional, estimate, recorded simulation) are content: don't remove them to tidy a screen. When a simulated piece becomes real, remove its label only then.
+- Test results are bound to a configuration fingerprint. Price edits don't invalidate them; capability, connection or model changes do. Every critical test must pass before Deploy unlocks.
+- Billing counts only verified live releases.
+- Client-facing views (share/demo pages) never show agency cost, profit, margin, rates or hours.
+- Time shown to users is measured, never invented. No invented facts, logos, testimonials or adoption numbers.
+
+## Design system
+
+`../Ui-inspiration/DESIGN.md` is binding for every frontend change. Tokens are in the `v16`/`v17`/`v18` blocks at the end of `src/product/wekan.css`. Port them as the token layer and extend them rather than adding one-off values. Key rules:
+
+- **Primary action:** the red-orange `--cta` (#CF3F14) is reserved for the primary action, one per screen. It is full-width in forms and bottom-right in the floating `<Dock>` for sequential steps.
+- **Brand gradient:** `--grad` is for small marks only, never on buttons or large surfaces.
+- **Layout:** no cards inside cards. Chats have a fixed height, and async content reserves its final space.
+- **Motion:** 150–250ms using transform/opacity, disabled under `prefers-reduced-motion`.
+- **Diagrams:** the solution diagram and the execution trace share one canvas look (the `v18` block).
+- **Verification:** check every changed screen at 1440×900 and 390×844 with no horizontal overflow.
+
+The anti-slop skill in `../persona-ai/.agents/skills/anti-ui-slop` covers the same ground if you want a review gate.
+
+## Assets to copy from `../Ui-inspiration/public/`
+
+| Path | Contents |
+|---|---|
+| `fonts/geist-latin.woff2` (+ `geist-OFL.txt`) | Geist, the only typeface. Keep the OFL licence file next to it. |
+| `brand/wekan.svg`, `brand/awl.png` | Wordmark and the AWL demo-client logo. |
+| `brand/integrations/*.svg` | 15 integration logos (Claude, Gmail, Google Calendar/Drive/Sheets, HubSpot, Shopify, Slack, WhatsApp, Zendesk, Odoo, Calendly, MySQL, PostgreSQL, Google). Logos must never imply a live connection. |
+| `walkthroughs/*.webm` + `*.jpg` | About 24 MB of template walkthrough videos with poster frames. `src/product/walkthroughs.ts` holds each clip's measured start and length. |
+
+- **No audio files exist.** The walkthrough videos have no audio track.
+- **Walkthrough videos are recordings of the simulated demo,** made by `scripts/record-walkthroughs.mjs` (Playwright + Chrome against the dev server). When agentkit's demo for a template changes, port that script and re-record rather than reusing stale clips. Keep the "Recorded simulation · sample data" label.
+
+## Backend modules to migrate from `../persona-ai`
+
+What the prototype simulates, persona-ai partly implements for real:
+
+| Prototype need | persona-ai source |
+|---|---|
+| Real sign-in (prototype simulates Google) | `backend/src/auth/` (NitroCloud JWT guard, `mcp_live_` API-key guard), `frontend/src/middleware.ts`, Google/GitHub callback routing in `backend/src/server.ts` |
+| Database | `backend/src/db/` (Drizzle on Neon via `@neondatabase/serverless`), `neon.ts` branch config |
+| Knowledge / context ingestion and search | `backend/src/services/rag/` (connectors, chunker, embeddings, retrieval, per-tenant scoping) |
+| Website reading at scale | `backend/src/adapters/crawler/` (Crawl4AI client + `ssrf.ts`). Unify it with the prototype's `site-reader.mjs` guards rather than keeping two. |
+| Integrations | `backend/src/adapters/calendar/google-calendar.driver.ts`, `routes/integrations.routes.ts`, Drive/GitHub connectors |
+| Email | `backend/src/services/email/` + `adapters/email/` (MailerSend, Zoho fallback, BullMQ) |
+| Real deploy of a solution | `backend/src/services/deploy.service.ts`, `utils/mcp-bundler.ts`, `adapters/nitrocloud.adapter.ts` |
+| A template running as an MCP server | `mcp-template/` (`@nitrostack/core` with `CodeModeTransform`, flag-gated controllers that call the backend over HTTP and never touch the DB directly) |
+
+Things to fix rather than copy:
+
+- `persona-ai/backend/src/db/index.ts` and `db/migrate.ts` hardcode a Neon connection string with its password as a fallback, and `auth/jwt-auth.guard.ts` has a default `JWT_SECRET`. Require these from the environment instead.
+- persona-ai's queues fall back to inline execution when Redis is missing. Keep that behaviour if you port them.
+- Auth callbacks redirect to NitroCloud at a hardcoded `http://localhost:4000`. Make it configurable.
+- Migrations there are hand-written SQL kept in sync with the Drizzle schema by hand. Prefer generated migrations here.
+- persona-ai's domain is creators, personas and visitors. Port the infrastructure, not that data model. AgentKit's model is agency → clients → opportunities/solutions → releases (see `model.ts`).
