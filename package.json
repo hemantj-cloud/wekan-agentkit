@@ -1,0 +1,19 @@
+{
+  "name": "agentkit",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "backend", "frontend"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "typecheck": "npm run typecheck -w packages/domain && npm run typecheck -w backend && npm run typecheck -w frontend",
+    "test": "npm test -w packages/domain && npm test -w backend && npm test -w frontend",
+    "test:e2e": "npm run test:e2e -w frontend",
+    "db:generate": "npm run db:generate -w backend",
+    "db:migrate": "npm run db:migrate -w backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "5.9.3"
+  }
+}

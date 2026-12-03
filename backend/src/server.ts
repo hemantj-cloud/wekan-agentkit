@@ -1,0 +1,159 @@
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import cookie from '@fastify/cookie';
+import { ZodError } from 'zod';
+import { eq, sql } from 'drizzle-orm';
+import { MeResponse, PutDraftRequest, SaveRequest, SiteReadRequest, hostOf } from '@agentkit/domain';
+import type { Db } from './db/client';
+import { users, workspaces } from './db/schema';
+import { HttpError, badRequest } from './errors';
+import { ensureSession, endSession, readSession, rotateSession, sweepExpired, userFor } from './auth/session';
+import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from './auth/google';
+import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
+import { limit } from './services/rateLimit';
+import { readSite } from './services/siteReader';
+import type { Env } from './config/env';
+import type { SiteRead } from '@agentkit/domain';
+
+export type Deps = {
+  db: Db;
+  env: Env;
+  /** Injected in tests to avoid real network calls. */
+  readSite?: (url: string) => Promise<SiteRead>;
+  googleFetch?: typeof fetch;
+};
+
+const VERSION = '0.1.0';
+
+export function buildServer(deps: Deps) {
+  const { db, env } = deps;
+  const secure = env.NODE_ENV === 'production';
+  const app = Fastify({
+    logger: env.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] },
+    trustProxy: true,
+    bodyLimit: 1_000_000,
+  });
+  app.register(cookie);
+  // Accept an empty JSON body (e.g. POST /restart) instead of failing with 400.
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    if (!body) return done(null, {});
+    try { done(null, JSON.parse(body as string)); } catch (error) { (error as { statusCode?: number }).statusCode = 400; done(error as Error, undefined); }
+  });
+
+  // CSRF: mutating requests must carry a custom header, which cross-site forms can't send. The cookie is SameSite=Lax as well.
+  app.addHook('onRequest', async (request) => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && request.headers['x-requested-with'] !== 'agentkit') {
+      throw new HttpError(403, 'CSRF', 'Request blocked.');
+    }
+  });
+  app.addHook('onSend', async (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Content-Type-Options', 'nosniff');
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof HttpError) return reply.status(error.status).send({ error: { code: error.code, message: error.message } });
+    if (error instanceof ZodError) return reply.status(400).send({ error: { code: 'INVALID', message: 'Some details were not valid: ' + error.issues.slice(0, 3).map(i => i.path.join('.') + ' ' + i.message).join('; ') } });
+    if ((error as { statusCode?: number }).statusCode && (error as { statusCode: number }).statusCode < 500) {
+      return reply.status((error as { statusCode: number }).statusCode).send({ error: { code: 'BAD_REQUEST', message: error.message } });
+    }
+    request.log.error(error);
+    return reply.status(500).send({ error: { code: 'SERVER_ERROR', message: 'Something went wrong on our side. Try again.' } });
+  });
+  app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Not found.' } }));
+
+  const sessionOf = (req: FastifyRequest, reply: FastifyReply) => ensureSession(db, req, reply, secure);
+  const google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, redirectUri: env.GOOGLE_REDIRECT_URI, secret: env.SESSION_SECRET };
+
+  /* ---------- health ---------- */
+  app.get('/api/health', async () => {
+    let dbState: 'up' | 'down' = 'up';
+    try { await db.execute(sql`select 1`); } catch { dbState = 'down'; }
+    return { ok: dbState === 'up', db: dbState, version: VERSION };
+  });
+
+  /* ---------- auth ---------- */
+  app.get('/api/auth/me', async (req) => {
+    const session = await readSession(db, req);
+    const user = await userFor(db, session);
+    const [ws] = user ? await db.select().from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
+    const open = session ? await findOpenDraft(db, session) : undefined;
+    return MeResponse.parse({
+      user: user ? { id: user.id, email: user.email, name: user.name, picture: user.pictureUrl } : null,
+      workspace: ws ? { id: ws.id, name: ws.name, owner: ws.owner } : null,
+      openDraft: open ? { stage: open.stage, empty: !((open.data as { client?: { name?: string; website?: string } }).client?.name || (open.data as { client?: { website?: string } }).client?.website) } : null,
+    });
+  });
+
+  app.get('/api/auth/google/start', async (req, reply) => {
+    const session = await sessionOf(req, reply);
+    await limit(db, 'auth:' + session.idHash, 20, 60_000);
+    const { url, cookie: value } = authorization(google, safeReturnTo((req.query as { returnTo?: string }).returnTo));
+    reply.setCookie(OAUTH_COOKIE, value, { httpOnly: true, secure, sameSite: 'lax', path: '/api/auth', maxAge: 600 });
+    return reply.redirect(url, 302);
+  });
+
+  app.get('/api/auth/google/callback', async (req, reply) => {
+    const q = req.query as { code?: string; state?: string; error?: string };
+    const state = readState(req.cookies[OAUTH_COOKIE], q.state, env.SESSION_SECRET);
+    reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' });
+    const back = state?.returnTo ?? '/start/save';
+    const fail = (why: string) => reply.redirect(back.split('?')[0] + '?error=' + why, 302);
+    if (q.error) return fail('signin_cancelled');
+    if (!state || !q.code) return fail('signin_failed');
+    try {
+      const profile = await exchange(google, q.code, state.verifier, deps.googleFetch);
+      const [user] = await db.insert(users).values({ googleSub: profile.sub, email: profile.email, name: profile.name, pictureUrl: profile.picture })
+        .onConflictDoUpdate({ target: users.googleSub, set: { email: profile.email, name: profile.name, pictureUrl: profile.picture, lastLoginAt: new Date() } }).returning();
+      const old = await readSession(db, req);
+      await rotateSession(db, reply, old, user.id, secure);
+      if (Math.random() < 0.05) sweepExpired(db).catch(() => {});
+      return reply.redirect(back, 302);
+    } catch (error) {
+      req.log.warn({ err: (error as Error).message }, 'google sign-in failed');
+      return fail('signin_failed');
+    }
+  });
+
+  app.post('/api/auth/logout', async (req, reply) => {
+    await endSession(db, reply, await readSession(db, req));
+    return reply.status(204).send();
+  });
+
+  /* ---------- onboarding ---------- */
+  app.get('/api/onboarding', async (req, reply) => {
+    const session = await sessionOf(req, reply);
+    return { draft: await getOrCreateDraft(db, session) };
+  });
+
+  app.put('/api/onboarding', async (req, reply) => {
+    const body = PutDraftRequest.parse(req.body);
+    const session = await sessionOf(req, reply);
+    return { draft: await putDraft(db, session, body.draft as never, body.activeMsDelta) };
+  });
+
+  app.post('/api/onboarding/restart', async (req, reply) => {
+    const session = await sessionOf(req, reply);
+    return { draft: await restartDraft(db, session) };
+  });
+
+  app.post('/api/onboarding/site-read', async (req, reply) => {
+    const { url } = SiteReadRequest.parse(req.body);
+    const host = hostOf(url);
+    if (!host) throw badRequest('That doesn’t look like a website address.');
+    const session = await sessionOf(req, reply);
+    await limit(db, 'site:' + session.idHash, 10, 60_000);
+    const site = await (deps.readSite ?? readSite)(host);
+    await attachSite(db, session, site, host);
+    return { site };
+  });
+
+  app.post('/api/onboarding/save', async (req, reply) => {
+    const body = SaveRequest.parse(req.body);
+    const session = await sessionOf(req, reply);
+    return saveOnboarding(db, session, await userFor(db, session), body);
+  });
+
+  return app;
+}
+
