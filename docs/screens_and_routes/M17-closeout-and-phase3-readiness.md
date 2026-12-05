@@ -10,8 +10,8 @@ Phase 2 is live. This milestone finishes what M16 left open and removes what wou
 Phase 3 replaces simulations with real deploys, connectors and a live model. These are needed first.
 
 ### A1. CI on a real repository **(you: repo + secrets)**
-- [ ] Create a private GitHub repo, add it as `origin`, push `main`.
-- [ ] Set repository secrets: `TEST_DATABASE_URL` (agentkit_test only) and a CI-only `SESSION_SECRET` (generated, never printed).
+- [x] Create a private GitHub repo, add it as `origin`, push. (`hemantj-cloud/wekan-agentkit`, branch `master`; history scanned for credentials first.)
+- [x] Set repository secrets: `TEST_DATABASE_URL` and a CI-only `SESSION_SECRET` (generated, never printed). CI uses its own `agentkit_ci` database so it never truncates a developer's `agentkit_test` mid-run.
 - [ ] Run `.github/workflows/ci.yml`; fix until green. Add branch protection on `main` requiring CI.
 - Why it blocks: Phase 3 changes deploy, auth tokens and billing paths; every change needs the full suite to run automatically.
 
@@ -37,8 +37,8 @@ Phase 3 replaces simulations with real deploys, connectors and a live model. The
 
 ## B. Finish M16 (not blocking; can run in parallel with A)
 
-- [ ] B1. Cache homepage reads in `site_reads_cache` for 10 minutes, keyed by normalised URL; test hit/miss/expiry. (M04)
-- [ ] B2. Site-reader network tests with a local HTTP server and a DNS stub: redirect to a private IP, 6 s timeout, size cap. (M04)
+- [x] B1. Cache homepage reads in `site_reads_cache` for 10 minutes, keyed by normalised URL; test hit/miss/expiry. (M04)
+- [x] B2. Site-reader network tests with a local HTTP server and a DNS stub: redirect to a private IP, 6 s timeout, size cap. (M04)
 - [ ] B3. Share-page OG/Twitter meta. Crawlers don't run JS, so serve `/share/:templateId` HTML with the template name injected (Vercel rewrite to an API route that returns the built `index.html` with tags). Template name only; never client economics. (M08)
 - [ ] B4. Component tests (vitest + Testing Library, jsdom): onboarding step guard and load/sync error states with a mocked API. (M05)
 - [ ] B5. e2e: a client with no readable site gets the honest empty state (no recommendation). (M06)
@@ -58,3 +58,4 @@ Phase 3 replaces simulations with real deploys, connectors and a live model. The
 |---|---|---|
 | 2026-12-05 | Plan written. Paste-ready PM questions (A4): "1) Phase 3 order: real MCP server per template → real NitroCloud deploy → Google Calendar/Drive → real usage/health → live model in test chat → knowledge ingestion → email → other integrations → invoicing. OK, or should something move up? 2) When a client's solution runs for real, who pays hosting and model usage: the agency (we show it as their cost) or passed through to the client? 3) Before a client signs, may a founder connect the client's live accounts (with the client's consent), or sandbox only? 4) For Google Drive access we need Google's verification (several weeks). Start it now, or launch Calendar first (lighter review)?" | A1, A3, B1 |
 | 2026-12-05 | **A2 decided by the owner:** NitroCloud: reuse persona-ai's API URL/key, **prod** environment. Model provider: persona-ai's OpenRouter key. Google Calendar/Drive: same OAuth client as sign-in. Email: reuse persona-ai's MailerSend settings. Token encryption: a new agentkit key (generated). GitHub: private repo under the signed-in account. ffmpeg: approved. A4 questions sent to the PM via Slack; answers pending. | A1 |
+| 2026-12-05 | A1: repo created and pushed; secrets set. First CI runs failed on a YAML flow-mapping error, then a quoted secret, then tests colliding with a local run on the shared `agentkit_test`; fixed with a separate `agentkit_ci` database (added to the DB guards and `create-databases.ts`). B1: `services/siteCache.ts`, keyed by normalised host, successful reads only (a failure must be retryable), daily sweep removes entries over a day old; 3 tests. B2: `readSite` takes optional `dispatcher`/`timeoutMs` test seams; 8 tests with undici MockAgent and a DNS stub (private redirect, metadata IP, IP literal/port/credentials/file:, mixed public+private DNS, timeout, size cap verified to fail without the cap, redirect limit, connect-time guard). Backend 60 pass. | CI green + branch protection, then B3 |

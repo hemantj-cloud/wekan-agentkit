@@ -35,7 +35,7 @@ export function normalizeHost(raw: string): string {
 
 type LookupCb = (err: NodeJS.ErrnoException | null, address?: string | dns.LookupAddress[], family?: number) => void;
 /** Connect-time lookup: refuses private addresses even if DNS changed since the first check. */
-function guardedLookup(hostname: string, options: dns.LookupOptions, callback: LookupCb) {
+export function guardedLookup(hostname: string, options: dns.LookupOptions, callback: LookupCb) {
   dns.lookup(hostname, { all: true }, (err, addresses) => {
     if (err) return callback(err);
     if (!addresses.length || addresses.some(a => isPrivateAddress(a.address))) return callback(Object.assign(new Error('private'), { code: 'EPRIVATE' }));
@@ -43,6 +43,7 @@ function guardedLookup(hostname: string, options: dns.LookupOptions, callback: L
     callback(null, addresses[0].address, addresses[0].family);
   });
 }
+export const MAX_PAGE = 800_000;
 const agent = new Agent({ connect: { lookup: guardedLookup as never, timeout: 6000 }, headersTimeout: 6000, bodyTimeout: 6000 });
 
 async function assertPublic(host: string) {
@@ -50,13 +51,16 @@ async function assertPublic(host: string) {
   if (!addresses.length || addresses.some(a => isPrivateAddress(a.address))) throw new Error('private');
 }
 
-async function fetchPublic(start: string, limit: number, accept: string) {
+/** Test seams only: production uses the guarded agent and a 6 s timeout. */
+export type ReadOptions = { dispatcher?: Agent | import('undici').Dispatcher; timeoutMs?: number };
+
+async function fetchPublic(start: string, limit: number, accept: string, opts: ReadOptions = {}) {
   let url = new URL(start);
   for (let hop = 0; hop < 5; hop++) {
     if (!normalizeHost(url.href)) throw new Error('blocked');
     await assertPublic(url.hostname);
     const response = await ufetch(url, {
-      redirect: 'manual', signal: AbortSignal.timeout(6000), dispatcher: agent,
+      redirect: 'manual', signal: AbortSignal.timeout(opts.timeoutMs ?? 6000), dispatcher: opts.dispatcher ?? agent,
       headers: { 'User-Agent': 'WeKanAIKit/1.0 (reads one public homepage on request)', Accept: accept },
     });
     const location = response.headers.get('location');
@@ -156,19 +160,19 @@ export function parseProducts(json: unknown, currency?: string) {
 }
 
 /** Reads a homepage. Never throws: failures come back as a `failed` SiteRead with a plain-language reason. */
-export async function readSite(raw: string): Promise<SiteRead> {
+export async function readSite(raw: string, opts: ReadOptions = {}): Promise<SiteRead> {
   const at = new Date().toISOString();
   const host = normalizeHost(raw);
   if (!host) return { status: 'failed', error: 'Enter a public website address, such as example.com.', at };
   try {
-    const page = await fetchPublic('https://' + host + '/', 800_000, 'text/html,application/xhtml+xml');
+    const page = await fetchPublic('https://' + host + '/', MAX_PAGE, 'text/html,application/xhtml+xml', opts);
     const type = page.headers.get('content-type') ?? '';
     if (!/html|text\/plain/i.test(type)) return { status: 'failed', error: 'The homepage didn’t return a readable page.', at };
     const { currency, ...parsed } = parseHomepage(page.text, page.headers);
     const result: SiteRead = { status: 'read', url: page.url, ...parsed, at };
     if (parsed.tech.some(t => t.name === 'Shopify')) {
       try {
-        const feed = await fetchPublic(new URL('/products.json?limit=8', page.url).href, 600_000, 'application/json');
+        const feed = await fetchPublic(new URL('/products.json?limit=8', page.url).href, 600_000, 'application/json', opts);
         const products = parseProducts(JSON.parse(feed.text), currency);
         if (products.length) Object.assign(result, { products, productSource: 'Public product feed on ' + host });
       } catch { /* The product feed is optional; stores may disable it. */ }

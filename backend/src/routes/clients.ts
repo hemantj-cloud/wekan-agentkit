@@ -9,6 +9,7 @@ import { loadWorkspace, mutate, requireWorkspace, workspaceDto, type WorkspaceRo
 import { attachSite, getOrCreateDraft, intakeScope, putDraft, restartDraft, saveIntake } from '../services/onboarding';
 import { limit } from '../services/rateLimit';
 import { readSite } from '../services/siteReader';
+import { cachedRead } from '../services/siteCache';
 
 const needIds = new Set<string>(needs.map(n => n.id));
 const respond = (ws: WorkspaceRow, state: Workspace, extra: { clientId?: string; workId?: string | null; redirect?: string } = {}) => MutationResponse.parse({ ...workspaceDto(ws, state), ...extra });
@@ -23,7 +24,7 @@ const duplicate = (existing: { id: string; name: string }) => new HttpError(409,
 
 export function clientRoutes(app: FastifyInstance, deps: Deps) {
   const { db } = deps;
-  const read = (host: string) => (deps.readSite ?? readSite)(host);
+  const read = (host: string) => cachedRead(db, host, deps.readSite ?? readSite);
   const idOf = (req: FastifyRequest) => (req.params as { id: string }).id;
 
   app.get('/api/clients', async req => {

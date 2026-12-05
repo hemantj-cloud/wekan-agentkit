@@ -20,7 +20,7 @@ export async function setup(overrides: Partial<Deps> = {}) {
   const { db, pool } = createDb(process.env.TEST_DATABASE_URL!);
   await assertAgentkitDatabase(pool);
   const { rows } = await pool.query<{ d: string }>('select current_database() as d');
-  if (rows[0].d !== 'agentkit_test') throw new Error('tests must run against agentkit_test');
+  if (!['agentkit_test', 'agentkit_ci'].includes(rows[0].d)) throw new Error('tests must run against agentkit_test (local) or agentkit_ci (CI)');
   await db.execute(sql`truncate users, sessions, workspaces, onboarding_drafts, clients, work, expenses, site_reads_cache, rate_limits cascade`);
   const app = buildServer({ db, env: testEnv(), readSite: async () => fakeSite(), ...overrides });
   await app.ready();

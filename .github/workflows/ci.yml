@@ -1,5 +1,5 @@
-# CI: typecheck, build, unit tests, backend tests against agentkit_test, and the signed-out e2e.
-# Repository secrets: TEST_DATABASE_URL (the agentkit_test database, never production), SESSION_SECRET (≥ 32 chars).
+# CI: typecheck, build, unit tests, backend tests against agentkit_ci, and the signed-out e2e.
+# Repository secrets: TEST_DATABASE_URL (the agentkit_ci database: CI's own, so it never truncates a developer's agentkit_test mid-run; never production), SESSION_SECRET (≥ 32 chars).
 name: CI
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
   backend:
     needs: check
     runs-on: ubuntu-latest
-    # One run at a time: the tests truncate agentkit_test.
+    # One run at a time: the tests truncate agentkit_ci.
     concurrency: { group: agentkit-test-db }
     env:
       TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Migrate agentkit_test
+      - name: Migrate agentkit_ci
         working-directory: backend
         run: touch .env && npx tsx --env-file=.env scripts/migrate.ts --test
       - run: npm test -w backend

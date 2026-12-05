@@ -30,7 +30,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | # | Feature | Source | Status |
 |---|---|---|---|
 | O1 | Client step (name + website) | Prototype | ✅ M05 |
-| O2 | Homepage reader with SSRF guards | Prototype `site-reader.mjs` + Persona `crawler/ssrf.ts` | ✅ M04 (caching of reads: open, listed in M16) |
+| O2 | Homepage reader with SSRF guards | Prototype `site-reader.mjs` + Persona `crawler/ssrf.ts` | ✅ M04 (reads cached 10 min: M17) |
 | O3 | Adaptive questions (1–3) | Prototype `intake.ts` | ✅ M05 |
 | O4 | Anything else: note, links, text files | Prototype | ✅ M05 (PDF/binary extraction 🧪 Phase 3, Persona `rag/extract.ts`, `ocr.ts`) |
 | O5 | Evidence-based opportunity ranking | Prototype `discovery.ts` | ✅ M06 |

@@ -9,8 +9,8 @@ export function createDb(url: string) {
   return { db: drizzle(pool, { schema }), pool };
 }
 
-/** Refuses to run against any database other than agentkit or agentkit_test (never persona's). */
+/** Refuses to run against any database other than the agentkit databases (never persona's). */
 export async function assertAgentkitDatabase(pool: pg.Pool) {
   const { rows } = await pool.query<{ db: string }>('select current_database() as db');
-  if (!['agentkit', 'agentkit_dev', 'agentkit_test'].includes(rows[0].db)) throw new Error('Refusing to use database "' + rows[0].db + '": agentkit only uses the agentkit databases.');
+  if (!['agentkit', 'agentkit_dev', 'agentkit_test', 'agentkit_ci'].includes(rows[0].db)) throw new Error('Refusing to use database "' + rows[0].db + '": agentkit only uses the agentkit databases.');
 }

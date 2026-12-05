@@ -17,6 +17,7 @@ import { billingRoutes } from './routes/billing';
 import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
+import { cachedRead } from './services/siteCache';
 import type { Env } from './config/env';
 import type { SiteRead } from '@agentkit/domain';
 
@@ -172,7 +173,7 @@ export function buildServer(deps: Deps) {
     if (!host) throw badRequest('That doesn’t look like a website address.');
     const session = await sessionOf(req, reply);
     await limit(db, 'site:' + session.idHash, 10, 60_000);
-    const site = await (deps.readSite ?? readSite)(host);
+    const site = await cachedRead(db, host, deps.readSite ?? readSite);
     await attachSite(db, session, site, host);
     return { site };
   });
