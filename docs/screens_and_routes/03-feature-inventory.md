@@ -17,11 +17,11 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | P2 | Neon Postgres + Drizzle + generated migrations | Persona (DB setup), New (schema) | ✅ M02 | Persona's hardcoded fallback URL not copied |
 | P3 | Anonymous server-side sessions, rotation on sign-in | New | ✅ M02 | Persona used NitroCloud JWTs |
 | P4 | Google sign-in (OAuth + PKCE) | Persona (client id/secret), New (flow) | ✅ M03 | Verified live 2026-12-04 |
-| P5 | CSRF header, rate limits, no-store, error shape | New | ✅ M04 | Rate limits on mutations: ⏳ M16 |
+| P5 | CSRF header, rate limits, no-store, error shape | New | ✅ M04 | Rate limits on mutations: ✅ M16 |
 | P6 | Workspace scoping on every query | New | ✅ M10 | Tests for cross-workspace access → 404 |
 | P7 | Vercel deploy, first-party `/api` rewrite | New | ✅ M08 | |
-| P8 | Expired session/draft cleanup | New | ✅ partial | Runs on ~5% of requests; Vercel cron ⏳ M16 |
-| P9 | CI (typecheck, tests, e2e) | New | ⏳ M16 | |
+| P8 | Expired session/draft cleanup | New | ✅ M16 | On sign-in (~5%) and a daily Vercel cron |
+| P9 | CI (typecheck, tests, e2e) | New | ⏳ M16 | Workflow written; not run (no remote/secrets) |
 | P10 | Background queue (inline fallback without Redis) | Persona `services/rag/queue.ts`, `email.queue.ts` | 🧪 Phase 3 | Needed once RAG/email are ported |
 | P11 | Machine API keys for deployed MCP servers (`mcp_live_…`) | Persona `auth/api-key.guard.ts` | 🧪 Phase 3 | Needed for real deploy |
 

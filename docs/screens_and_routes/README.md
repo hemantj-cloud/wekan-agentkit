@@ -48,9 +48,9 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M13 | [Solution II: preview, deploy, verify, maintain](M13-solution-preview-deploy-verify-maintain.md) | `/solutions/:workId/preview\|deploy\|verify\|maintain` | Done |
 | M14 | [Billing](M14-billing.md) | `/billing`, `/billing/:clientId` | Done |
 | M15 | [Account](M15-account.md) | `/account` | Done |
-| M16 | [Release hardening](M16-release-hardening.md) | all | Not started |
+| M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
 
-**Current pointer:** M15 done (2026-12-05). Next: M16, first task.
+**Current pointer:** M16 in progress (2026-12-05): code complete; open items are CI (needs a remote + secrets), a keyboard/axe audit and running the walkthrough recorder (needs ffmpeg). See the M16 log.
 
 ## Decisions
 

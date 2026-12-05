@@ -31,7 +31,7 @@ function ScrollToTop() {
 }
 
 function NotFound() {
-  return <main className="page" id="main" tabIndex={-1}><h1>Page not found</h1><p className="lede">This link doesn’t match anything here.</p><a className="btn-primary" href="/">Go to the start</a></main>;
+  return <main className="page narrow standalone" id="main" tabIndex={-1}><h1>Page not found</h1><p className="lede">This link doesn’t match anything here.</p><a className="btn-primary" href="/">Go to the start</a></main>;
 }
 
 export function App() {

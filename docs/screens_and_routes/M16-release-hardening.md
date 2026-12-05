@@ -1,29 +1,34 @@
 # M16: Release hardening (Phase 2)
 
-**Status:** Not started · **Started:** – · **Completed:** –
+**Status:** In progress (code complete; CI not yet run, see log) · **Started:** 2026-12-05 · **Completed:** –
 **Depends on:** M00–M15
 
 ## Tasks
 
 ### Demo-data sweep
-- [ ] `grep -rniE "sample|fill demo|fictional|prototype|\.example|medline|awl|maple|localStorage" frontend/src backend/src packages/domain/src` returns only honesty labels and labelled conversation content.
-- [ ] No import from `../Ui-inspiration` or `../persona-ai`.
-- [ ] Fill in a table of the remaining "Simulated" labels and the backend work that will remove each one.
+- [x] `grep -rniE "sample|fill demo|fictional|prototype|\.example|medline|awl|maple|localStorage" frontend/src backend/src packages/domain/src` returns only honesty labels and labelled conversation content.
+- [x] No import from `../Ui-inspiration` or `../persona-ai`.
+- [x] Fill in a table of the remaining "Simulated" labels and the backend work that will remove each one.
 
 | Label location | Removed when |
 |---|---|
-| | |
+| Build › Integrations "Sandbox · simulated", sandbox connect wait; Maintain incident "Reconnect (sandbox · simulated)" | Real OAuth connectors with encrypted secrets (persona `adapters/calendar/`, `routes/integrations.routes.ts`) |
+| Test "Simulation chat … scripted simulation, not a live model", trace "Simulated execution with sample data"; Build live preview "draft · simulated"; Preview "Pre-deployment preview · draft · simulated"; tool inspector note | The template runs as a real MCP server on a model (persona `mcp-template/`, NitroStack) and the suite calls it |
+| Deploy "Simulated deployment · nothing is published", "live … in simulation", Verify "· simulated", Maintain "simulated deployment" | Real deploy service (persona `services/deploy.service.ts`, `utils/mcp-bundler.ts`, `adapters/nitrocloud.adapter.ts`) |
+| Maintain "No usage recorded yet"; Billing basis "Simulated" | Deployed servers report metered usage into `work.data.usage` (or a usage table) |
+| Billing basis "Actual" (always empty) | A billing provider issues invoices |
+| Onboarding/opportunity/template demos "Simulated with sample data", template example business "· simulated", walkthrough "Recorded simulation · sample data", share page "demonstration with sample data" | Stays: sales demos are simulations by design |
 
 ### Tests
-- [ ] Playwright covers: onboarding, add client both ways, import, solution Economics → Maintain, billing totals, share page without economics, sign-out.
-- [ ] Screenshot run on every route at 1440×900 and 390×844 with no horizontal overflow (port `Ui-inspiration/tests/screenshots.mjs`).
+- [x] Playwright covers: onboarding, add client both ways, import, solution Economics → Maintain, billing totals, share page without economics, sign-out.
+- [x] Screenshot run on every route at 1440×900 and 390×844 with no horizontal overflow (port `Ui-inspiration/tests/screenshots.mjs`).
 - [ ] CI (GitHub Actions): typecheck, build, unit, backend tests against a Neon branch or `agentkit_test`, and e2e.
 
 ### Security and quality
-- [ ] Rate limits (site-read, auth, mutations), Helmet-style headers, CSRF header check everywhere, cookie flags, workspace scoping on every query (tests), and no secrets in logs.
+- [x] Rate limits (site-read, auth, mutations), Helmet-style headers, CSRF header check everywhere, cookie flags, workspace scoping on every query (tests), and no secrets in logs.
 - [ ] Accessibility: focus on route change, dialog focus trap, keyboard nav, labelled icons; reduced motion respected.
-- [ ] Code-split Demo/Diagram; lazy-load videos.
-- [ ] Expired session/draft cleanup via a Vercel cron.
+- [x] Code-split Demo/Diagram; lazy-load videos.
+- [x] Expired session/draft cleanup via a Vercel cron.
 
 ### Walkthroughs
 - [ ] Port `Ui-inspiration/scripts/record-walkthroughs.mjs`, and re-record any template whose demo changed. Keep the "Recorded simulation · sample data" label.
@@ -34,3 +39,5 @@
 ## Session log
 | Date | Done | Next |
 |---|---|---|
+| 2026-12-05 | **Sweep:** clean apart from honesty labels, `.examples` catalogue fields and code comments; fixed "wherever this prototype is running" in the share-link toast and a Medline example comment. No imports from the reference folders. **Security:** API sends CSP `default-src 'none'`, X-Frame-Options, Referrer-Policy, CORP, nosniff, no-store; web sends CSP (self only, Google profile images), Permissions-Policy, HSTS, X-Frame-Options; per-session mutation limit (120/min, Postgres-backed, IP fallback) on top of the site-read and auth limits; CSRF header on every mutation; cookie httpOnly/secure/SameSite=Lax; workspace scoping tested per route family (clients, work, deploy, billing, account); logger redacts cookies/authorization. `GET /api/cron/cleanup` (bearer `CRON_SECRET`, timing-safe; 404 without) runs `sweepExpired` daily via Vercel Cron, now also clearing day-old rate-limit windows; `CRON_SECRET` set in the API project. 3 hardening tests. **Quality:** route-level code splitting (entry 543 kB → 189 kB; Demo/Diagram/Earnings in their own chunks), videos already `preload="none"`; focus moves to the page/stage heading after navigation; 404 page padding. **Tests:** e2e now covers sign-out (and deletion); 145 checks pass locally; `shots.mjs --all` screenshots 19 routes × 2 viewports (38) with no horizontal overflow. **CI:** `.github/workflows/ci.yml` written. **Walkthroughs:** `frontend/scripts/record-walkthroughs.mjs` ported. | Run CI; keyboard/axe audit |
+| 2026-12-05 | **Not done, and why.** (1) **CI** has never run: the repo has no git remote, and it needs the `TEST_DATABASE_URL` and `SESSION_SECRET` repository secrets. (2) **Accessibility** is partial: focus on route change, native modal dialogs (inert background, Escape), labelled icon buttons and reduced motion are in place, but no keyboard-only pass or axe audit was run. (3) **Walkthrough recorder** is ported but not run end to end: Playwright video needs its ffmpeg (`npx playwright-core install ffmpeg`), which isn't installed here. Re-recording isn't required: the demo scripts are unchanged (catalogue and suite identical; conversation only adds starters and the example client), so the only visible difference would be "Sample business" → "Example business". | |

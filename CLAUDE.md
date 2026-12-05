@@ -31,6 +31,8 @@ npm run db:migrate -- --prod     # apply migrations to the live agentkit DB (do 
 cd backend && npx tsx --env-file=.env scripts/migrate.ts --test   # apply migrations to agentkit_test
 cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome e2e: onboarding, workspace (E2E_SIGNIN=1, local only), share (BASE=… to target prod)
 cd frontend && SID=… node tests/shots.mjs /home /clients            # screenshots of signed-in routes at both viewports (SID printed by E2E_SIGNIN=1 E2E_KEEP=1)
+cd frontend && SID=… node tests/shots.mjs --all                    # every route of that workspace at both viewports; exits 1 on horizontal overflow
+cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=id,id; OUT=dir for a dry run)
 ```
 
 Single test: `cd backend && npx vitest run test/onboarding.test.ts -t "stage guard"`.
@@ -44,6 +46,8 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 - API: `cd backend && npm run build && cd .deploy && vercel deploy --prod` → https://wekan-agentkit-api.vercel.app
 - Web: `cd frontend && VITE_PUBLIC_APP_URL=https://wekan-agentkit.vercel.app npx vite build && node scripts/prepare-deploy.mjs && cd .deploy && vercel deploy --prod` → https://wekan-agentkit.vercel.app (rewrites `/api/*` to the API so cookies are first-party)
 - Migrations are run from the CLI (`npm run db:migrate -- --prod`), never on cold start.
+- Vercel Cron calls `GET /api/cron/cleanup` daily (configured by `backend/scripts/build.mjs`); it needs `CRON_SECRET` in the API project's env and returns 404 without it.
+- CI: `.github/workflows/ci.yml` (typecheck, build, unit, backend tests against `agentkit_test`, signed-out e2e). Needs repository secrets `TEST_DATABASE_URL` and `SESSION_SECRET`.
 
 ### Layout
 
