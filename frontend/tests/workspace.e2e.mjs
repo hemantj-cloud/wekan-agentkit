@@ -153,14 +153,79 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   await page.goto(BASE + '/templates/nope');
   await settle();
   check(/Template not found/.test(await page.locator('main').innerText()), `${label}: unknown template shows not found`);
+
+  // M12 Solution: Economics → Build → Test
+  await page.goto(BASE + '/home');
+  await settle();
+  const href = await page.locator('.next-card').getAttribute('href');
+  const workId = href.split('/')[2];
+  await page.goto(BASE + '/solutions/' + workId);
+  await settle();
+  check(new RegExp('/solutions/' + workId + '/(build|test|economics)').test(page.url()), `${label}: /solutions/:id opens the current stage`);
+  await page.goto(BASE + '/solutions/' + workId + '/economics');
+  await settle();
+  check(/Client said yes: start building/.test(await page.locator('body').innerText()), `${label}: economics offers “Client said yes: start building”`);
+  check(await ctaCount() === 1, `${label}: economics has one primary action`);
+  await noOverflow('solution economics');
+  await shot('sol-economics');
+  await page.locator('.step-dock').getByRole('button', { name: /Client said yes/ }).click();
+  await page.waitForURL(/\/build$/);
+  await settle();
+  await noOverflow('solution build');
+  await shot('sol-build');
+  if (label === 'desktop') {
+    await page.getByRole('tab', { name: /Integrations/ }).click();
+    for (let i = 0; i < 6 && await page.getByRole('button', { name: 'Connect sandbox' }).count(); i++) {
+      const before = await page.getByText('Sandbox · simulated').count();
+      await page.getByRole('button', { name: 'Connect sandbox' }).first().click();
+      await page.waitForFunction(n => [...document.querySelectorAll('.status')].filter(e => /Sandbox · simulated/.test(e.textContent)).length > n, before, { timeout: 15_000 });
+    }
+    await page.getByRole('switch', { name: /approved this access/ }).click();
+    await page.getByRole('tab', { name: /Customize/ }).click();
+    await page.getByLabel(/Escalation email/).fill('ops@e2e-client.com');
+    await page.waitForTimeout(1500);
+    await shot('sol-build-ready');
+    await page.locator('.step-dock').getByRole('button', { name: /Run tests/ }).click();
+    await page.waitForURL(/\/test$/);
+    await page.locator('.step-dock').getByRole('button', { name: /^Run tests$/ }).click();
+    const passed = await page.waitForFunction(() => /All \d+ checks passed/.test(document.querySelector('.run-bar')?.textContent ?? ''), null, { timeout: 60_000 }).then(() => true).catch(() => false);
+    check(passed, 'solution: every check passes after connecting sandboxes, approval and escalation');
+    await page.waitForTimeout(1500);
+    check(await page.locator('.step-dock').getByRole('button', { name: /Preview the solution/ }).count() === 1, 'solution: Deploy path unlocks (Preview the solution)');
+    check(await page.locator('.lifecycle a.done', { hasText: 'Test' }).count() === 1, 'solution: Test is marked done in the stepper');
+    await shot('sol-test');
+    await page.reload();
+    await settle();
+    check(/All \d+ checks passed/.test(await page.locator('.run-bar').innerText().catch(() => '')), 'solution: passing tests persist across a hard refresh');
+    // A fingerprint change (assistant name) makes the results stale.
+    await page.goto(BASE + '/solutions/' + workId + '/build?focus=customize');
+    await settle();
+    await page.getByLabel('Assistant name').fill('Renamed E2E assistant');
+    await page.waitForTimeout(1500);
+    await page.goto(BASE + '/solutions/' + workId + '/test');
+    await settle();
+    check(/configuration changed since the last run/.test(await page.locator('main').innerText()), 'solution: a configuration change marks results stale');
+    await page.locator('.step-dock').getByRole('button', { name: /Run tests again/ }).click();
+    await page.waitForFunction(() => /All \d+ checks passed/.test(document.querySelector('.run-bar')?.textContent ?? ''), null, { timeout: 60_000 }).catch(() => {});
+  } else {
+    await page.goto(BASE + '/solutions/' + workId + '/test');
+    await settle();
+    await noOverflow('solution test');
+    await shot('sol-test');
+  }
+  await page.goto(BASE + '/solutions/00000000-0000-0000-0000-000000000000/build');
+  await settle();
+  check(/Solution not found/.test(await page.locator('main').innerText()), `${label}: unknown solution shows not found`);
 }
 
 /** Answers adaptive questions until the flow leaves the questions step. Waits for each answer to register instead of a fixed pause. */
 export async function answerQuestions(page) {
   for (let i = 0; i < 6 && /questions/.test(page.url()); i++) {
     const before = await page.locator('main h1').first().innerText().catch(() => '');
-    await page.locator('.q-option[role=radio]').first().click();
-    await page.locator('.step-dock').getByRole('button', { name: /Continue/ }).click();
+    // Re-click if the choice didn't stick (observed: the card can re-mount just after the step opens, clearing a very early click).
+    const option = page.locator('.q-option[role=radio]').first();
+    for (let k = 0; k < 5 && (await option.getAttribute('aria-checked')) !== 'true'; k++) { await option.click(); await page.waitForTimeout(400); }
+    await page.locator('.step-dock').getByRole('button', { name: /Continue/ }).click({ timeout: 10_000 });
     await page.waitForFunction(prev => !/questions/.test(location.pathname) || document.querySelector('main h1')?.textContent !== prev, before, { timeout: 15_000 }).catch(() => {});
     await page.waitForTimeout(300);
   }

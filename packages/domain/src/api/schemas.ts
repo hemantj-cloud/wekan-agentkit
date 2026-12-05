@@ -123,3 +123,14 @@ export const StartWorkRequest = z.object({
 export const MutationResponse = WorkspaceResponse.extend({ clientId: z.string().optional(), workId: z.string().nullable().optional(), redirect: z.string().optional() });
 export type MutationDTO = z.infer<typeof MutationResponse>;
 export type ImportDTO = z.infer<typeof ImportResponse>;
+
+/* ---------------- Phase 2: solutions (M12–M13) ---------------- */
+
+/** The founder edits configuration, estimate, stage and problem wording. Tests, releases, log and preview state are the server's. */
+export const PatchWorkRequest = z.object({
+  stage: StageSchema.optional(), config: ConfigSchema.optional(), estimate: EstimateSchema.optional(), problem: str(2000).optional(),
+  /** Marks the current configuration as experienced in the preview (M13). */
+  previewed: z.literal(true).optional(),
+});
+export const TestRunResponse = MutationResponse.extend({ ms: z.number() });
+export type TestRunDTO = z.infer<typeof TestRunResponse>;

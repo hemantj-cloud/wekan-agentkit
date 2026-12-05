@@ -10,6 +10,7 @@ import { ensureSession, endSession, readSession, rotateSession, sweepExpired, us
 import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from './auth/google';
 import { workspaceRoutes } from './routes/workspace';
 import { clientRoutes } from './routes/clients';
+import { workRoutes } from './routes/work';
 import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
@@ -159,6 +160,7 @@ export function buildServer(deps: Deps) {
   /* ---------- workspace (Phase 2) ---------- */
   workspaceRoutes(app, deps);
   clientRoutes(app, deps);
+  workRoutes(app, deps);
 
   return app;
 }

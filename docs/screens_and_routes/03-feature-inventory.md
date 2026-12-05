@@ -66,12 +66,12 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 
 | # | Feature | Source | Status | After Phase 2 |
 |---|---|---|---|---|
-| S1 | 7-stage stepper, locked stages, remove solution | Prototype `Solution.tsx` | ⏳ M12 | Real |
-| S2 | Economics + "Client said yes: start building" | Prototype | ⏳ M12 | Real |
-| S3 | Build: capabilities, customise, tool inspector | Prototype | ⏳ M12 | Real config |
-| S4 | Integrations connect | Prototype (sandbox) | ⏳ M12 | 🧪 "Sandbox · simulated" |
-| S5 | Test suite run on the server, results tied to the config fingerprint | Prototype `suite.ts`, `model.ts` | ⏳ M12 | Real rules; runs against the simulated assistant |
-| S6 | Simulation chat + execution trace | Prototype `conversation.ts` | ⏳ M12 | 🧪 Scripted, not a live model |
+| S1 | 7-stage stepper (stages gate themselves), remove solution | Prototype `Solution.tsx` | ✅ M12 | Real |
+| S2 | Economics + "Client said yes: start building" | Prototype | ✅ M12 | Real |
+| S3 | Build: capabilities, customise, tool inspector | Prototype | ✅ M12 | Real config |
+| S4 | Integrations connect | Prototype (sandbox) | ✅ M12 | 🧪 "Sandbox · simulated" |
+| S5 | Test suite run on the server, results tied to the config fingerprint | Prototype `suite.ts`, `model.ts` | ✅ M12 | Real rules; runs against the simulated assistant |
+| S6 | Simulation chat + execution trace | Prototype `conversation.ts` | ✅ M12 | 🧪 Scripted, not a live model |
 | S7 | Preview + share link | Prototype | ⏳ M13 | 🧪 Simulation |
 | S8 | Deploy (environments, 4 steps, failure + resume, history) | Prototype state machine | ⏳ M13 | 🧪 Labelled simulated deploy |
 | S9 | Verify release | Prototype | ⏳ M13 | Real rule, simulated target |

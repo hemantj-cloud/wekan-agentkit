@@ -9,6 +9,7 @@ import { WorkspaceLayout } from './WorkspaceLayout';
 import { Home } from '../screens/workspace/Home';
 import { AddClient, ClientDetail, Clients } from '../screens/workspace/Clients';
 import { IntakeRoute } from './IntakeRoute';
+import { SolutionRoute } from './SolutionRoute';
 import { TemplateDetail, Templates } from '../screens/workspace/Templates';
 import { ErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
@@ -51,6 +52,8 @@ function AppRoutes() {
       <Route path="/clients/:clientId" element={<ClientDetail key={location.pathname}/>}/>
       <Route path="/templates" element={<Templates/>}/>
       <Route path="/templates/:templateId" element={<TemplateDetail key={location.pathname}/>}/>
+      <Route path="/solutions/:workId" element={<SolutionRoute/>}/>
+      <Route path="/solutions/:workId/:stage" element={<SolutionRoute/>}/>
     </Route>
     {/* The intake is a full-screen journey like onboarding, so it sits outside the sidebar. */}
     <Route element={<WorkspaceLayout sections={SECTIONS} bare/>}>
@@ -58,7 +61,6 @@ function AppRoutes() {
       <Route path="/clients/new/:step" element={<IntakeRoute/>}/>
     </Route>
     <Route path="/solutions" element={<Navigate to="/clients" replace/>}/>
-    <Route path="/solutions/*" element={<Navigate to="/home" replace/>}/>
     <Route path="*" element={<NotFound/>}/>
   </Routes>;
 }

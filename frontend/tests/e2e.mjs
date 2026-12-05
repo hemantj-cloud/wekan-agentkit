@@ -84,8 +84,10 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
     const sid = (await context.cookies()).find(c => c.name === 'wk_sid')?.value;
     execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', sid], { cwd: '../backend' });
     await page.goto(BASE + '/start/save');
-    await page.getByRole('button', { name: /Continue building and selling/ }).click();
-    await page.getByLabel('Agency name').fill('E2E Studio');
+    // The save dialog may already be open (it resumes after sign-in); open it only if it isn't.
+    const agency = page.getByLabel('Agency name');
+    await agency.waitFor({ timeout: 5000 }).catch(async () => { await page.getByRole('button', { name: /Continue building and selling/ }).click(); });
+    await agency.fill('E2E Studio');
     await page.getByRole('button', { name: /Create my workspace/ }).click();
     await page.waitForURL(/\/(home|solutions)/, { timeout: 30_000 }).catch(() => {});
     await page.waitForFunction(() => /Test Client desktop/.test(document.body.innerText), null, { timeout: 30_000 }).catch(() => {});
