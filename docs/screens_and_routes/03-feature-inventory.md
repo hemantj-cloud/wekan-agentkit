@@ -58,8 +58,8 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | W9 | Billing: totals, per-client ledger, pipeline, basis legend | Prototype `billing.ts` | ✅ M14 |
 | W10 | Expenses (add/remove) | Prototype | ✅ M14 |
 | W11 | Real invoicing / "Actual" revenue | New (payments provider) | 🧪 Phase 3 |
-| W12 | Account: agency, owner, Google account, sign-out | Prototype + New | ⏳ M15 |
-| W13 | Delete workspace and all its data | New | ⏳ M15 |
+| W12 | Account: agency, owner, Google account, sign-out | Prototype + New | ✅ M15 |
+| W13 | Delete workspace and all its data | New | ✅ M15 |
 | W14 | Team members / invites | Persona `team.routes.ts` (pattern only) | Not in the prototype. Not planned |
 
 ## 4. Solution lifecycle (Phase 2)

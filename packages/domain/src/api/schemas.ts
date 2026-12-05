@@ -151,3 +151,13 @@ export const AddExpenseRequest = z.object({
   amount: z.number().positive('Enter an amount above zero.').max(10_000_000),
   kind: z.enum(['one-time', 'monthly']),
 });
+
+/* ---------------- Phase 2: account (M15) ---------------- */
+
+export const PatchWorkspaceRequest = z.object({
+  name: str(120).trim().min(1, 'Enter the agency name.').optional(),
+  owner: str(120).trim().optional(),
+  agency: AgencySchema.optional(),
+});
+/** Deleting needs the workspace name typed back, so a stray click can't do it. */
+export const DeleteWorkspaceRequest = z.object({ confirm: str(120) });

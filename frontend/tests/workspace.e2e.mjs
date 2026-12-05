@@ -294,16 +294,55 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   await page.goto(BASE + '/billing/00000000-0000-0000-0000-000000000000');
   await settle();
   check(/Client not found/.test(await page.locator('main').innerText()), `${label}: unknown billing client shows not found`);
+
+  // M15 Account
+  await page.goto(BASE + '/home');
+  await settle();
+  await page.locator('a.ws-name').click();
+  await page.waitForURL(/\/account$/);
+  await settle();
+  const acct = await page.locator('main').innerText();
+  check(/e2e@agentkit\.test/.test(acct), `${label}: account shows the signed-in Google account`);
+  check(await ctaCount() === 1, `${label}: account has one primary action`);
+  await page.getByLabel('Owner’s name').fill('E2E Owner ' + label);
+  await page.getByLabel(/Developers on the team/).selectOption('some');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Saved.').waitFor({ timeout: 20_000 }).catch(() => {});
+  await page.reload();
+  await settle();
+  check(await page.getByLabel('Owner’s name').inputValue() === 'E2E Owner ' + label && await page.getByLabel(/Developers on the team/).inputValue() === 'some', `${label}: account edits persist across a refresh`);
+  await noOverflow('account');
+  await shot('account');
+  if (label === 'mobile') {
+    // Last check of the run: delete the workspace.
+    await page.getByRole('button', { name: 'Delete workspace' }).click();
+    const del = page.getByRole('button', { name: 'Delete everything' });
+    check(await del.isDisabled(), 'account: delete stays disabled until the name is typed');
+    await page.getByLabel('Workspace name').fill('E2E Studio');
+    await shot('account-delete');
+    await del.click();
+    await page.waitForURL(u => !/\/account/.test(u.pathname), { timeout: 30_000 });
+    await page.goto(BASE + '/home');
+    await page.waitForTimeout(2500);
+    check(!/\/home/.test(page.url()), 'account: after deletion the workspace is gone (' + page.url() + ')');
+  }
 }
 
 /** Answers adaptive questions until the flow leaves the questions step. Waits for each answer to register instead of a fixed pause. */
 export async function answerQuestions(page) {
-  for (let i = 0; i < 6 && /questions/.test(page.url()); i++) {
-    const before = await page.locator('main h1').first().innerText().catch(() => '');
-    // Re-click if the choice didn't stick (observed: the card can re-mount just after the step opens, clearing a very early click).
+  const onQuestions = () => /\/questions/.test(new URL(page.url()).pathname);
+  const heading = () => page.locator('main h1').first().innerText().catch(() => '');
+  for (let i = 0; i < 12 && onQuestions(); i++) {
+    const before = await heading();
+    const moved = async () => !onQuestions() || (await heading()) !== before;
     const option = page.locator('.q-option[role=radio]').first();
-    for (let k = 0; k < 5 && (await option.getAttribute('aria-checked')) !== 'true'; k++) { await option.click(); await page.waitForTimeout(400); }
-    await page.locator('.step-dock').getByRole('button', { name: /Continue/ }).click({ timeout: 10_000 });
+    // Choose an answer; re-check rather than assume (the card can re-mount and clear a very early click).
+    if (await option.count() && (await option.getAttribute('aria-checked')) !== 'true') await option.click().catch(() => {});
+    await page.waitForTimeout(400);
+    if (await moved()) continue;
+    if ((await option.getAttribute('aria-checked').catch(() => null)) !== 'true') continue;
+    const next = page.locator('.step-dock').getByRole('button', { name: /Continue/ });
+    if (await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false)) await next.click().catch(() => {});
     await page.waitForFunction(prev => !/questions/.test(location.pathname) || document.querySelector('main h1')?.textContent !== prev, before, { timeout: 15_000 }).catch(() => {});
     await page.waitForTimeout(300);
   }
