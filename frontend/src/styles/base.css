@@ -34,3 +34,9 @@ button, input, textarea, select { font-family: inherit; }
   .next-card strong { font-size: 20px; }
   .next-card > .btn-primary { margin-left: auto; }
 }
+@media (max-width: 600px) {
+  /* Room for the four sections: the avatar stands in for the agency name, sign-out is icon-only (labelled). */
+  .ws-name > span:not(.ws-avatar) { display: none; }
+  .sidebar-signout span { display: none; }
+  .sidebar nav a { padding: 8px 9px; gap: 6px; }
+}

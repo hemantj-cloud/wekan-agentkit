@@ -18,7 +18,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | P3 | Anonymous server-side sessions, rotation on sign-in | New | ✅ M02 | Persona used NitroCloud JWTs |
 | P4 | Google sign-in (OAuth + PKCE) | Persona (client id/secret), New (flow) | ✅ M03 | Verified live 2026-12-04 |
 | P5 | CSRF header, rate limits, no-store, error shape | New | ✅ M04 | Rate limits on mutations: ⏳ M16 |
-| P6 | Workspace scoping on every query | New | ⏳ M10 | Tests for cross-workspace access → 404 |
+| P6 | Workspace scoping on every query | New | ✅ M10 | Tests for cross-workspace access → 404 |
 | P7 | Vercel deploy, first-party `/api` rewrite | New | ✅ M08 | |
 | P8 | Expired session/draft cleanup | New | ✅ partial | Runs on ~5% of requests; Vercel cron ⏳ M16 |
 | P9 | CI (typecheck, tests, e2e) | New | ⏳ M16 | |
@@ -49,10 +49,10 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 |---|---|---|---|
 | W1 | Dashboard: What's next, In progress / Live / New opportunities, progress | Prototype `Workspace.tsx` | ✅ M09 |
 | W2 | Sidebar layout + sign-in guard | Prototype + New | ✅ M09 |
-| W3 | Clients list, empty state | Prototype | ⏳ M10 |
-| W4 | Add client: full intake (reuses onboarding) and short form | Prototype | ⏳ M10 |
-| W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ⏳ M10 |
-| W6 | Client detail: site summary + re-read, opportunities, solutions, note | Prototype | ⏳ M10 |
+| W3 | Clients list, empty state | Prototype | ✅ M10 |
+| W4 | Add client: full intake (reuses onboarding) and short form | Prototype | ✅ M10 |
+| W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ✅ M10 |
+| W6 | Client detail: site summary + re-read, opportunities, solutions, note | Prototype | ✅ M10 |
 | W7 | Template gallery (7 templates) and detail pages | Prototype `catalogue.ts` | ⏳ M11 |
 | W8 | Walkthrough videos | Prototype (recorded) | ⏳ M11 (re-record when demos change) |
 | W9 | Billing: totals, per-client ledger, pipeline, basis legend | Prototype `billing.ts` | ⏳ M14 |

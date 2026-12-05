@@ -104,3 +104,22 @@ export const WorkspaceResponse = z.object({
   matches: z.record(z.string(), z.object({ templateId: z.string(), reason: z.string() })),
 });
 export type WorkspaceDTO = z.infer<typeof WorkspaceResponse>;
+
+/* ---------------- Phase 2: clients (M10) ---------------- */
+
+export const AddClientRequest = z.object({ name: str(120).trim().min(1), website: str(300).trim().default(''), templateId: str(40).optional() });
+export const PatchClientRequest = z.object({ name: str(120).trim().min(1).optional(), website: str(300).trim().optional(), note: str(5000).optional(), told: z.array(str(60)).max(20).optional() });
+/** Spreadsheet rows (CSV parsed with the domain csvParse, XLSX with xlsxRows in the browser). The server maps and de-duplicates them. */
+export const ImportRequest = z.object({ rows: z.array(z.array(str(1000)).max(40)).max(2000), dryRun: z.boolean().default(false) });
+export const ImportResponse = z.object({
+  clients: z.array(z.object({ name: z.string(), website: z.string(), note: z.string(), duplicateOf: z.string().nullable() })),
+  skipped: z.number().int(), error: z.string(), added: z.number().int(), duplicates: z.number().int(),
+});
+export const StartWorkRequest = z.object({
+  clientId: z.string().uuid(), templateId: str(40), estimate: EstimateSchema.optional(), capabilities: z.array(str(60)).max(40).optional(),
+  progress: ProgressSchema.optional(), problem: str(2000).optional(),
+});
+/** Mutations return the fresh workspace plus where to go next. */
+export const MutationResponse = WorkspaceResponse.extend({ clientId: z.string().optional(), workId: z.string().nullable().optional(), redirect: z.string().optional() });
+export type MutationDTO = z.infer<typeof MutationResponse>;
+export type ImportDTO = z.infer<typeof ImportResponse>;

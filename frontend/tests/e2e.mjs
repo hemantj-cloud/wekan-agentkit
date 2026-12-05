@@ -6,6 +6,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { answerQuestions } from './workspace.e2e.mjs';
 const SIGNIN = process.env.E2E_SIGNIN === '1';
 let signedInSid;
 
@@ -46,12 +47,12 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   check(!(await overflow(page)), label + ': questions has no horizontal overflow');
   await page.screenshot({ path: `${OUT}/${label}-03-questions.png` });
 
-  for (let i = 0; i < 3 && /questions/.test(page.url()); i++) {
-    await page.locator('.q-option[role=radio]').first().click();
-    await page.locator('.step-dock').getByRole('button', { name: /Continue/ }).click();
-    await page.waitForTimeout(400);
-  }
-  await page.waitForURL(/\/start\/extra/);
+  await answerQuestions(page);
+  await page.waitForURL(/\/start\/extra/, { timeout: 30_000 }).catch(async e => {
+    await page.screenshot({ path: `${OUT}/${label}-FAIL-questions.png`, fullPage: true });
+    console.log('DEBUG questions page:', page.url(), JSON.stringify((await page.locator('body').innerText()).slice(0, 600)));
+    throw e;
+  });
   await page.getByRole('textbox').first().fill('They miss calls when the team is busy.');
   await page.screenshot({ path: `${OUT}/${label}-04-extra.png` });
   await page.locator('.step-dock').getByRole('button', { name: /See opportunities/ }).click();
@@ -117,7 +118,7 @@ if (signedInSid) {
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
       const ws = await import('./workspace.e2e.mjs');
-      await ws.run({ page, label, BASE, OUT, check, overflow });
+      await ws.run({ page, label, BASE, OUT, check, overflow, SITE });
       check(errors.length === 0, label + ': workspace has no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
       await context.close();
     }

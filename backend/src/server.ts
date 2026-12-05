@@ -9,6 +9,7 @@ import { HttpError, badRequest } from './errors';
 import { ensureSession, endSession, readSession, rotateSession, sweepExpired, userFor } from './auth/session';
 import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from './auth/google';
 import { workspaceRoutes } from './routes/workspace';
+import { clientRoutes } from './routes/clients';
 import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
@@ -53,7 +54,7 @@ export function buildServer(deps: Deps) {
   });
 
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof HttpError) return reply.status(error.status).send({ error: { code: error.code, message: error.message } });
+    if (error instanceof HttpError) return reply.status(error.status).send({ error: { code: error.code, message: error.message, ...error.extra } });
     if (error instanceof ZodError) return reply.status(400).send({ error: { code: 'INVALID', message: 'Some details were not valid: ' + error.issues.slice(0, 3).map(i => i.path.join('.') + ' ' + i.message).join('; ') } });
     if ((error as { statusCode?: number }).statusCode && (error as { statusCode: number }).statusCode < 500) {
       return reply.status((error as { statusCode: number }).statusCode).send({ error: { code: 'BAD_REQUEST', message: error.message } });
@@ -157,6 +158,7 @@ export function buildServer(deps: Deps) {
 
   /* ---------- workspace (Phase 2) ---------- */
   workspaceRoutes(app, deps);
+  clientRoutes(app, deps);
 
   return app;
 }

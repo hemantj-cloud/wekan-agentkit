@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -46,7 +47,7 @@ export const onboardingDrafts = pgTable('onboarding_drafts', {
   savedWorkId: uuid('saved_work_id'),
   createdAt: created(),
   updatedAt: updated(),
-}, t => [index('drafts_session_idx').on(t.sessionIdHash), index('drafts_user_idx').on(t.userId)]);
+}, t => [index('drafts_session_idx').on(t.sessionIdHash), index('drafts_user_idx').on(t.userId), index('drafts_workspace_idx').on(t.workspaceId)]);
 
 export const clients = pgTable('clients', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -58,7 +59,11 @@ export const clients = pgTable('clients', {
   data: jsonb('data').notNull(),
   createdAt: created(),
   updatedAt: updated(),
-}, t => [index('clients_workspace_idx').on(t.workspaceId)]);
+}, t => [
+  index('clients_workspace_idx').on(t.workspaceId),
+  // One client per website in a workspace (the domain findClient rule), enforced by the database too.
+  uniqueIndex('clients_workspace_host_idx').on(t.workspaceId, t.host).where(sql`${t.host} <> ''`),
+]);
 
 /** A solution: one template for one client, moving Economics → Maintain. */
 export const work = pgTable('work', {
@@ -82,7 +87,7 @@ export const expenses = pgTable('expenses', {
   amountCents: integer('amount_cents').notNull(),
   kind: text('kind').notNull(),
   createdAt: created(),
-});
+}, t => [index('expenses_workspace_idx').on(t.workspaceId), index('expenses_client_idx').on(t.clientId)]);
 
 export const siteReadsCache = pgTable('site_reads_cache', {
   host: text('host').primaryKey(),

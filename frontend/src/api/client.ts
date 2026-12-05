@@ -1,6 +1,6 @@
 /** Thin fetch wrapper for the backend. Same origin (Vite proxy locally, Vercel rewrite in production), so cookies are first-party. */
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
+  constructor(public status: number, public code: string, message: string, public details: Record<string, unknown> = {}) { super(message); }
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
@@ -17,7 +17,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiError(0, 'NETWORK', navigator.onLine === false ? 'You appear to be offline.' : 'Couldn’t reach the server. Check your connection and try again.');
   }
   if (response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => undefined) as { error?: { code: string; message: string } } | undefined;
-  if (!response.ok) throw new ApiError(response.status, body?.error?.code ?? 'HTTP_' + response.status, body?.error?.message ?? 'Something went wrong. Try again.');
+  const body = await response.json().catch(() => undefined) as { error?: { code: string; message: string } & Record<string, unknown> } | undefined;
+  if (!response.ok) throw new ApiError(response.status, body?.error?.code ?? 'HTTP_' + response.status, body?.error?.message ?? 'Something went wrong. Try again.', body?.error ?? {});
   return body as T;
 }

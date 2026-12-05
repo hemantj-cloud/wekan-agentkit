@@ -7,6 +7,8 @@ import { OnboardingRoute } from './OnboardingRoute';
 import { SharePage } from './SharePage';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { Home } from '../screens/workspace/Home';
+import { AddClient, ClientDetail, Clients } from '../screens/workspace/Clients';
+import { IntakeRoute } from './IntakeRoute';
 import { ErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
 
@@ -34,7 +36,7 @@ export function App() {
 }
 
 /** Workspace sections that are ported so far; the sidebar only links to these. */
-const SECTIONS = ['/home'];
+const SECTIONS = ['/home', '/clients'];
 
 function AppRoutes() {
   return <Routes>
@@ -43,9 +45,17 @@ function AppRoutes() {
     <Route path="/start/:step" element={<OnboardingRoute/>}/>
     <Route element={<WorkspaceLayout sections={SECTIONS}/>}>
       <Route path="/home" element={<Home/>}/>
+      <Route path="/clients" element={<Clients/>}/>
+      <Route path="/clients/add" element={<AddClient/>}/>
+      <Route path="/clients/:clientId" element={<ClientDetail key={location.pathname}/>}/>
     </Route>
+    {/* The intake is a full-screen journey like onboarding, so it sits outside the sidebar. */}
+    <Route element={<WorkspaceLayout sections={SECTIONS} bare/>}>
+      <Route path="/clients/new" element={<IntakeRoute/>}/>
+      <Route path="/clients/new/:step" element={<IntakeRoute/>}/>
+    </Route>
+    <Route path="/solutions" element={<Navigate to="/clients" replace/>}/>
     <Route path="/solutions/*" element={<Navigate to="/home" replace/>}/>
-    <Route path="/clients/*" element={<Navigate to="/home" replace/>}/>
     <Route path="*" element={<NotFound/>}/>
   </Routes>;
 }

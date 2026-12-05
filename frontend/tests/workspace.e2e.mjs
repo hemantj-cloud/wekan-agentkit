@@ -2,7 +2,10 @@
  * Signed-in workspace checks, run by e2e.mjs for each viewport after the onboarding save.
  * The workspace holds what the e2e onboarding saved: "E2E Studio" with "Test Client desktop" and one solution.
  */
-export async function run({ page, label, BASE, OUT, check, overflow }) {
+/** Unique per run, so names never collide with data a kept (E2E_KEEP=1) run left behind. */
+const RUN = Date.now().toString(36).slice(-5);
+
+export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'stripe.com' }) {
   const shot = name => page.screenshot({ path: `${OUT}/${label}-ws-${name}.png`, fullPage: true });
   const settle = async () => { await page.waitForTimeout(300); await page.waitForFunction(() => !document.querySelector('main [aria-busy=true], main[aria-busy=true]'), null, { timeout: 30_000 }); await page.waitForTimeout(400); };
   const noOverflow = async what => check(!(await overflow(page)), `${label}: ${what} has no horizontal overflow`);
@@ -13,11 +16,115 @@ export async function run({ page, label, BASE, OUT, check, overflow }) {
   await settle();
   const home = await page.locator('main').innerText();
   check(/What’s next/.test(home) && /Test Client desktop/.test(home), `${label}: home shows What’s next for the saved solution`);
-  check(/E2E Studio/.test(await page.locator('.sidebar').innerText()), `${label}: sidebar shows the agency name from the API`);
+  check(/E2E Studio/.test((await page.locator('.ws-name').getAttribute('title')) ?? '') && (label === 'mobile' || /E2E Studio/.test(await page.locator('.sidebar').innerText())), `${label}: sidebar shows the agency name from the API`);
   check(await ctaCount() === 1, `${label}: home has one primary action`);
   await noOverflow('home');
   await shot('home');
   await page.reload();
   await settle();
   check(/What’s next/.test(await page.locator('main').innerText()), `${label}: /home survives a hard refresh`);
+
+  // M10 Clients list
+  await page.goto(BASE + '/clients');
+  await settle();
+  check(/Test Client desktop/.test(await page.locator('main').innerText()), `${label}: clients lists the saved client`);
+  check(await ctaCount() === 1, `${label}: clients has one primary action`);
+  await noOverflow('clients');
+  await shot('clients');
+
+  // Short form, then the duplicate guard
+  const short = `Harbor E2E ${label} ${RUN}`;
+  await page.goto(BASE + '/clients/add');
+  await page.getByLabel('Client name').fill(short);
+  await shot('add-client');
+  await page.getByRole('button', { name: /Add client and find opportunities/ }).click();
+  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await settle();
+  check((await page.locator('h1').first().innerText()) === short, `${label}: short form opens the new client`);
+  await page.goto(BASE + '/clients/add');
+  await page.getByLabel('Client name').fill(short);
+  await page.getByRole('button', { name: /Add client and find opportunities/ }).click();
+  await page.getByRole('link', { name: 'Open it' }).waitFor({ timeout: 30_000 });
+  check(true, `${label}: duplicate client is refused with a link to the existing one`);
+
+  // Import a real CSV (one new row, one duplicate, one without a name)
+  await page.goto(BASE + '/clients');
+  await settle();
+  const csv = `name,website,notes\n${short},,\nImported E2E ${label} ${RUN},,Busy on weekends\n,nameless.com,\n`;
+  await page.locator('input[type=file]').setInputFiles({ name: 'clients.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.getByRole('dialog').getByRole('button', { name: /Import 1 client/ }).waitFor({ timeout: 30_000 });
+  const preview = await page.getByRole('dialog').innerText();
+  check(/already in your clients/.test(preview) && /without a name/.test(preview), `${label}: import preview flags the duplicate and the nameless row`);
+  await shot('import-preview');
+  await page.getByRole('dialog').getByRole('button', { name: /Import 1 client/ }).click();
+  await page.getByText(/Imported 1 client/).waitFor({ timeout: 30_000 });
+  check(/Imported E2E/.test(await page.locator('main').innerText()), `${label}: imported client is listed`);
+
+  // Export
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Export CSV/ }).click()]);
+  const exported = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
+  check(exported.startsWith('name,website,needs,notes,solutions') && exported.includes(short), `${label}: export CSV has the clients`);
+
+  // Client detail: note edit persists, not-found state
+  await page.goto(BASE + '/clients');
+  await settle();
+  await page.getByRole('link', { name: new RegExp(`Imported E2E ${label} ${RUN}`) }).click();
+  await settle();
+  await page.locator('summary', { hasText: 'What we know' }).click();
+  await page.getByLabel('Notes').fill('They lose leads after hours and want bookings online.');
+  await page.locator('h1').first().click();
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await settle();
+  await page.locator('summary', { hasText: 'What we know' }).click();
+  check(/after hours/.test(await page.getByLabel('Notes').inputValue()), `${label}: client note persists after a hard refresh`);
+  check(await ctaCount() <= 1, `${label}: client detail has at most one primary action`);
+  await noOverflow('client detail');
+  await shot('client-detail');
+  await page.goto(BASE + '/clients/00000000-0000-0000-0000-000000000000');
+  await settle();
+  check(/Client not found/.test(await page.locator('main').innerText()), `${label}: unknown client shows not found`);
+
+  // Full intake (desktop only: it is the onboarding journey, covered at both sizes above)
+  if (label === 'desktop') {
+    await page.goto(BASE + '/clients/new');
+    await settle();
+    check(/Who’s your next client\?/.test(await page.locator('main').innerText()), 'intake: opens the workspace client step');
+    await shot('intake-client');
+    await page.getByLabel('Client name').fill('Intake E2E ' + RUN);
+    // A different site from the onboarding client: the same website would (correctly) merge into that client.
+    await page.getByLabel('Client website').fill(process.env.SITE2 ?? 'vercel.com');
+    await page.getByRole('button', { name: /Find opportunities/ }).click();
+    await page.waitForURL(/\/clients\/new\/(reading|questions)/);
+    await page.waitForURL(/\/clients\/new\/questions/, { timeout: 40_000 }).catch(async () => { await page.getByRole('button', { name: /Answer a few questions/ }).click(); });
+    await answerQuestions(page);
+    await page.waitForURL(/\/clients\/new\/extra/, { timeout: 30_000 });
+    await page.locator('.step-dock').getByRole('button', { name: /See opportunities/ }).click();
+    await page.waitForURL(/\/clients\/new\/opportunities/);
+    await page.waitForTimeout(3000);
+    for (let i = 0; i < 6 && !/\/clients\/new\/save/.test(page.url()); i++) {
+      // The Dock tucks itself away (inert) while the same action is visible in the page, so click whichever is on screen.
+      const btn = page.locator('.step-dock:not(.tucked) button.btn-primary, main button.btn-primary:visible').first();
+      await btn.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+    }
+    check(/\/clients\/new\/save/.test(page.url()), 'intake: reached the save step without sign-in');
+    await shot('intake-save');
+    await page.getByRole('button', { name: /Save and continue building/ }).click();
+    await page.waitForURL(u => !/\/clients\/new/.test(u.toString()), { timeout: 30_000 });
+    await page.goto(BASE + '/clients');
+    await settle();
+    check(new RegExp('Intake E2E ' + RUN).test(await page.locator('main').innerText()), 'intake: saved client appears in the list');
+  }
+}
+
+/** Answers adaptive questions until the flow leaves the questions step. Waits for each answer to register instead of a fixed pause. */
+export async function answerQuestions(page) {
+  for (let i = 0; i < 6 && /questions/.test(page.url()); i++) {
+    const before = await page.locator('main h1').first().innerText().catch(() => '');
+    await page.locator('.q-option[role=radio]').first().click();
+    await page.locator('.step-dock').getByRole('button', { name: /Continue/ }).click();
+    await page.waitForFunction(prev => !/questions/.test(location.pathname) || document.querySelector('main h1')?.textContent !== prev, before, { timeout: 15_000 }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
 }

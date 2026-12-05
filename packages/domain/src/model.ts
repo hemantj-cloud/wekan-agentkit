@@ -151,6 +151,23 @@ export function saveDraft(state: Workspace, d: Draft) {
   return 'solutions/' + work.id + '/build?welcome';
 }
 
+/**
+ * Starts a solution for a client and opens it at Build, carrying what the founder chose on the opportunity page.
+ * Reopens the existing one for the same client and template unchanged. Connections and approvals start empty: nothing is pre-filled.
+ */
+export function startBuilding(state: Workspace, clientId: string, t: Template, chosen: { estimate?: Estimate; capabilities?: string[]; progress?: Progress; problem?: string } = {}) {
+  const existing = state.work.find(w => w.clientId === clientId && w.templateId === t.id);
+  if (existing) return { work: existing, created: false };
+  const client = state.clients.find(c => c.id === clientId);
+  if (!client) return undefined;
+  const work = startWork(state, clientId, t, chosen.estimate ?? estimateFor(t, client, state.agency));
+  work.config.capabilities = chosen.capabilities ?? capabilitiesFor(t, client);
+  if (chosen.progress) work.progress = chosen.progress;
+  if (chosen.problem?.trim()) work.problem = chosen.problem.trim();
+  work.stage = 'build';
+  return { work, created: true };
+}
+
 export function removeWork(state: Workspace, workId: string) {
   const w = state.work.find(item => item.id === workId);
   if (!w || liveRelease(w)) return false;

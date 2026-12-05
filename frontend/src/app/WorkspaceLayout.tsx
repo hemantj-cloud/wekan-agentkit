@@ -11,12 +11,12 @@ const nav = [
 ] as const;
 
 /** Signed-in area: sign-in guard, the workspace sidebar and the page. */
-export function WorkspaceLayout({ sections }: { sections: string[] }) {
+export function WorkspaceLayout({ sections, bare }: { sections: string[]; bare?: boolean }) {
   const { me, loading } = useAuth();
   if (loading) return <main className="page-loading" id="main" aria-busy="true">Loading…</main>;
   if (!me?.user) return <Navigate to="/" replace/>;
   if (!me.workspace) return <Navigate to="/start" replace/>;
-  return <WorkspaceProvider><Frame sections={sections}/></WorkspaceProvider>;
+  return <WorkspaceProvider>{bare ? <Outlet/> : <Frame sections={sections}/>}</WorkspaceProvider>;
 }
 
 function Frame({ sections }: { sections: string[] }) {
@@ -31,10 +31,10 @@ function Frame({ sections }: { sections: string[] }) {
   const label = <span><strong>{name}</strong><small>{owner || me?.user?.email}</small></span>;
   return <div className="shell">
     <aside className="sidebar">
-      {ready('/account') ? <NavLink className="ws-name" to="/account">{head}{label}</NavLink> : <div className="ws-name">{head}{label}</div>}
+      {ready('/account') ? <NavLink className="ws-name" to="/account" title={name} aria-label={name + ' · account'}>{head}{label}</NavLink> : <div className="ws-name" title={name}>{head}{label}</div>}
       <nav aria-label="Workspace"><ul>{nav.filter(n => ready(n.to)).map(n => { const Icon = n.icon; const active = n.match.some(m => pathname.startsWith(m)); return <li key={n.to}>
         <NavLink to={n.to} aria-current={active ? 'page' : undefined}><Icon size={17} aria-hidden="true"/>{n.label}</NavLink></li>; })}</ul></nav>
-      <button className="btn-link sm sidebar-signout" onClick={async () => { await logout(); navigate('/', { replace: true }); }}><LogOut size={14} aria-hidden="true"/> Sign out</button>
+      <button className="btn-link sm sidebar-signout" aria-label="Sign out" onClick={async () => { await logout(); navigate('/', { replace: true }); }}><LogOut size={14} aria-hidden="true"/><span>Sign out</span></button>
     </aside>
     <main className="content" id="main" tabIndex={-1}>
       {error ? <section className="page"><h1>We couldn’t load your workspace</h1><p className="lede">{error}</p><button className="btn-primary" onClick={reload}>Try again</button></section>

@@ -38,6 +38,8 @@ type Props = {
   draft: Draft; agency: Agency; stage: DraftStage; setDraft: (fn: (d: Draft) => Draft) => void; go: Go; save: (details: SaveDetails) => Promise<void>; account?: SaveAccount;
   /** “workspace” is an authenticated agency adding a client: the same journey, without registration. */
   variant?: 'onboarding' | 'workspace';
+  /** Reads the homepage for this draft (onboarding or the workspace intake endpoint). */
+  readSite?: (website: string, signal?: AbortSignal) => Promise<SiteRead>;
 };
 
 /** Measures elapsed time while this tab is visible, from timestamps. Hidden time isn't counted. */
@@ -60,7 +62,7 @@ const capsOf = (d: Draft, t: Template) => d.caps[t.id] ?? capabilitiesFor(t, d.c
 const estimateOf = (d: Draft, t: Template, agency: Agency) => d.estimates[t.id] ?? estimateFor(t, d.client, agency);
 const nounOf = (d: Draft, t: Template) => framingFor(t, capsOf(d, t)).noun;
 
-export function Onboarding({ draft, agency, stage, setDraft, go, save, account, variant = 'onboarding' }: Props) {
+export function Onboarding({ draft, agency, stage, setDraft, go, save, account, variant = 'onboarding', readSite: read = readSite }: Props) {
   const heading = useRef<HTMLDivElement>(null);
   const update: Update = patch => setDraft(d => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch), updatedAt: new Date().toISOString() }));
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
@@ -96,7 +98,7 @@ export function Onboarding({ draft, agency, stage, setDraft, go, save, account, 
       </div>
     </TopbarSlot>}
     {stage === 'client' && <ClientStep draft={draft} update={update} go={go} variant={variant}/>}
-    {stage === 'reading' && <ReadingStep draft={draft} updateClient={updateClient} back={() => go('client')} next={() => { update({ qStep: 0 }); go('questions', { replace: true }); }}/>}
+    {stage === 'reading' && <ReadingStep draft={draft} readHomepage={read} updateClient={updateClient} back={() => go('client')} next={() => { update({ qStep: 0 }); go('questions', { replace: true }); }}/>}
     {stage === 'questions' && <QuestionStep draft={draft} update={update} done={() => go('extra')}/>}
     {stage === 'extra' && <ExtraStep draft={draft} updateClient={updateClient} next={() => go('opportunities')}/>}
     {stage === 'opportunities' && <OpportunitiesStep draft={draft} agency={agency} update={update} next={() => go('preview')} economicsNow={() => go('economics')}/>}
@@ -157,7 +159,7 @@ type Phase = 'render' | 'extract' | 'analyse' | 'done';
 const phases: { id: Exclude<Phase, 'done'>; label: string }[] = [{ id: 'render', label: 'Opening the homepage' }, { id: 'extract', label: 'Extracting the content' }, { id: 'analyse', label: 'Analysing the business' }];
 
 /** The website read, shown as it happens. Each phase finishes only when the real step has; the pauses just keep each one readable. */
-function ReadingStep({ draft, updateClient, next, back }: { draft: Draft; updateClient: (p: Partial<Client>) => void; next: () => void; back: () => void }) {
+function ReadingStep({ draft, readHomepage, updateClient, next, back }: { draft: Draft; readHomepage: NonNullable<Props['readSite']>; updateClient: (p: Partial<Client>) => void; next: () => void; back: () => void }) {
   const c = draft.client;
   const host = hostOf(c.website);
   const [retry, setRetry] = useState(0);
@@ -166,7 +168,7 @@ function ReadingStep({ draft, updateClient, next, back }: { draft: Draft; update
   useEffect(() => {
     if (c.site) return;
     const controller = new AbortController();
-    readSite(c.website, controller.signal).then(site => updateClient({ site })).catch(() => {});
+    readHomepage(c.website, controller.signal).then(site => updateClient({ site })).catch(() => {});
     return () => controller.abort();
   }, [c.website, Boolean(c.site), retry]);
   const { read, failed } = siteSummary(c.site);

@@ -1,27 +1,34 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import { allowedStage, blankDraft, hostOf, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead } from '@agentkit/domain';
 import type { Db } from '../db/client';
 import { onboardingDrafts, workspaces } from '../db/schema';
-import { conflict, unauthorized } from '../errors';
+import { conflict, notFound, unauthorized } from '../errors';
 import type { Session, SessionUser } from '../auth/session';
-import { loadWorkspace, persistChanges } from './workspace';
+import { loadWorkspace, mutate, persistChanges } from './workspace';
 
 type Row = typeof onboardingDrafts.$inferSelect;
 
-const openDraftFor = (session: Session) => and(eq(onboardingDrafts.sessionIdHash, session.idHash), isNull(onboardingDrafts.closedAt), isNull(onboardingDrafts.workspaceId));
+const openDraftFor = (session: Session) => and(eq(onboardingDrafts.sessionIdHash, session.idHash), isNull(onboardingDrafts.closedAt), isNull(onboardingDrafts.workspaceId))!;
 
-export async function findOpenDraft(db: Db, session: Session): Promise<Row | undefined> {
-  const [row] = await db.select().from(onboardingDrafts).where(openDraftFor(session)).orderBy(desc(onboardingDrafts.updatedAt)).limit(1);
+/** Which draft a request works on: the session's onboarding draft, or a workspace's "add a client" intake. */
+export type DraftScope = { where: SQL; values: { sessionIdHash?: string | null; userId?: string | null; workspaceId?: string | null } };
+export const sessionScope = (session: Session): DraftScope => ({ where: openDraftFor(session), values: { sessionIdHash: session.idHash, userId: session.userId } });
+/** One open intake per workspace, shared by the founder's devices. */
+export const intakeScope = (workspaceId: string, userId: string): DraftScope => ({ where: and(eq(onboardingDrafts.workspaceId, workspaceId), isNull(onboardingDrafts.closedAt))!, values: { workspaceId, userId } });
+const scopeOf = (s: Session | DraftScope): DraftScope => 'where' in s ? s : sessionScope(s);
+
+export async function findOpenDraft(db: Db, scope: Session | DraftScope): Promise<Row | undefined> {
+  const [row] = await db.select().from(onboardingDrafts).where(scopeOf(scope).where).orderBy(desc(onboardingDrafts.updatedAt)).limit(1);
   return row;
 }
 
 const toDraft = (row: Row): Draft => normalizeDraft({ ...(row.data as Draft), activeMs: row.activeMs });
 
-export async function getOrCreateDraft(db: Db, session: Session): Promise<Draft> {
-  const row = await findOpenDraft(db, session);
+export async function getOrCreateDraft(db: Db, scope: Session | DraftScope): Promise<Draft> {
+  const row = await findOpenDraft(db, scope);
   if (row) return toDraft(row);
   const draft = blankDraft();
-  await db.insert(onboardingDrafts).values({ sessionIdHash: session.idHash, userId: session.userId, stage: draft.stage, data: draft });
+  await db.insert(onboardingDrafts).values({ ...scopeOf(scope).values, stage: draft.stage, data: draft });
   return draft;
 }
 
@@ -29,8 +36,8 @@ export async function getOrCreateDraft(db: Db, session: Session): Promise<Draft>
  * Stores the client's draft after checking it. The server owns three things the client can't forge:
  * the homepage read (only the site-read endpoint sets it), measured time (only grows by a bounded delta), and the stage guard.
  */
-export async function putDraft(db: Db, session: Session, incoming: Draft, activeMsDelta: number): Promise<Draft> {
-  const row = await findOpenDraft(db, session);
+export async function putDraft(db: Db, scope: Session | DraftScope, incoming: Draft, activeMsDelta: number): Promise<Draft> {
+  const row = await findOpenDraft(db, scope);
   const current = row ? toDraft(row) : blankDraft();
   const draft = normalizeDraft(structuredClone(incoming));
   const sameHost = hostOf(draft.client.website) === hostOf(current.client.website);
@@ -41,18 +48,18 @@ export async function putDraft(db: Db, session: Session, incoming: Draft, active
   if (!allowedStage(draft, draft.stage)) throw conflict('STAGE_NOT_ALLOWED', 'Finish the earlier steps first.');
   DraftSchema.parse(draft);
   if (row) await db.update(onboardingDrafts).set({ stage: draft.stage, data: draft, activeMs: draft.activeMs, updatedAt: new Date() }).where(eq(onboardingDrafts.id, row.id));
-  else await db.insert(onboardingDrafts).values({ sessionIdHash: session.idHash, userId: session.userId, stage: draft.stage, data: draft, activeMs: draft.activeMs });
+  else await db.insert(onboardingDrafts).values({ ...scopeOf(scope).values, stage: draft.stage, data: draft, activeMs: draft.activeMs });
   return draft;
 }
 
-export async function restartDraft(db: Db, session: Session): Promise<Draft> {
-  await db.update(onboardingDrafts).set({ closedAt: new Date() }).where(openDraftFor(session));
-  return getOrCreateDraft(db, session);
+export async function restartDraft(db: Db, scope: Session | DraftScope): Promise<Draft> {
+  await db.update(onboardingDrafts).set({ closedAt: new Date() }).where(scopeOf(scope).where);
+  return getOrCreateDraft(db, scope);
 }
 
 /** Attaches a homepage read to the open draft when it is for the draft's current website. */
-export async function attachSite(db: Db, session: Session, site: SiteRead, host: string) {
-  const row = await findOpenDraft(db, session);
+export async function attachSite(db: Db, scope: Session | DraftScope, site: SiteRead, host: string) {
+  const row = await findOpenDraft(db, scope);
   if (!row) return;
   const draft = toDraft(row);
   if (hostOf(draft.client.website) !== host) return;
@@ -89,4 +96,21 @@ export async function saveOnboarding(db: Db, session: Session, user: SessionUser
     await tx.update(onboardingDrafts).set({ closedAt: new Date(), userId: user.id, savedClientId: clientId, savedWorkId: workId, updatedAt: new Date() }).where(eq(onboardingDrafts.id, row.id));
     return { workspaceId: ws.id, clientId, workId, redirect: '/' + dest };
   });
+}
+
+/** Saves the workspace intake: the client (merged with an existing one on the same website) and the chosen solution. No sign-in step. */
+export async function saveIntake(db: Db, workspaceId: string, userId: string) {
+  const scope = intakeScope(workspaceId, userId);
+  const row = await findOpenDraft(db, scope);
+  if (!row) throw notFound('There is no client being added.');
+  const draft = toDraft(row);
+  if (!allowedStage(draft, 'save') || !draft.client.name.trim()) throw conflict('STAGE_NOT_ALLOWED', 'Finish the earlier steps first.');
+  const { result, state } = await mutate(db, workspaceId, async (s, tx) => {
+    const dest = saveDraft(s, draft);
+    const workId = dest.startsWith('solutions/') ? dest.split('/')[1].split('?')[0] : null;
+    const clientId = workId ? s.work.find(w => w.id === workId)!.clientId : dest.split('/')[1];
+    await tx.update(onboardingDrafts).set({ closedAt: new Date(), savedClientId: clientId, savedWorkId: workId, updatedAt: new Date() }).where(eq(onboardingDrafts.id, row.id));
+    return { clientId, workId, redirect: '/' + dest };
+  });
+  return { ...result, state };
 }

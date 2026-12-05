@@ -42,7 +42,7 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | # | Milestone | Routes | Status |
 |---|---|---|---|
 | M09 | [Workspace home](M09-workspace-home.md) | `/home` | Done |
-| M10 | [Clients](M10-clients.md) | `/clients`, `/clients/new/*`, `/clients/add`, `/clients/:clientId` | Not started |
+| M10 | [Clients](M10-clients.md) | `/clients`, `/clients/new/*`, `/clients/add`, `/clients/:clientId` | Done |
 | M11 | [Templates](M11-templates.md) | `/templates`, `/templates/:templateId` | Not started |
 | M12 | [Solution I: economics, build, test](M12-solution-economics-build-test.md) | `/solutions/:workId/economics\|build\|test` | Not started |
 | M13 | [Solution II: preview, deploy, verify, maintain](M13-solution-preview-deploy-verify-maintain.md) | `/solutions/:workId/preview\|deploy\|verify\|maintain` | Not started |
@@ -50,7 +50,7 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M15 | [Account](M15-account.md) | `/account` | Not started |
 | M16 | [Release hardening](M16-release-hardening.md) | all | Not started |
 
-**Current pointer:** M09 done (2026-12-05). Next: M10, first task.
+**Current pointer:** M10 done (2026-12-05). Next: M11, first task.
 
 ## Decisions
 

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { allowedStage, blankDraft, draftStages, type Draft, type DraftStage } from '@agentkit/domain';
+import { allowedStage, draftStages, type DraftStage } from '@agentkit/domain';
 import { Onboarding, type SaveDetails } from '../screens/Onboarding';
-import { getDraft, putDraft, restartDraft, saveOnboarding, whenSaved } from '../api/onboarding';
+import { onboardingApi, restartDraft, saveOnboarding, whenSaved } from '../api/onboarding';
+import { useServerDraft, type Sync } from './useServerDraft';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { useStatus } from './status';
@@ -14,8 +15,6 @@ const signInErrors: Record<string, string> = {
   signin_cancelled: 'Sign-in was cancelled. Your work is still here.',
 };
 
-type Sync = 'idle' | 'saving' | 'saved' | 'error';
-
 /** Loads the server-side draft, keeps a local copy for instant typing, and writes changes back. */
 export function OnboardingRoute() {
   const { step } = useParams();
@@ -23,60 +22,8 @@ export function OnboardingRoute() {
   const navigate = useNavigate();
   const { me, signIn, refresh } = useAuth();
   const status = useStatus();
-  const [draft, setLocal] = useState<Draft>();
-  const [loadError, setLoadError] = useState('');
-  const [sync, setSync] = useState<Sync>('idle');
+  const { draft, loadError, sync, load, flush, setDraft, replace } = useServerDraft(onboardingApi);
   const [restart, setRestart] = useState(false);
-  const latest = useRef<Draft>();
-  const syncedActive = useRef(0);
-  const timer = useRef<number>();
-
-  const loads = useRef(0);
-  const load = useCallback((force = false) => {
-    setLoadError('');
-    const n = ++loads.current;
-    getDraft().then(d => {
-      // Ignore a stale response once the founder has started typing or a newer load began.
-      if (n !== loads.current || (!force && latest.current && latest.current.updatedAt > d.updatedAt)) return;
-      latest.current = d; syncedActive.current = d.activeMs; setLocal(d);
-    }).catch(e => setLoadError((e as Error).message));
-  }, []);
-  useEffect(() => { if (!latest.current) load(); }, [load]);
-
-  const flush = useCallback(() => {
-    window.clearTimeout(timer.current);
-    const d = latest.current;
-    if (!d) return Promise.resolve();
-    const delta = d.activeMs - syncedActive.current;
-    const sentActive = d.activeMs;
-    setSync('saving');
-    return putDraft(d, delta).then(server => {
-      syncedActive.current = server.activeMs;
-      const cur = latest.current ?? server;
-      const next = { ...cur, activeMs: server.activeMs + (cur.activeMs - sentActive), client: { ...cur.client, site: cur.client.website === server.client.website ? server.client.site ?? cur.client.site : cur.client.site } };
-      latest.current = next;
-      setLocal(next);
-      setSync('saved');
-    }).catch(error => {
-      setSync('error');
-      if (error instanceof ApiError && error.code === 'STAGE_NOT_ALLOWED') load(true);
-    });
-  }, [load]);
-
-  const setDraft = useCallback((fn: (d: Draft) => Draft, immediate = false) => {
-    // Computed eagerly so a following flush (e.g. before reading the homepage) sends the newest draft.
-    const next = fn(latest.current ?? blankDraft());
-    latest.current = next;
-    setLocal(next);
-    window.clearTimeout(timer.current);
-    if (immediate) flush(); else timer.current = window.setTimeout(flush, 500);
-  }, [flush]);
-
-  useEffect(() => {
-    const out = () => { if (latest.current) flush(); };
-    addEventListener('pagehide', out);
-    return () => removeEventListener('pagehide', out);
-  }, [flush]);
 
   if (loadError) return <main className="page narrow" id="main"><h1>We couldn’t load your onboarding</h1><p className="lede">{loadError}</p><button className="btn-primary" onClick={() => load(true)}>Try again</button></main>;
   if (!draft) return <main className="page-loading" id="main" aria-busy="true">Loading…</main>;
@@ -125,7 +72,7 @@ export function OnboardingRoute() {
       <div className="actions"><button className="btn-primary" onClick={async () => {
         setRestart(false);
         const d = await restartDraft();
-        latest.current = d; syncedActive.current = d.activeMs; setLocal(d);
+        replace(d);
         status('Onboarding restarted.');
         navigate('/', { replace: true });
       }}>Restart onboarding</button><button className="btn-ghost" autoFocus onClick={() => setRestart(false)}>Keep my progress</button></div>
@@ -133,11 +80,11 @@ export function OnboardingRoute() {
   </>;
 }
 
-function SyncStatus({ sync, retry, onRestart, canRestart }: { sync: Sync; retry: () => void; onRestart: () => void; canRestart: boolean }) {
+export function SyncStatus({ sync, retry, onRestart, canRestart, restartLabel = 'Restart' }: { sync: Sync; retry: () => void; onRestart: () => void; canRestart: boolean; restartLabel?: string }) {
   return <div className="sync-bar" aria-live="polite">
     {sync === 'saving' && <span className="save-state">Saving…</span>}
     {sync === 'saved' && <span className="save-state">Saved</span>}
     {sync === 'error' && <span className="save-state bad">Couldn’t save. <button onClick={retry}>Retry</button></span>}
-    {canRestart && <button className="btn-link sm" onClick={onRestart}>Restart</button>}
+    {canRestart && <button className="btn-link sm" onClick={onRestart}>{restartLabel}</button>}
   </div>;
 }
