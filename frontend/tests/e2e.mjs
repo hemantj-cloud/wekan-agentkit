@@ -24,8 +24,12 @@ async function overflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 }
 
-for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
-  const context = await browser.newContext({ viewport });
+/** E2E_VIEWPORTS=mobile (or desktop) runs one viewport only. */
+const VIEWPORTS = [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]].filter(([l]) => !process.env.E2E_VIEWPORTS || process.env.E2E_VIEWPORTS.split(',').includes(l));
+for (const [label, viewport] of VIEWPORTS) {
+  // A fresh browser per viewport: long runs against Vercel from one browser intermittently hit net::ERR_TIMED_OUT.
+  const own = await chromium.launch({ executablePath: chrome, headless: true });
+  const context = await own.newContext({ viewport });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -61,8 +65,8 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   check(!(await overflow(page)), label + ': opportunities has no horizontal overflow');
   await page.screenshot({ path: `${OUT}/${label}-05-opportunities.png`, fullPage: true });
 
-  // Refresh keeps progress (server-side draft).
-  await page.reload();
+  // Refresh keeps progress (server-side draft). One retry on a network error (seen intermittently from this machine to Vercel).
+  await page.reload({ timeout: 45_000 }).catch(e => { if (!/ERR_|Timeout/.test(e.message)) throw e; console.log('note: reload retried after', e.message.split('\n')[0]); return page.reload({ timeout: 45_000 }); });
   await page.waitForURL(/\/start\/opportunities/);
   check(true, label + ': refresh stays on opportunities');
 
@@ -98,6 +102,7 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   }
   check(errors.length === 0, label + ': no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await context.close();
+  await own.close();
 }
 
 // Signed out, the workspace is not reachable.
