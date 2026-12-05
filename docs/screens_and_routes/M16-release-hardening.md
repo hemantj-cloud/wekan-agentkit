@@ -33,6 +33,15 @@
 ### Walkthroughs
 - [ ] Port `Ui-inspiration/scripts/record-walkthroughs.mjs`, and re-record any template whose demo changed. Keep the "Recorded simulation · sample data" label.
 
+### Carried over from Phase 1 (deferred in those milestones' logs)
+- [ ] M04: cache homepage reads in `site_reads_cache` for 10 minutes (table exists, unused).
+- [ ] M04: site-reader tests against a local HTTP server + DNS stub (redirect to a private IP, 6 s timeout, size cap). Address/hostname/parsing tests exist.
+- [ ] M08: OG meta tags on the share page (title only today).
+- [ ] M05: component tests for the step guard and error states (covered by e2e and domain tests only).
+- [ ] M06: e2e for the honest empty state (a bare name with no site shows no recommendation).
+- [ ] M02: `client_files` table (files stay as bounded text in `clients.data` until blob storage, Phase 3 R3).
+- [ ] M00: audit the shell items against the spec (offline banner, status banner timing); most exist, not re-verified.
+
 ## Done when
 - [ ] All milestones are `Done`; CI is green; the sweep is clean; production smoke test passes.
 

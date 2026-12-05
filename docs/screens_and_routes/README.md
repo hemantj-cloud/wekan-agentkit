@@ -50,7 +50,7 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M15 | [Account](M15-account.md) | `/account` | Done |
 | M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
 
-**Current pointer:** M16 in progress (2026-12-05): code complete; open items are CI (needs a remote + secrets), a keyboard/axe audit and running the walkthrough recorder (needs ffmpeg). See the M16 log.
+**Current pointer:** M16 in progress (2026-12-05). Phase 2 features are live; open: CI (needs a remote + secrets), a keyboard/axe audit, running the walkthrough recorder (needs ffmpeg), and the items carried over from Phase 1 (listed in M16). Next: those, then Phase 3 (03-feature-inventory.md §5).
 
 ## Decisions
 

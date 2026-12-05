@@ -24,7 +24,7 @@ Real Google sign-in handled by our backend, using the Google OAuth client from p
 
 ### Frontend (`src/auth/`)
 - [x] `AuthProvider`: loads `/api/auth/me` and exposes `user`, `workspace`, `signIn(returnTo)` (full navigation) and `logout()`.
-- [ ] A `RequireAuth` wrapper for the workspace routes: redirects to `/` when there is no user, or to `/start` when the user has no workspace and has an open draft.
+- [x] (Done in M09 as the `WorkspaceLayout` guard; e2e "guard: signed-out /home redirects away") A `RequireAuth` wrapper for the workspace routes: redirects to `/` when there is no user, or to `/start` when the user has no workspace and has an open draft.
 - [x] A "Continue with Google" button component (port `GoogleMark` from `Onboarding.tsx:461`).
 
 ### Tests

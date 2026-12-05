@@ -30,7 +30,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | # | Feature | Source | Status |
 |---|---|---|---|
 | O1 | Client step (name + website) | Prototype | ✅ M05 |
-| O2 | Homepage reader with SSRF guards | Prototype `site-reader.mjs` + Persona `crawler/ssrf.ts` | ✅ M04 (caching of reads ⏳ M16) |
+| O2 | Homepage reader with SSRF guards | Prototype `site-reader.mjs` + Persona `crawler/ssrf.ts` | ✅ M04 (caching of reads: open, listed in M16) |
 | O3 | Adaptive questions (1–3) | Prototype `intake.ts` | ✅ M05 |
 | O4 | Anything else: note, links, text files | Prototype | ✅ M05 (PDF/binary extraction 🧪 Phase 3, Persona `rag/extract.ts`, `ocr.ts`) |
 | O5 | Evidence-based opportunity ranking | Prototype `discovery.ts` | ✅ M06 |
@@ -39,7 +39,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | O8 | Save → Google → workspace, client, solution | New | ✅ M07 |
 | O9 | Resume where you left off (same browser, 30 days) | New | ✅ M05 |
 | O10 | Restart onboarding | Prototype | ✅ M05 |
-| O11 | Public share link (no economics) | Prototype | ✅ M08 (OG preview tags ⏳ M16) |
+| O11 | Public share link (no economics) | Prototype | ✅ M08 (OG preview tags: open, listed in M16) |
 | O12 | Email the draft / reminder for abandoned onboarding | New, uses Persona email | Not planned. Proposed for M16 |
 | O13 | Funnel report (where people stop) | New | Not planned. Proposed for M16 |
 
