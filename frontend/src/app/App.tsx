@@ -9,6 +9,7 @@ import { WorkspaceLayout } from './WorkspaceLayout';
 import { Home } from '../screens/workspace/Home';
 import { AddClient, ClientDetail, Clients } from '../screens/workspace/Clients';
 import { IntakeRoute } from './IntakeRoute';
+import { TemplateDetail, Templates } from '../screens/workspace/Templates';
 import { ErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
 
@@ -36,7 +37,7 @@ export function App() {
 }
 
 /** Workspace sections that are ported so far; the sidebar only links to these. */
-const SECTIONS = ['/home', '/clients'];
+const SECTIONS = ['/home', '/clients', '/templates'];
 
 function AppRoutes() {
   return <Routes>
@@ -48,6 +49,8 @@ function AppRoutes() {
       <Route path="/clients" element={<Clients/>}/>
       <Route path="/clients/add" element={<AddClient/>}/>
       <Route path="/clients/:clientId" element={<ClientDetail key={location.pathname}/>}/>
+      <Route path="/templates" element={<Templates/>}/>
+      <Route path="/templates/:templateId" element={<TemplateDetail key={location.pathname}/>}/>
     </Route>
     {/* The intake is a full-screen journey like onboarding, so it sits outside the sidebar. */}
     <Route element={<WorkspaceLayout sections={SECTIONS} bare/>}>

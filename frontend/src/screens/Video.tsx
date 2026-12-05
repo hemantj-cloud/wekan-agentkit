@@ -9,7 +9,7 @@ export function clipFor(t: Template, caps: string[] = []) {
   return ext ? t.id + '-' + ext.id : t.id;
 }
 
-export const posterFor = (t: Template, caps?: string[]) => 'walkthroughs/' + clipFor(t, caps) + '.jpg';
+export const posterFor = (t: Template, caps?: string[]) => '/walkthroughs/' + clipFor(t, caps) + '.jpg';
 
 /** A recording of the guided walkthrough, captured from the simulated demo. */
 export function WalkthroughVideo({ t, caps, label }: { t: Template; caps?: string[]; label?: string }) {
@@ -24,7 +24,7 @@ export function WalkthroughVideo({ t, caps, label }: { t: Template; caps?: strin
     v.play().catch(() => setState('idle'));
   }
   return <div className={'video ' + state}>
-    <video ref={ref} key={id} src={'walkthroughs/' + id + '.webm'} poster={'walkthroughs/' + id + '.jpg'} muted playsInline preload="none"
+    <video ref={ref} key={id} src={'/walkthroughs/' + id + '.webm'} poster={'/walkthroughs/' + id + '.jpg'} muted playsInline preload="none"
       aria-label={'Walkthrough of ' + (label ?? t.name)} controls={state === 'playing' || state === 'paused'}
       onPlay={() => setState('playing')} onPause={e => { if (!e.currentTarget.ended) setState('paused'); }} onEnded={() => setState('ended')}/>
     {state !== 'playing' && state !== 'paused' && <button type="button" className="video-play" onClick={play} aria-label={(state === 'ended' ? 'Replay walkthrough: ' : 'Play walkthrough: ') + (label ?? t.name)}>

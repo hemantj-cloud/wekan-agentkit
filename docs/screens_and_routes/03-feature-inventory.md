@@ -53,8 +53,8 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | W4 | Add client: full intake (reuses onboarding) and short form | Prototype | ✅ M10 |
 | W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ✅ M10 |
 | W6 | Client detail: site summary + re-read, opportunities, solutions, note | Prototype | ✅ M10 |
-| W7 | Template gallery (7 templates) and detail pages | Prototype `catalogue.ts` | ⏳ M11 |
-| W8 | Walkthrough videos | Prototype (recorded) | ⏳ M11 (re-record when demos change) |
+| W7 | Template gallery (7 templates) and detail pages | Prototype `catalogue.ts` | ✅ M11 |
+| W8 | Walkthrough videos | Prototype (recorded) | ✅ M11 (re-record when demos change) |
 | W9 | Billing: totals, per-client ledger, pipeline, basis legend | Prototype `billing.ts` | ⏳ M14 |
 | W10 | Expenses (add/remove) | Prototype | ⏳ M14 |
 | W11 | Real invoicing / "Actual" revenue | New (payments provider) | 🧪 Phase 3 |

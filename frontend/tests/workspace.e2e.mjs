@@ -116,6 +116,43 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     await settle();
     check(new RegExp('Intake E2E ' + RUN).test(await page.locator('main').innerText()), 'intake: saved client appears in the list');
   }
+
+  // M11 Templates
+  await page.goto(BASE + '/templates');
+  await settle();
+  check(await page.locator('.template-grid > li').count() === 7, `${label}: templates shows all 7`);
+  const posters = await page.evaluate(async () => Promise.all([...document.querySelectorAll('video')].map(v => fetch(v.poster).then(r => r.ok && /image/.test(r.headers.get('content-type') ?? '')))));
+  check(posters.length === 7 && posters.every(Boolean), `${label}: every walkthrough poster loads`);
+  check(await ctaCount() <= 1, `${label}: templates has at most one primary action`);
+  await noOverflow('templates');
+  await shot('templates');
+  if (label === 'desktop') {
+    await page.locator('.template-grid > li').first().getByRole('button', { name: /Play walkthrough/ }).click();
+    const played = await page.waitForFunction(() => { const v = document.querySelector('.template-grid video'); return v && v.currentTime > 0.5 && !v.paused; }, null, { timeout: 20_000 }).then(() => true).catch(() => false);
+    check(played, 'templates: a walkthrough video plays');
+  }
+
+  await page.goto(BASE + '/templates/leads');
+  await settle();
+  const tpl = await page.locator('main').innerText();
+  check(/Example business/.test(tpl) && /simulated/i.test(tpl), `${label}: template demo without a client uses the labelled example business`);
+  check(await ctaCount() === 1, `${label}: template detail has one primary action`);
+  const ask = async () => {
+    const before = await page.locator('.demo').first().innerText();
+    await page.getByLabel('Type a message').first().fill('Can I book a haircut tomorrow?');
+    await page.getByLabel('Type a message').first().press('Enter');
+    return page.waitForFunction(prev => document.querySelector('.demo')?.innerText.length > prev.length + 20, before, { timeout: 20_000 }).then(() => true).catch(() => false);
+  };
+  check(await ask(), `${label}: template demo answers without a client`);
+  await noOverflow('template detail');
+  await shot('template-detail');
+  await page.locator('select').first().selectOption({ label: 'Test Client desktop' });
+  await settle();
+  check(/client=/.test(page.url()) && /Test Client desktop/.test(await page.locator('main').innerText()), `${label}: template demo switches to a real client`);
+  check(await ask(), `${label}: template demo answers for a client`);
+  await page.goto(BASE + '/templates/nope');
+  await settle();
+  check(/Template not found/.test(await page.locator('main').innerText()), `${label}: unknown template shows not found`);
 }
 
 /** Answers adaptive questions until the flow leaves the questions step. Waits for each answer to register instead of a fixed pause. */
