@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## This repo and its two reference folders
 
-`agentkit/` is the only project repo. All new code, assets and docs go here. When you add a script, add it to **Commands** below. The migration plan and progress tracker live in `../docs/screens_and_routes/` (start at its README).
+`agentkit/` is the only project repo. All new code, assets and docs go here. When you add a script, add it to **Commands** below. The migration plan and progress tracker live in `docs/screens_and_routes/` (start at its README).
 
 Two sibling folders are **read-only references**. Copy what you need into `agentkit/` and adapt it. Never edit them, import from them, or symlink to them, and don't add build or runtime dependencies on them.
 
@@ -26,7 +26,8 @@ npm run typecheck                # domain, backend, frontend
 npm test                         # domain (vitest), backend (vitest against the agentkit_test Neon DB), frontend
 npm run build                    # backend esbuild bundle (dist/ + .deploy/) and frontend vite build
 npm run db:generate              # drizzle-kit: new SQL migration from backend/src/db/schema.ts
-npm run db:migrate               # apply migrations to the agentkit DB
+npm run db:migrate               # apply migrations to agentkit_dev (local)
+npm run db:migrate -- --prod     # apply migrations to the live agentkit DB (do this before deploying a schema change)
 cd backend && npx tsx --env-file=.env scripts/migrate.ts --test   # apply migrations to agentkit_test
 cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome onboarding e2e (BASE=… to target prod, E2E_SIGNIN=1 locally to test save)
 ```
@@ -35,11 +36,13 @@ Single test: `cd backend && npx vitest run test/onboarding.test.ts -t "stage gua
 
 Port 5173 is left free for the prototype's own dev server.
 
+Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agentkit` = production (Vercel only; local `.env` reaches it only via `PROD_DATABASE_URL_UNPOOLED` for migrations), `agentkit_dev` = local `npm run dev`, `agentkit_test` = backend tests (truncated by the tests). The server refuses any other database.
+
 ### Deploy (Vercel, team hemant-defe)
 
 - API: `cd backend && npm run build && cd .deploy && vercel deploy --prod` → https://wekan-agentkit-api.vercel.app
 - Web: `cd frontend && VITE_PUBLIC_APP_URL=https://wekan-agentkit.vercel.app npx vite build && node scripts/prepare-deploy.mjs && cd .deploy && vercel deploy --prod` → https://wekan-agentkit.vercel.app (rewrites `/api/*` to the API so cookies are first-party)
-- Migrations are run from the CLI (`npm run db:migrate`), never on cold start.
+- Migrations are run from the CLI (`npm run db:migrate -- --prod`), never on cold start.
 
 ### Layout
 

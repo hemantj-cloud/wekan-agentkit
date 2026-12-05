@@ -1,8 +1,10 @@
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { assertAgentkitDatabase, createDb } from '../src/db/client';
 
-/** Applies generated migrations. `--test` targets TEST_DATABASE_URL. */
-const url = process.argv.includes('--test') ? process.env.TEST_DATABASE_URL : (process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL);
+/** Applies generated migrations. Default: local dev DB (DATABASE_URL_UNPOOLED). `--test`: TEST_DATABASE_URL. `--prod`: PROD_DATABASE_URL_UNPOOLED (the live agentkit DB). */
+const url = process.argv.includes('--test') ? process.env.TEST_DATABASE_URL
+  : process.argv.includes('--prod') ? process.env.PROD_DATABASE_URL_UNPOOLED
+  : (process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL);
 if (!url) throw new Error('Database URL missing');
 const { db, pool } = createDb(url);
 await assertAgentkitDatabase(pool);

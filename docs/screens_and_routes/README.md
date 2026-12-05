@@ -1,0 +1,83 @@
+# WeKan AI Kit migration tracker: Ui-inspiration → agentkit (frontend + backend)
+
+We port the prototype in `Ui-inspiration/` (React + Vite, hash routes, localStorage, sample data) into a production app in `agentkit/`:
+
+- `agentkit/frontend`: the UI, ported one screen and one route at a time, with **no static, sample or demo data**.
+- `agentkit/backend`: a real API on **Neon Postgres**, with server-side sessions and Google sign-in.
+- `agentkit/packages/domain`: the product rules, shared by both.
+
+Deployed on Vercel as **https://wekan-agentkit.vercel.app** (frontend) and **https://wekan-agentkit-api.vercel.app** (API). `agentkit.vercel.app` was already taken by another account.
+
+## How to resume (read this first every session)
+
+1. Find the **first milestone in the table below whose status is not `Done`**.
+2. Open its file. Continue from the **first unchecked `- [ ]` task**.
+3. Tick tasks (`- [x]`) as soon as each one is finished and verified.
+4. Before stopping, add a line to that milestone's **Session log** (date, what was done, what's next), then update the status and the **Current pointer** below.
+5. A milestone is `Done` only when every box in its **Done when** list is ticked.
+
+The tracker lives in the `agentkit` repo (`agentkit/docs/screens_and_routes/`) since 2026-12-05, so it's versioned with the code.
+
+Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes are mapped in [01-route-map.md](01-route-map.md) and the frontend↔backend API in [02-api-contract.md](02-api-contract.md). Every feature, its source (prototype, persona-ai or new) and its phase is in [03-feature-inventory.md](03-feature-inventory.md).
+## Status legend
+
+`Not started` · `In progress` · `Blocked (reason)` · `Done`
+
+## Phase 1: current focus (frontend + backend + onboarding, live on Vercel)
+
+| # | Milestone | Scope | Status |
+|---|---|---|---|
+| M00 | [Monorepo foundation](M00-foundation.md) | npm workspaces, frontend shell + design system, backend skeleton, `/api` proxy, health check | Done |
+| M01 | [Shared domain package](M01-domain-package.md) | product rules without sample data, shared API types | Done |
+| M02 | [Database and sessions](M02-database-and-sessions.md) | Neon (persona creds), Drizzle schema + migrations, session cookies | Done |
+| M03 | [Authentication](M03-authentication.md) | Google sign-in (persona creds), `/api/auth/*`, frontend auth context | Done |
+| M04 | [Onboarding API](M04-onboarding-api.md) | onboarding session API, site reader, save → workspace | Done |
+| M05 | [Onboarding UI I: client, reading, questions, extra](M05-onboarding-ui-intake.md) | `/`, `/start/reading`, `/start/questions`, `/start/extra` | Done |
+| M06 | [Onboarding UI II: opportunities, preview](M06-onboarding-ui-opportunities-preview.md) | `/start/opportunities`, `/start/preview` | Done |
+| M07 | [Onboarding UI III: economics, save + sign-in](M07-onboarding-ui-economics-save.md) | `/start/economics`, `/start/save` | Done |
+| M08 | [Share page and Vercel deploy](M08-share-and-vercel.md) | `/share/:templateId`, agentkit.vercel.app + agentkit-api.vercel.app | Done |
+
+## Phase 2: workspace screens (after Phase 1 is live)
+
+| # | Milestone | Routes | Status |
+|---|---|---|---|
+| M09 | [Workspace home](M09-workspace-home.md) | `/home` | Not started |
+| M10 | [Clients](M10-clients.md) | `/clients`, `/clients/new/*`, `/clients/add`, `/clients/:clientId` | Not started |
+| M11 | [Templates](M11-templates.md) | `/templates`, `/templates/:templateId` | Not started |
+| M12 | [Solution I: economics, build, test](M12-solution-economics-build-test.md) | `/solutions/:workId/economics\|build\|test` | Not started |
+| M13 | [Solution II: preview, deploy, verify, maintain](M13-solution-preview-deploy-verify-maintain.md) | `/solutions/:workId/preview\|deploy\|verify\|maintain` | Not started |
+| M14 | [Billing](M14-billing.md) | `/billing`, `/billing/:clientId` | Not started |
+| M15 | [Account](M15-account.md) | `/account` | Not started |
+| M16 | [Release hardening](M16-release-hardening.md) | all | Not started |
+
+**Current pointer:** Phase 1 done and live (2026-12-03). Next: M09, first task.
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | The product name is **WeKan AI Kit**, kept in one constant (`frontend/src/brand.ts`). The wordmark is copied from `Ui-inspiration/public/brand/wekan.svg`. | Your decision. |
+| D2 | The frontend uses **React 18 + Vite + TS + React Router** with real paths. The backend uses **Fastify 4 + TS + Drizzle + `@neondatabase/serverless`**, the same stack as persona-ai, so its modules port over directly. The repo is an npm workspace (`frontend`, `backend`, `packages/domain`). | The prototype's components move over almost unchanged, and the backend matches persona-ai. |
+| D3 | **No localStorage data layer.** Every read and write goes through the backend API from the start. The frontend keeps only UI state locally. | Production app; your decision to have a real backend now. |
+| D4 | **Onboarding is a server-side session.** The first visit gets an anonymous session cookie, and the onboarding draft is stored in Neon under that session. At the save step the user signs in with Google; the session is then upgraded (its id rotated) and the draft becomes the user's workspace. | The product rule is "sign-in at the save step, after value". The draft survives refreshes, tabs and the Google round-trip. |
+| D5 | **Sign-in is Google OAuth handled by our backend**, using `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` from `persona-ai/backend/.env`. Sessions are our own (an httpOnly cookie plus a `sessions` row). There is no NitroCloud dependency. We generate a **new** `SESSION_SECRET`; persona's `JWT_SECRET` is not reused. | You asked for persona's credentials. Persona's own login is delegated to NitroCloud on localhost, which agentkit can't depend on. |
+| D6 | **Database:** the Neon endpoint and credentials come from `persona-ai/backend/.env`. That URL points at persona's **`production` branch**, so agentkit gets its **own databases on that endpoint, `agentkit` and `agentkit_test`**, and persona's tables are never read or written. If the role can't `CREATE DATABASE`, the fallback is a dedicated `agentkit` Postgres schema. Migrations are generated by drizzle-kit. | Real Neon as you asked, without any risk to persona's production data. |
+| D11 | (2026-12-05) Three databases on the same Neon endpoint: **`agentkit`** = production (live site only), **`agentkit_dev`** = local development, **`agentkit_test`** = automated tests. Local `.env` keeps the production URL only as `PROD_DATABASE_URL_UNPOOLED`, for `npm run db:migrate -- --prod`. | Phase 2 adds deletes; local work must not touch the real account data. |
+| D7 | **One origin for the browser.** Locally, Vite proxies `/api` to the backend. On Vercel, `agentkit.vercel.app` rewrites `/api/*` to `agentkit-api.vercel.app`. | `vercel.app` is on the public-suffix list, so cookies set directly by the API domain would be third-party and blocked. The rewrite keeps them first-party. |
+| D8 | **Share links** have the form `https://agentkit.vercel.app/share/:templateId?n=&h=&k=&c=&a=`. Their base URL comes from `PUBLIC_APP_URL`. They are stateless, as in the prototype, and are public pages with no economics. | You chose Vercel. Stateless links need no backend write. |
+| D9 | **Product simulations stay, with their honesty labels**: the interactive sales demo, the execution canvas, sandbox connections, and the simulated deploy (Phase 2). **Sample data and developer simulators go.** | Product invariant. |
+| D10 | Secrets live only in `agentkit/backend/.env` (gitignored) and in Vercel env vars. Never in code, docs or commits. `.env.example` lists the names only. | `agentkit/` is a git repo. |
+
+## Things only you can do (each blocks the milestone shown)
+
+- [x] **Google Cloud Console** (added 2026-12-04) (the OAuth client from persona's `GOOGLE_CLIENT_ID`): add these authorised redirect URIs: `http://localhost:5180/api/auth/google/callback` and `https://wekan-agentkit.vercel.app/api/auth/google/callback`. *(Blocks the M03 manual test and M08.)* If the client is restricted to test users, add your Google account.
+- [x] Vercel deploy done (projects `wekan-agentkit`, `wekan-agentkit-api` in team hemant-defe).
+
+## Backend capabilities and where they come from
+
+| Milestone | Capability | persona-ai reference |
+|---|---|---|
+| M02 | Neon + Drizzle client | `backend/src/db/index.ts` (remove the hardcoded fallback connection string) |
+| M03 | Google OAuth | `backend/src/server.ts:78-94`, `routes/auth.routes.ts`. Rewritten without NitroCloud. |
+| M04 | Homepage reader | `Ui-inspiration/server/site-reader.mjs` merged with `persona-ai/backend/src/adapters/crawler/ssrf.ts` |
+| Phase 2 | File extraction, integrations, deploy, email | `services/rag/`, `adapters/calendar/`, `services/deploy.service.ts`, `services/email/` |
