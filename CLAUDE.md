@@ -29,7 +29,8 @@ npm run db:generate              # drizzle-kit: new SQL migration from backend/s
 npm run db:migrate               # apply migrations to agentkit_dev (local)
 npm run db:migrate -- --prod     # apply migrations to the live agentkit DB (do this before deploying a schema change)
 cd backend && npx tsx --env-file=.env scripts/migrate.ts --test   # apply migrations to agentkit_test
-cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome onboarding e2e (BASE=… to target prod, E2E_SIGNIN=1 locally to test save)
+cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome e2e: onboarding, workspace (E2E_SIGNIN=1, local only), share (BASE=… to target prod)
+cd frontend && SID=… node tests/shots.mjs /home /clients            # screenshots of signed-in routes at both viewports (SID printed by E2E_SIGNIN=1 E2E_KEEP=1)
 ```
 
 Single test: `cd backend && npx vitest run test/onboarding.test.ts -t "stage guard"`.

@@ -15,7 +15,22 @@ button, input, textarea, select { font-family: inherit; }
 .save-state button { font: inherit; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
 .account-chip { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .account-chip img { width: 24px; height: 24px; border-radius: 50%; }
-.landing-list { list-style: none; padding: 0; margin: 16px 0 24px; display: grid; gap: 8px; }
-.landing-list li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line, #e7e3dc); border-radius: 12px; background: #fff; }
 .sync-bar { position: fixed; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 12px; z-index: 30; }
 @media (max-width: 640px) { .sync-bar { left: 12px; bottom: 84px; } }
+/* Sidebar sign-out (agentkit addition: real sessions need a way out from every workspace page). */
+.sidebar-signout { display: inline-flex; align-items: center; gap: 6px; margin: 20px 10px 0; color: var(--muted, #6b6a66); white-space: nowrap; }
+@media (max-width: 880px) { .sidebar-signout { margin: 0 0 0 auto; } }
+/* Mobile fixes for the workspace (the prototype's wekan.css desktop rules override its own mobile ones). */
+.next-card .grow { min-width: 0; }
+@media (max-width: 880px) {
+  .shell { grid-template-rows: auto 1fr; }
+  .sidebar { padding: 8px 12px; }
+  .sidebar nav ul { margin: 0; }
+  .ws-name { padding: 4px; }
+}
+@media (max-width: 600px) {
+  .next-card { flex-wrap: wrap; padding: 22px 20px; gap: 12px; }
+  .next-card .grow { flex: 1 1 calc(100% - 30px); }
+  .next-card strong { font-size: 20px; }
+  .next-card > .btn-primary { margin-left: auto; }
+}

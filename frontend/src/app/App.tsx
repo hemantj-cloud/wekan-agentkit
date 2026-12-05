@@ -5,7 +5,8 @@ import { StatusProvider } from './status';
 import { Shell } from './Shell';
 import { OnboardingRoute } from './OnboardingRoute';
 import { SharePage } from './SharePage';
-import { Landing } from './Landing';
+import { WorkspaceLayout } from './WorkspaceLayout';
+import { Home } from '../screens/workspace/Home';
 import { ErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
 
@@ -32,12 +33,17 @@ export function App() {
   </BrowserRouter>;
 }
 
+/** Workspace sections that are ported so far; the sidebar only links to these. */
+const SECTIONS = ['/home'];
+
 function AppRoutes() {
   return <Routes>
     <Route path="/" element={<OnboardingRoute/>}/>
     <Route path="/start" element={<OnboardingRoute/>}/>
     <Route path="/start/:step" element={<OnboardingRoute/>}/>
-    <Route path="/home" element={<Landing/>}/>
+    <Route element={<WorkspaceLayout sections={SECTIONS}/>}>
+      <Route path="/home" element={<Home/>}/>
+    </Route>
     <Route path="/solutions/*" element={<Navigate to="/home" replace/>}/>
     <Route path="/clients/*" element={<Navigate to="/home" replace/>}/>
     <Route path="*" element={<NotFound/>}/>

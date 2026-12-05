@@ -365,7 +365,8 @@ export const priority = (w: Work) => {
   const l = latestRelease(w);
   if (l && (l.status === 'failed' || l.status === 'deploying')) return 2;
   if (h === 'ok') return verified(liveRelease(w)) ? 9 : 3;
-  return 4 + (stages.length - stages.indexOf(stageOf(w)));
+  // Not deployed: 4 ≤ priority < 5, closer to live first. (The prototype's 4 + (7 − index) reached 9 and above, which hid build/economics work from Home.)
+  return 4 + (stages.length - 1 - stages.indexOf(stageOf(w))) / stages.length;
 };
 /** The stage a solution link should open. */
 export const stageFor = (w: Work): Stage => {

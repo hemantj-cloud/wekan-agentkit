@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import assert from 'node:assert/strict';
 import * as k from '../src';
 import { demoAnswer, fictionalSites, fixtureRead, testWorkspace } from './fixtures';
@@ -591,4 +591,14 @@ test('verification reports a mismatch when the deployed configuration was not th
   k.recordTests(w, tpl);
   k.verifyRelease(w, tpl, r);
   assert.equal(k.verified(r), false);
+});
+
+describe('priority (Home ordering)', () => {
+  test('work that is not deployed is always an action (< 9), closer to live first', async () => {
+    const { priority, defaultConfig, defaultEstimate, templateById, stages } = await import('../src');
+    const t = templateById('leads')!;
+    const ps = stages.map(stage => priority({ id: stage, clientId: 'c', templateId: 'leads', stage, createdAt: '', updatedAt: '', config: defaultConfig(t), estimate: defaultEstimate(t), releases: [] }));
+    expect(ps.every(p => p >= 4 && p < 9)).toBe(true);
+    expect([...ps].sort((a, b) => b - a)).toEqual(ps);
+  });
 });

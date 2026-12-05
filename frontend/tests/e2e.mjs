@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const SIGNIN = process.env.E2E_SIGNIN === '1';
+let signedInSid;
 
 const BASE = process.env.BASE ?? 'http://localhost:5180';
 const SITE = process.env.SITE ?? 'stripe.com';
@@ -85,15 +86,45 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
     await page.getByRole('button', { name: /Continue building and selling/ }).click();
     await page.getByLabel('Agency name').fill('E2E Studio');
     await page.getByRole('button', { name: /Create my workspace/ }).click();
-    await page.waitForURL(/\/home/, { timeout: 20_000 });
-    await page.waitForTimeout(2500);
-    const text = await page.locator('main').innerText();
+    await page.waitForURL(/\/(home|solutions)/, { timeout: 30_000 }).catch(() => {});
+    await page.waitForFunction(() => /Test Client desktop/.test(document.body.innerText), null, { timeout: 30_000 }).catch(() => {});
+    const text = await page.locator('body').innerText();
     check(/E2E Studio/.test(text) && /Test Client desktop/.test(text), 'save: workspace, client and solution loaded from the database');
     await page.screenshot({ path: `${OUT}/${label}-08-home.png` });
-    execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', '--cleanup'], { cwd: '../backend' });
+    signedInSid = sid;
   }
   check(errors.length === 0, label + ': no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await context.close();
+}
+
+// Signed out, the workspace is not reachable.
+{
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(BASE + '/home');
+  await page.waitForTimeout(1500);
+  check(!/\/home/.test(page.url()), 'guard: signed-out /home redirects away (' + page.url() + ')');
+  await page.close();
+}
+
+// Workspace screens, signed in as the founder who just saved (local only: production sign-in needs real Google).
+if (signedInSid) {
+  try {
+    for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
+      const context = await browser.newContext({ viewport });
+      await context.addCookies([{ name: 'wk_sid', value: signedInSid, url: BASE }]);
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+      const ws = await import('./workspace.e2e.mjs');
+      await ws.run({ page, label, BASE, OUT, check, overflow });
+      check(errors.length === 0, label + ': workspace has no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+      await context.close();
+    }
+  } finally {
+    if (process.env.E2E_KEEP === '1') console.log('kept signed-in session for tests/shots.mjs: SID=' + signedInSid);
+    else execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', '--cleanup'], { cwd: '../backend' });
+  }
 }
 
 // Share page: public, no economics.

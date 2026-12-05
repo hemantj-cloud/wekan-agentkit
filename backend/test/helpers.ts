@@ -47,3 +47,21 @@ export async function signedInCookie(db: Awaited<ReturnType<typeof setup>>['db']
 }
 
 export const namedDraft = (base: Draft = blankDraft()): Draft => ({ ...base, client: { ...base.client, name: 'Corner Salon', website: 'salon.com' } });
+
+type Ctx = Awaited<ReturnType<typeof setup>>;
+/** A signed-in founder who went through onboarding and saved: workspace, one client (Corner Salon) and one solution. */
+export async function savedWorkspace(ctx: Ctx, email = 'founder@test.dev', templateId = 'leads') {
+  const { cookie, user } = await signedInCookie(ctx.db, email);
+  const get = async () => (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
+  await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...namedDraft(await get()), stage: 'reading' } } });
+  await ctx.app.inject({ method: 'POST', url: '/api/onboarding/site-read', headers: { ...H, cookie }, payload: { url: 'salon.com' } });
+  await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...(await get()), templateId, stage: 'save' } } });
+  const saved = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'North Studio', ownerName: 'Sam' } })).json();
+  return { cookie, user, ...saved as { workspaceId: string; clientId: string; workId: string } };
+}
+
+/** Request helper bound to one cookie. */
+export const as = (ctx: Ctx, cookie: string) => async (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown) => {
+  const res = await ctx.app.inject({ method, url, headers: method === 'GET' ? { cookie } : { ...H, cookie }, payload: payload as never });
+  return { status: res.statusCode, body: res.body ? (() => { try { return res.json(); } catch { return res.body; } })() : undefined, headers: res.headers };
+};

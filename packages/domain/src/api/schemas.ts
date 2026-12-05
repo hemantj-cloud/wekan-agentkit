@@ -74,3 +74,33 @@ export type SaveResult = z.infer<typeof SaveResponse>;
 export type Me = z.infer<typeof MeResponse>;
 export type User = z.infer<typeof UserSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+/* ---------------- Phase 2: workspace ---------------- */
+
+const num = (max: number) => z.number().finite().min(0).max(max);
+export const ConnectionSchema = z.enum(['none', 'sandbox', 'unavailable']);
+export const ConfigSchema = z.object({
+  capabilities: z.array(str(60)).max(40), assistantName: str(60), contact: str(200), approval: z.boolean(), dataAccess: z.boolean(),
+  connections: z.record(str(40), ConnectionSchema),
+});
+export const EstimateSchema = z.object({
+  volume: num(1e8), inputTokens: num(1e7), outputTokens: num(1e7),
+  model: z.enum(['haiku', 'sonnet', 'opus', 'gemini', 'gpt']), plan: z.enum(['free', 'pro']), rate: num(1e5),
+  builder: z.enum(['team', 'consultation', 'implementation']),
+  help: z.object({ consultation: z.boolean().optional(), implementation: z.boolean().optional() }).optional(),
+  consultHours: num(1e4), consultRate: num(1e5), implShare: num(100), implRate: num(1e5), oneTimeExtras: num(1e8), monthlyExtras: num(1e8), maintenanceHours: num(1e4),
+  setupPrice: num(1e8).optional(), monthlyPrice: num(1e8).optional(),
+  value: z.record(str(60), z.number().finite()),
+});
+export const StageSchema = z.enum(['earnings', 'build', 'test', 'preview', 'deploy', 'verify', 'maintain']);
+export const EnvSchema = z.enum(['development', 'staging', 'production']);
+/** Responses carry whole domain records; the server owns their inner fields (tests, releases, log), so they pass through. */
+export const WorkSchema = z.object({ id: z.string(), clientId: z.string(), templateId: z.string(), stage: StageSchema, config: ConfigSchema, estimate: EstimateSchema, releases: z.array(z.object({ version: z.number() }).passthrough()) }).passthrough();
+export const ExpenseSchema = z.object({ id: z.string(), clientId: z.string(), workId: z.string().optional(), label: z.string(), amount: z.number(), kind: z.enum(['one-time', 'monthly']), at: z.string() });
+export const AgencySchema = z.object({ focus: z.enum(['web', 'marketing', 'ecommerce', 'software', 'automation']).optional(), developers: z.enum(['yes', 'some', 'no']).optional() });
+export const WorkspaceResponse = z.object({
+  workspace: z.object({ id: z.string(), name: z.string(), owner: z.string(), agency: AgencySchema, clients: z.array(ClientSchema.passthrough()), work: z.array(WorkSchema), expenses: z.array(ExpenseSchema) }),
+  /** Clients without a solution → their strongest evidence-backed template, ranked on the server. */
+  matches: z.record(z.string(), z.object({ templateId: z.string(), reason: z.string() })),
+});
+export type WorkspaceDTO = z.infer<typeof WorkspaceResponse>;

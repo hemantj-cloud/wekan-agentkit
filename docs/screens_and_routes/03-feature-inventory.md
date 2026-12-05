@@ -47,8 +47,8 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 
 | # | Feature | Source | Status |
 |---|---|---|---|
-| W1 | Dashboard: What's next, In progress / Live / New opportunities, progress | Prototype `Workspace.tsx` | ⏳ M09 |
-| W2 | Sidebar layout + sign-in guard | Prototype + New | ⏳ M09 |
+| W1 | Dashboard: What's next, In progress / Live / New opportunities, progress | Prototype `Workspace.tsx` | ✅ M09 |
+| W2 | Sidebar layout + sign-in guard | Prototype + New | ✅ M09 |
 | W3 | Clients list, empty state | Prototype | ⏳ M10 |
 | W4 | Add client: full intake (reuses onboarding) and short form | Prototype | ⏳ M10 |
 | W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ⏳ M10 |
