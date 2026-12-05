@@ -72,10 +72,10 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | S4 | Integrations connect | Prototype (sandbox) | ✅ M12 | 🧪 "Sandbox · simulated" |
 | S5 | Test suite run on the server, results tied to the config fingerprint | Prototype `suite.ts`, `model.ts` | ✅ M12 | Real rules; runs against the simulated assistant |
 | S6 | Simulation chat + execution trace | Prototype `conversation.ts` | ✅ M12 | 🧪 Scripted, not a live model |
-| S7 | Preview + share link | Prototype | ⏳ M13 | 🧪 Simulation |
-| S8 | Deploy (environments, 4 steps, failure + resume, history) | Prototype state machine | ⏳ M13 | 🧪 Labelled simulated deploy |
-| S9 | Verify release | Prototype | ⏳ M13 | Real rule, simulated target |
-| S10 | Maintain: health, incidents, log, maintenance steps | Prototype | ⏳ M13 | Usage starts empty; no simulators |
+| S7 | Preview + share link | Prototype | ✅ M13 | 🧪 Simulation |
+| S8 | Deploy (environments, 4 steps, failure + resume, history) | Prototype state machine | ✅ M13 | 🧪 Labelled simulated deploy |
+| S9 | Verify release | Prototype | ✅ M13 | Real rule, simulated target |
+| S10 | Maintain: health, incidents, log, maintenance steps | Prototype | ✅ M13 | Usage starts empty; no simulators |
 | S11 | Billing counts only verified live releases | Prototype rule | ⏳ M14 | Real rule |
 
 ## 5. Phase 3: make the simulations real (from persona-ai or new)

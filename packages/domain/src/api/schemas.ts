@@ -134,3 +134,10 @@ export const PatchWorkRequest = z.object({
 });
 export const TestRunResponse = MutationResponse.extend({ ms: z.number() });
 export type TestRunDTO = z.infer<typeof TestRunResponse>;
+
+export const DeployRequest = z.object({ env: EnvSchema.default('production') });
+/** `fail` is the labelled practice failure: the step fails on purpose so the founder can see a resume. */
+export const AdvanceRequest = z.object({ fail: z.boolean().default(false) });
+export const IncidentPatch = z.object({ reconnected: z.literal(true).optional(), resolved: z.literal(true).optional() });
+export const DeployResponse = MutationResponse.extend({ version: z.number().optional(), noop: z.boolean().optional() });
+export type DeployDTO = z.infer<typeof DeployResponse>;

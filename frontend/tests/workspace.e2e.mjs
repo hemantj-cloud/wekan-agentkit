@@ -207,11 +207,56 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     check(/configuration changed since the last run/.test(await page.locator('main').innerText()), 'solution: a configuration change marks results stale');
     await page.locator('.step-dock').getByRole('button', { name: /Run tests again/ }).click();
     await page.waitForFunction(() => /All \d+ checks passed/.test(document.querySelector('.run-bar')?.textContent ?? ''), null, { timeout: 60_000 }).catch(() => {});
-  } else {
-    await page.goto(BASE + '/solutions/' + workId + '/test');
+    await page.waitForTimeout(1500);
+
+    // M13 Preview → Deploy (practice failure, refresh, retry) → Verify → Maintain
+    await page.locator('.step-dock').getByRole('button', { name: /Preview the solution/ }).click();
+    await page.waitForURL(/\/preview$/);
     await settle();
-    await noOverflow('solution test');
-    await shot('sol-test');
+    check(/Pre-deployment preview · draft · simulated/.test(await page.locator('main').innerText()), 'preview: labelled draft · simulated');
+    await noOverflow('solution preview');
+    await shot('sol-preview');
+    await page.locator('.step-dock').getByRole('button', { name: /Deploy solution/ }).click();
+    await page.waitForURL(/\/deploy$/);
+    await settle();
+    check(/Simulated deployment · nothing is published/.test(await page.locator('main').innerText()), 'deploy: labelled simulated');
+    await page.getByText('Practice: what a failure looks like').click();
+    await page.getByLabel('Fail at step').selectOption({ index: 3 });
+    await page.locator('.step-dock').getByRole('button', { name: /Deploy to Production/ }).click();
+    const retry = page.locator('.step-dock').getByRole('button', { name: /Retry from/ });
+    check(await retry.waitFor({ timeout: 60_000 }).then(() => true).catch(() => false), 'deploy: the practice failure stops at the chosen step');
+    await shot('sol-deploy-failed');
+    await page.reload();
+    await settle();
+    check(/Retry from “Apply connections and secrets”/.test(await page.locator('.step-dock').innerText()), 'deploy: a failed release survives a refresh and resumes at its failed step');
+    await retry.click();
+    const liveOk = await page.waitForFunction(() => /Version 1 is live on Production in simulation/.test(document.body.innerText), null, { timeout: 60_000 }).then(() => true).catch(() => false);
+    check(liveOk, 'deploy: retry reuses version 1 and goes live (simulated)');
+    await page.getByText(/Release history/).click();
+    check(!/v2 ·/.test(await page.locator('main').innerText()), 'deploy: no duplicate release after retry');
+    await shot('sol-deploy-live');
+    await page.locator('.step-dock').getByRole('button', { name: /Verify deployment/ }).click();
+    await page.waitForURL(/\/verify/);
+    await page.locator('.step-dock').getByRole('button', { name: /Run verification/ }).click();
+    check(await page.waitForFunction(() => /All checks passed ·/.test(document.body.innerText), null, { timeout: 60_000 }).then(() => true).catch(() => false), 'verify: every check passes on the deployed release');
+    await noOverflow('solution verify');
+    await shot('sol-verify');
+    await page.locator('.step-dock').getByRole('button', { name: /Start monitoring/ }).click();
+    await page.waitForURL(/\/maintain$/);
+    await settle();
+    const m = await page.locator('main').innerText();
+    check(/No usage recorded yet/.test(m) && /simulated deployment/.test(m), 'maintain: usage starts empty and the deployment is labelled simulated');
+    check(!/Simulate an incident|Simulate a week of traffic/.test(m), 'maintain: no incident or traffic simulators');
+    check(await page.locator('.lifecycle a.done', { hasText: 'Verify' }).count() === 1, 'maintain: Verify is marked done');
+    await noOverflow('solution maintain');
+    await shot('sol-maintain');
+  } else {
+    for (const st of ['test', 'preview', 'deploy', 'verify', 'maintain']) {
+      await page.goto(BASE + '/solutions/' + workId + '/' + st);
+      await settle();
+      await noOverflow('solution ' + st);
+      await shot('sol-' + st);
+    }
   }
   await page.goto(BASE + '/solutions/00000000-0000-0000-0000-000000000000/build');
   await settle();

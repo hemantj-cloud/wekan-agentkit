@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
-  MutationResponse, PatchWorkRequest, TestRunResponse, fingerprint, liveRelease, log, recordTests, removeWork, templateById,
+  AdvanceRequest, DeployRequest, DeployResponse, IncidentPatch, MutationResponse, PatchWorkRequest, TestRunResponse,
+  advanceDeploy, beginDeploy, deploySteps, deployable, fingerprint, latestRelease, liveRelease, log, recordTests, removeWork, templateById, verifyRelease,
   type Config, type Template, type Work, type Workspace,
 } from '@agentkit/domain';
 import type { Deps } from '../server';
@@ -81,5 +82,77 @@ export function workRoutes(app: FastifyInstance, { db }: Deps) {
       return { ms: performance.now() - start };
     });
     return TestRunResponse.parse({ ...workspaceDto(ws, state), workId: idOf(req), ms: result.ms });
+  });
+
+  /** Starts a (simulated) deployment, or resumes the failed/interrupted one for the same configuration. */
+  app.post('/api/work/:id/releases', async req => {
+    const { env } = DeployRequest.parse(req.body ?? {});
+    const { ws } = await requireWorkspace(db, req);
+    const { result, state } = await mutate(db, ws.id, s => {
+      const { w } = workIn(s, idOf(req));
+      if (!deployable(w)) throw conflict('NOT_DEPLOYABLE', 'Every blocking test must pass for this configuration before it can be deployed.');
+      const latest = latestRelease(w, env);
+      if (latest && latest.status === 'live' && latest.fingerprint === fingerprint(w)) return { version: latest.version, noop: true };
+      const release = beginDeploy(w, env)!;
+      w.stage = 'deploy';
+      return { version: release.version, noop: false };
+    });
+    return DeployResponse.parse({ ...workspaceDto(ws, state), workId: idOf(req), ...result });
+  });
+
+  /** Runs the next deployment step. The server owns the sequence; the client only paces it. */
+  app.post('/api/work/:id/releases/:version/advance', async req => {
+    const { fail } = AdvanceRequest.parse(req.body ?? {});
+    const version = Number((req.params as { version: string }).version);
+    const { ws } = await requireWorkspace(db, req);
+    const { result: stopped, state } = await mutate(db, ws.id, s => {
+      const { w } = workIn(s, idOf(req));
+      const release = w.releases.find(r => r.version === version);
+      if (!release) throw notFound('Release not found.');
+      if (release.status !== 'deploying') throw conflict('NOT_DEPLOYING', 'This release isn’t deploying.');
+      // A newer configuration can't ride on an older deployment. The stop is committed before the 409 is returned.
+      if (release.fingerprint !== fingerprint(w) || !deployable(w)) {
+        release.status = 'failed'; release.failedStep = release.step;
+        log(w, 'Version ' + version + ' stopped: the configuration changed during deployment.');
+        return true;
+      }
+      if (fail) log(w, 'Practice failure requested at “' + deploySteps[release.step] + '” (simulated).');
+      advanceDeploy(w, version, fail);
+      return false;
+    });
+    if (stopped) throw conflict('CONFIG_CHANGED', 'The configuration changed during deployment. Test it and deploy again.');
+    return DeployResponse.parse({ ...workspaceDto(ws, state), workId: idOf(req), version });
+  });
+
+  /** Checks the deployed configuration (not the draft) and stores the result on the release. */
+  app.post('/api/work/:id/releases/:version/verify', async req => {
+    const version = Number((req.params as { version: string }).version);
+    const { ws } = await requireWorkspace(db, req);
+    const { state } = await mutate(db, ws.id, s => {
+      const { w, t } = workIn(s, idOf(req));
+      const release = w.releases.find(r => r.version === version);
+      if (!release) throw notFound('Release not found.');
+      if (release.status !== 'live') throw conflict('NOT_LIVE', 'Only a live release can be verified.');
+      verifyRelease(w, t, release);
+    });
+    return DeployResponse.parse({ ...workspaceDto(ws, state), workId: idOf(req), version });
+  });
+
+  /** Incident handling: reconnect the integration, then a health check resolves it. */
+  app.patch('/api/work/:id/incidents/:incidentId', async req => {
+    const body = IncidentPatch.parse(req.body);
+    const incidentId = (req.params as { incidentId: string }).incidentId;
+    const { ws } = await requireWorkspace(db, req);
+    const { state } = await mutate(db, ws.id, s => {
+      const { w, t } = workIn(s, idOf(req));
+      const inc = w.incidents?.find(i => i.id === incidentId);
+      if (!inc) throw notFound('Incident not found.');
+      if (body.reconnected && !inc.reconnected) { inc.reconnected = true; log(w, 'Reconnected ' + (t.integrations.find(i => i.id === inc.integration)?.name ?? 'the connection') + ' (sandbox · simulated).'); }
+      if (body.resolved && !inc.resolved) {
+        if (!inc.reconnected && inc.integration) throw conflict('NOT_RECONNECTED', 'Reconnect the integration first.');
+        inc.resolved = new Date().toISOString(); log(w, 'Resolved incident: ' + inc.title + '.');
+      }
+    });
+    return respond(ws, state, { workId: idOf(req) });
   });
 }
