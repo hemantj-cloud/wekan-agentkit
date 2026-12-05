@@ -5,7 +5,7 @@
 /** Unique per run, so names never collide with data a kept (E2E_KEEP=1) run left behind. */
 const RUN = Date.now().toString(36).slice(-5);
 
-export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'stripe.com' }) {
+export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'stripe.com', signin }) {
   const shot = name => page.screenshot({ path: `${OUT}/${label}-ws-${name}.png`, fullPage: true });
   const settle = async () => { await page.waitForTimeout(300); await page.waitForFunction(() => !document.querySelector('main [aria-busy=true], main[aria-busy=true]'), null, { timeout: 30_000 }); await page.waitForTimeout(400); };
   const noOverflow = async what => check(!(await overflow(page)), `${label}: ${what} has no horizontal overflow`);
@@ -313,8 +313,17 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   check(await page.getByLabel('Owner’s name').inputValue() === 'E2E Owner ' + label && await page.getByLabel(/Developers on the team/).inputValue() === 'some', `${label}: account edits persist across a refresh`);
   await noOverflow('account');
   await shot('account');
-  if (label === 'mobile') {
-    // Last check of the run: delete the workspace.
+  if (label === 'mobile' && process.env.E2E_KEEP !== '1') {
+    // Sign out from the sidebar: the workspace is no longer reachable.
+    await page.getByRole('button', { name: 'Sign out' }).first().click();
+    await page.waitForURL(u => !/\/account/.test(u.pathname), { timeout: 30_000 });
+    await page.goto(BASE + '/home');
+    await page.waitForTimeout(2500);
+    check(!/\/home/.test(page.url()), 'sign-out: the workspace is no longer reachable (' + page.url() + ')');
+    // Sign the new anonymous session back in (test-only helper), then delete the workspace as the last check of the run.
+    signin((await page.context().cookies()).find(c => c.name === 'wk_sid').value);
+    await page.goto(BASE + '/account');
+    await settle();
     await page.getByRole('button', { name: 'Delete workspace' }).click();
     const del = page.getByRole('button', { name: 'Delete everything' });
     check(await del.isDisabled(), 'account: delete stays disabled until the name is typed');

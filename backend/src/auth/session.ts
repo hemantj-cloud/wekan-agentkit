@@ -2,7 +2,7 @@ import '@fastify/cookie';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { onboardingDrafts, sessions, users } from '../db/schema';
+import { onboardingDrafts, rateLimits, sessions, users } from '../db/schema';
 import { randomToken, sha256 } from '../crypto';
 
 export const SESSION_COOKIE = 'wk_sid';
@@ -71,4 +71,5 @@ export async function userFor(db: Db, session: Session | undefined): Promise<Ses
 export async function sweepExpired(db: Db) {
   await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
   await db.delete(onboardingDrafts).where(and(isNull(onboardingDrafts.userId), lt(onboardingDrafts.updatedAt, new Date(Date.now() - TTL))));
+  await db.delete(rateLimits).where(lt(rateLimits.windowStart, new Date(Date.now() - DAY)));
 }

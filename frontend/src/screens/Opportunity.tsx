@@ -12,7 +12,7 @@ import { suggestedQuestionsFor } from '@agentkit/domain';
 import { WalkthroughVideo } from './Video';
 import { Dock, reduceMotion } from './ui';
 
-/** How the solution is referred to in sentences, e.g. “Medline’s quote & proposal desk”. Extensions reframe it. */
+/** How the solution is referred to in sentences, e.g. “Corner Bakery’s booking desk”. Extensions reframe it. */
 export function surfaceNoun(t: Template, caps?: string[]) {
   return framingFor(t, caps ?? defaultCapabilities(t)).noun;
 }

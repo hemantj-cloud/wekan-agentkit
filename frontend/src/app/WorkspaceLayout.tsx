@@ -1,3 +1,4 @@
+import { Suspense, useEffect, useRef } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home as HomeIcon, LayoutGrid, LogOut, Receipt, Users } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
@@ -16,7 +17,7 @@ export function WorkspaceLayout({ sections, bare }: { sections: string[]; bare?:
   if (loading) return <main className="page-loading" id="main" aria-busy="true">Loading…</main>;
   if (!me?.user) return <Navigate to="/" replace/>;
   if (!me.workspace) return <Navigate to="/start" replace/>;
-  return <WorkspaceProvider>{bare ? <Outlet/> : <Frame sections={sections}/>}</WorkspaceProvider>;
+  return <WorkspaceProvider>{bare ? <Suspense fallback={<main className="page-loading" id="main" aria-busy="true">Loading…</main>}><Outlet/></Suspense> : <Frame sections={sections}/>}</WorkspaceProvider>;
 }
 
 function Frame({ sections }: { sections: string[] }) {
@@ -24,6 +25,7 @@ function Frame({ sections }: { sections: string[] }) {
   const navigate = useNavigate();
   const { data, error, reload } = useWorkspace();
   const { pathname } = useLocation();
+  useRouteFocus(pathname);
   const name = data?.state.name ?? me?.workspace?.name ?? '';
   const owner = data?.owner ?? me?.workspace?.owner ?? '';
   const ready = (path: string) => sections.includes(path);
@@ -39,7 +41,28 @@ function Frame({ sections }: { sections: string[] }) {
     <main className="content" id="main" tabIndex={-1}>
       {error ? <section className="page"><h1>We couldn’t load your workspace</h1><p className="lede">{error}</p><button className="btn-primary" onClick={reload}>Try again</button></section>
         : !data ? <section className="page" aria-busy="true"><p className="muted">Loading your workspace…</p></section>
-        : <Outlet/>}
+        : <Suspense fallback={<section className="page" aria-busy="true"><p className="muted">Loading…</p></section>}><Outlet/></Suspense>}
     </main>
   </div>;
+}
+
+/**
+ * After in-app navigation, moves focus to the new page's heading (the stage heading inside a solution) so screen-reader
+ * and keyboard users start at the content, not at the link they clicked. Not on first load.
+ */
+function useRouteFocus(pathname: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    let tries = 0, frame = 0;
+    const go = () => {
+      const target = document.querySelector<HTMLElement>('.sol-main h2') ?? document.querySelector<HTMLElement>('main h1');
+      if (!target) { if (tries++ < 30) frame = requestAnimationFrame(go); return; }
+      if (target.contains(document.activeElement)) return;
+      if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    };
+    frame = requestAnimationFrame(go);
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
 }

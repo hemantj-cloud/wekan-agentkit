@@ -1,0 +1,75 @@
+# CI: typecheck, build, unit tests, backend tests against agentkit_test, and the signed-out e2e.
+# Repository secrets: TEST_DATABASE_URL (the agentkit_test database, never production), SESSION_SECRET (≥ 32 chars).
+name: CI
+on:
+  push:
+  pull_request:
+
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test -w packages/domain
+      - run: npm test -w frontend
+
+  backend:
+    needs: check
+    runs-on: ubuntu-latest
+    # One run at a time: the tests truncate agentkit_test.
+    concurrency: { group: agentkit-test-db }
+    env:
+      TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Migrate agentkit_test
+        working-directory: backend
+        run: touch .env && npx tsx --env-file=.env scripts/migrate.ts --test
+      - run: npm test -w backend
+
+  e2e:
+    needs: backend
+    runs-on: ubuntu-latest
+    concurrency: { group: agentkit-test-db }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Backend env (test database, no Google sign-in)
+        working-directory: backend
+        run: |
+          {
+            echo "DATABASE_URL=${{ secrets.TEST_DATABASE_URL }}"
+            echo "SESSION_SECRET=${{ secrets.SESSION_SECRET }}"
+            echo "GOOGLE_CLIENT_ID=ci-disabled"
+            echo "GOOGLE_CLIENT_SECRET=ci-disabled"
+            echo "GOOGLE_REDIRECT_URI=http://localhost:5180/api/auth/google/callback"
+            echo "PUBLIC_APP_URL=http://localhost:5180"
+          } > .env
+      - name: Start API and web
+        run: |
+          npm run dev -w backend > api.log 2>&1 &
+          npm run dev -w frontend > web.log 2>&1 &
+          npx wait-on -t 60000 http-get://127.0.0.1:3100/api/health http://127.0.0.1:5180
+      - name: e2e (onboarding, guard, share; signed-in checks need the local test helper)
+        working-directory: frontend
+        env:
+          CHROME: ${{ steps.chrome.outputs.chrome-path }}
+          BASE: http://localhost:5180
+        run: node tests/e2e.mjs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-results, path: frontend/test-results }

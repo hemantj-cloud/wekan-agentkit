@@ -18,5 +18,6 @@ writeFileSync('.deploy/vercel.json', JSON.stringify({
   regions: ['iad1'],
   functions: { 'api/index.mjs': { maxDuration: 30, memory: 1024 } },
   rewrites: [{ source: '/(.*)', destination: '/api/index.mjs' }],
+  crons: [{ path: '/api/cron/cleanup', schedule: '17 4 * * *' }],
 }, null, 2));
 console.log('built dist/index.mjs and .deploy/api/index.mjs');

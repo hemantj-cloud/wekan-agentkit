@@ -6,7 +6,9 @@ import { MeResponse, PutDraftRequest, SaveRequest, SiteReadRequest, hostOf } fro
 import type { Db } from './db/client';
 import { users, workspaces } from './db/schema';
 import { HttpError, badRequest } from './errors';
-import { ensureSession, endSession, readSession, rotateSession, sweepExpired, userFor } from './auth/session';
+import { SESSION_COOKIE, ensureSession, endSession, readSession, rotateSession, sweepExpired, userFor } from './auth/session';
+import { sha256 } from './crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from './auth/google';
 import { workspaceRoutes } from './routes/workspace';
 import { clientRoutes } from './routes/clients';
@@ -24,6 +26,8 @@ export type Deps = {
   /** Injected in tests to avoid real network calls. */
   readSite?: (url: string) => Promise<SiteRead>;
   googleFetch?: typeof fetch;
+  /** Mutations allowed per session per minute (lowered in tests). */
+  mutationLimit?: number;
 };
 
 const VERSION = '0.1.0';
@@ -45,14 +49,26 @@ export function buildServer(deps: Deps) {
   });
 
   // CSRF: mutating requests must carry a custom header, which cross-site forms can't send. The cookie is SameSite=Lax as well.
+  const mutating = (m: string) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(m);
   app.addHook('onRequest', async (request) => {
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && request.headers['x-requested-with'] !== 'agentkit') {
+    if (mutating(request.method) && request.headers['x-requested-with'] !== 'agentkit') {
       throw new HttpError(403, 'CSRF', 'Request blocked.');
     }
+  });
+  // Every mutation counts against a per-session (or, without a cookie, per-IP) budget. Kept in Postgres so it holds across instances.
+  app.addHook('preHandler', async (request) => {
+    if (!mutating(request.method)) return;
+    const raw = request.cookies[SESSION_COOKIE];
+    await limit(db, 'mut:' + (raw && raw.length <= 100 ? sha256(raw) : 'ip:' + request.ip), deps.mutationLimit ?? 120, 60_000);
   });
   app.addHook('onSend', async (_request, reply) => {
     reply.header('Cache-Control', 'no-store');
     reply.header('X-Content-Type-Options', 'nosniff');
+    // The API only serves JSON: nothing may frame, script or load from it.
+    reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -117,6 +133,15 @@ export function buildServer(deps: Deps) {
       req.log.warn({ err: (error as Error).message }, 'google sign-in failed');
       return fail('signin_failed');
     }
+  });
+
+  /** Vercel Cron (daily): expired sessions, stale anonymous drafts and old rate-limit windows. */
+  app.get('/api/cron/cleanup', async (req, reply) => {
+    const expected = env.CRON_SECRET ? Buffer.from('Bearer ' + env.CRON_SECRET) : undefined;
+    const given = Buffer.from(String(req.headers.authorization ?? ''));
+    if (!expected || given.length !== expected.length || !timingSafeEqual(given, expected)) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Not found.' } });
+    await sweepExpired(db);
+    return { ok: true };
   });
 
   app.post('/api/auth/logout', async (req, reply) => {

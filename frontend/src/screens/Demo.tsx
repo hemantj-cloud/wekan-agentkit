@@ -188,7 +188,7 @@ export function Demo({ t, client, caps, assistantName, approval, variant = 'stag
   }
   async function copy() {
     const url = shareLink(t, client, caps, approval);
-    try { await navigator.clipboard.writeText(url); setCopied('Link copied. It opens this demo wherever this prototype is running.'); }
+    try { await navigator.clipboard.writeText(url); setCopied('Link copied. It opens the simulated demo, with no pricing or costs.'); }
     catch { setCopied('Copy this link: ' + url); }
   }
 

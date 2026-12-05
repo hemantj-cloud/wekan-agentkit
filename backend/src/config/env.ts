@@ -9,6 +9,8 @@ const Env = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   GOOGLE_REDIRECT_URI: z.string().url(),
   PUBLIC_APP_URL: z.string().url(),
+  /** Bearer token Vercel Cron sends to /api/cron/cleanup. Unset: the endpoint is disabled. */
+  CRON_SECRET: z.string().min(32).optional(),
 });
 export type Env = z.infer<typeof Env>;
 

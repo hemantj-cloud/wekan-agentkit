@@ -120,7 +120,7 @@ if (signedInSid) {
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
       const ws = await import('./workspace.e2e.mjs');
-      await ws.run({ page, label, BASE, OUT, check, overflow, SITE });
+      await ws.run({ page, label, BASE, OUT, check, overflow, SITE, signin: sid => execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', sid], { cwd: '../backend' }) });
       check(errors.length === 0, label + ': workspace has no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
       await context.close();
     }
@@ -140,7 +140,7 @@ if (signedInSid) {
   check(!/margin|profit|hourly rate|per hour|setup price/i.test(text), 'share: no economics on the client-facing page');
   await page.screenshot({ path: `${OUT}/share.png` });
   await page.goto(BASE + '/share/nope');
-  check(/isn’t valid/.test(await page.locator('body').innerText()), 'share: invalid template message');
+  check(await page.getByText(/isn’t valid/).waitFor({ timeout: 15_000 }).then(() => true).catch(() => false), 'share: invalid template message');
 }
 
 await browser.close();
