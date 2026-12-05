@@ -602,3 +602,27 @@ describe('priority (Home ordering)', () => {
     expect([...ps].sort((a, b) => b - a)).toEqual(ps);
   });
 });
+
+test('billing: an unverified live release is pipeline, not revenue; verifying it makes it count', () => {
+  const { w, s } = readyToDeploy();
+  const tpl = t('shopify');
+  const r = k.beginDeploy(w)!;
+  for (let i = 0; i < k.deploySteps.length; i++) k.advanceDeploy(w, r.version, false);
+  assert.ok(k.liveRelease(w));
+  let p = k.portfolio(s);
+  assert.equal(p.live.length, 0);
+  assert.equal(p.mrr, 0);
+  const view = k.billingView(s);
+  assert.equal(view.totals.mrr, 0);
+  assert.match(view.pipeline[0].why, /Live v1, not verified/);
+  k.verifyRelease(w, tpl, k.liveRelease(w)!);
+  assert.ok(k.verified(k.liveRelease(w)));
+  p = k.portfolio(s);
+  assert.equal(p.live.length, 1);
+  const after = k.billingView(s);
+  assert.equal(after.totals.mrr, k.economics(tpl, w.config.capabilities, w.estimate).monthlyPrice);
+  assert.equal(after.pipeline.length, 0);
+  const ledger = k.ledgerView(s, w.clientId);
+  assert.equal(ledger.solutions[0].version, 1);
+  assert.equal(ledger.monthlyRevenue, after.totals.mrr);
+});

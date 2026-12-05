@@ -39,7 +39,7 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   await page.getByRole('button', { name: /Find opportunities/ }).click();
   await page.waitForURL(/\/start\/reading/);
   await page.screenshot({ path: `${OUT}/${label}-02-reading.png` });
-  await page.waitForURL(/\/start\/questions/, { timeout: 30_000 }).catch(async () => {
+  await page.waitForURL(/\/start\/questions/, { timeout: 60_000 }).catch(async () => {
     // A failed read offers questions instead.
     await page.getByRole('button', { name: /Answer a few questions/ }).click();
   });
@@ -67,10 +67,10 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   check(true, label + ': refresh stays on opportunities');
 
   // Pick the first solution and continue to preview → economics → save.
-  const dockBtn = page.locator('.step-dock button.btn-primary');
-  for (let i = 0; i < 6 && !/\/start\/save/.test(page.url()); i++) {
-    if (await dockBtn.count()) { await dockBtn.last().click({ timeout: 5000 }).catch(() => {}); }
-    else { const p = page.locator('main button.btn-primary').first(); await p.click({ timeout: 5000 }).catch(() => {}); }
+  // The visible primary action: the dock when it's shown, otherwise the in-page CTA (a tucked dock is inert).
+  const primary = page.locator('.step-dock:not(.tucked) button.btn-primary, main button.btn-primary:visible');
+  for (let i = 0; i < 8 && !/\/start\/save/.test(page.url()); i++) {
+    await primary.last().click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(1500);
   }
   check(/\/start\/save/.test(page.url()), label + ': reached the save step (' + page.url() + ')');

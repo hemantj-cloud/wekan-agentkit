@@ -55,8 +55,8 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | W6 | Client detail: site summary + re-read, opportunities, solutions, note | Prototype | ✅ M10 |
 | W7 | Template gallery (7 templates) and detail pages | Prototype `catalogue.ts` | ✅ M11 |
 | W8 | Walkthrough videos | Prototype (recorded) | ✅ M11 (re-record when demos change) |
-| W9 | Billing: totals, per-client ledger, pipeline, basis legend | Prototype `billing.ts` | ⏳ M14 |
-| W10 | Expenses (add/remove) | Prototype | ⏳ M14 |
+| W9 | Billing: totals, per-client ledger, pipeline, basis legend | Prototype `billing.ts` | ✅ M14 |
+| W10 | Expenses (add/remove) | Prototype | ✅ M14 |
 | W11 | Real invoicing / "Actual" revenue | New (payments provider) | 🧪 Phase 3 |
 | W12 | Account: agency, owner, Google account, sign-out | Prototype + New | ⏳ M15 |
 | W13 | Delete workspace and all its data | New | ⏳ M15 |
@@ -76,7 +76,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | S8 | Deploy (environments, 4 steps, failure + resume, history) | Prototype state machine | ✅ M13 | 🧪 Labelled simulated deploy |
 | S9 | Verify release | Prototype | ✅ M13 | Real rule, simulated target |
 | S10 | Maintain: health, incidents, log, maintenance steps | Prototype | ✅ M13 | Usage starts empty; no simulators |
-| S11 | Billing counts only verified live releases | Prototype rule | ⏳ M14 | Real rule |
+| S11 | Billing counts only verified live releases | Prototype rule | ✅ M14 | Real rule |
 
 ## 5. Phase 3: make the simulations real (from persona-ai or new)
 

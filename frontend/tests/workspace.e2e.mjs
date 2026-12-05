@@ -261,6 +261,39 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   await page.goto(BASE + '/solutions/00000000-0000-0000-0000-000000000000/build');
   await settle();
   check(/Solution not found/.test(await page.locator('main').innerText()), `${label}: unknown solution shows not found`);
+
+  // M14 Billing (desktop verified a live release above; the intake solution stays in the pipeline)
+  await page.goto(BASE + '/billing');
+  await settle();
+  const bill = await page.locator('main').innerText();
+  check(/Test Client desktop/.test(await page.locator('.profit-rows').innerText().catch(() => '')), `${label}: billing counts the verified live client`);
+  check(/Pipeline, not counted/.test(bill), `${label}: billing keeps the pipeline separate`);
+  check(/How figures are labelled/.test(bill), `${label}: billing shows the basis legend`);
+  await noOverflow('billing');
+  await shot('billing');
+  await page.locator('.profit-rows a').first().click();
+  await page.waitForURL(/\/billing\/[0-9a-f-]{36}$/);
+  await settle();
+  check(/No usage recorded yet/.test(await page.locator('main').innerText()), `${label}: client billing has empty usage and no invoices`);
+  if (label === 'desktop') {
+    await page.getByRole('button', { name: 'Add expense' }).click();
+    check(/Describe the expense/.test(await page.locator('main').innerText()), 'billing: expense validation');
+    await page.getByLabel('Expense', { exact: true }).fill('E2E workshop travel');
+    await page.getByLabel('Amount').fill('120');
+    await page.getByRole('button', { name: 'Add expense' }).click();
+    await page.getByText('E2E workshop travel').waitFor({ timeout: 20_000 });
+    check(/Recorded expenses/.test(await page.locator('.ledger').innerText()), 'billing: the expense appears in the ledger as Manual');
+    await page.reload();
+    await settle();
+    check(await page.getByText('E2E workshop travel').count() === 1, 'billing: the expense persists across a refresh');
+    await page.getByRole('button', { name: 'Remove E2E workshop travel' }).click();
+    check(await page.getByText('E2E workshop travel').waitFor({ state: 'detached', timeout: 20_000 }).then(() => true).catch(() => false), 'billing: the expense can be removed');
+  }
+  await noOverflow('client billing');
+  await shot('billing-client');
+  await page.goto(BASE + '/billing/00000000-0000-0000-0000-000000000000');
+  await settle();
+  check(/Client not found/.test(await page.locator('main').innerText()), `${label}: unknown billing client shows not found`);
 }
 
 /** Answers adaptive questions until the flow leaves the questions step. Waits for each answer to register instead of a fixed pause. */

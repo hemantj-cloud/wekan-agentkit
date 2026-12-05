@@ -10,6 +10,7 @@ import { Home } from '../screens/workspace/Home';
 import { AddClient, ClientDetail, Clients } from '../screens/workspace/Clients';
 import { IntakeRoute } from './IntakeRoute';
 import { SolutionRoute } from './SolutionRoute';
+import { Billing, ClientBilling } from '../screens/workspace/Billing';
 import { TemplateDetail, Templates } from '../screens/workspace/Templates';
 import { ErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
@@ -38,7 +39,7 @@ export function App() {
 }
 
 /** Workspace sections that are ported so far; the sidebar only links to these. */
-const SECTIONS = ['/home', '/clients', '/templates'];
+const SECTIONS = ['/home', '/clients', '/templates', '/billing'];
 
 function AppRoutes() {
   return <Routes>
@@ -52,6 +53,8 @@ function AppRoutes() {
       <Route path="/clients/:clientId" element={<ClientDetail key={location.pathname}/>}/>
       <Route path="/templates" element={<Templates/>}/>
       <Route path="/templates/:templateId" element={<TemplateDetail key={location.pathname}/>}/>
+      <Route path="/billing" element={<Billing/>}/>
+      <Route path="/billing/:clientId" element={<ClientBilling key={location.pathname}/>}/>
       <Route path="/solutions/:workId" element={<SolutionRoute/>}/>
       <Route path="/solutions/:workId/:stage" element={<SolutionRoute/>}/>
     </Route>

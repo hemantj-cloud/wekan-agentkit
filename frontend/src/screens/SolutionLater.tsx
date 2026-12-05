@@ -214,7 +214,7 @@ function Maintain({ w, t, client, action, go }: StageProps) {
       <div><small>Errors</small><strong>{period ? num(period.errors) : '—'}</strong><span>{period ? (period.units ? (period.errors / period.units * 100).toFixed(2) + '% of ' + t.usage.unit : '') : 'No traffic yet'}</span></div>
       <div><small>Operating cost</small><strong>{usdc(recorded?.monthlyCost ?? projected.monthlyCost)}</strong><span>{recorded ? 'at recorded usage' : 'projected per month (estimate)'}</span></div>
     </div>
-    <p className="fine">{period ? 'Usage recorded for this solution.' : 'No usage recorded yet. Simulated deployments receive no real traffic, so usage stays empty until a real deployment reports it.'}</p>
+    <p className="fine">{period ? 'Usage recorded for this solution.' : 'No usage recorded yet. Simulated deployments receive no real traffic, so usage stays empty until a real deployment reports it.'} <Link className="btn-link sm" to="/billing">Open billing</Link></p>
     <Disclosure title="Activity log"><ul className="log">{[...(w.log ?? [])].reverse().map((l, i) => <li key={i}><time>{new Date(l.at).toLocaleString()}</time>{l.text}</li>)}</ul></Disclosure>
     <Disclosure title="Maintenance routine"><ul className="plain">{t.maintenance.map(m => <li key={m}>{m}</li>)}</ul></Disclosure>
   </section>;

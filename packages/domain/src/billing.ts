@@ -1,5 +1,5 @@
 import { templateById } from './catalogue';
-import { liveRelease, type Workspace } from './model';
+import { liveRelease, stageFor, stageLabel, verified, type Workspace } from './model';
 import { economics } from './pricing';
 
 export function portfolio(state: Workspace) {
@@ -10,8 +10,9 @@ export function portfolio(state: Workspace) {
     const r = economics(t, (live?.config ?? w.config).capabilities, live ? { ...w.estimate, model: live.model } : w.estimate);
     return [{ w, t, live, r }];
   });
-  const live = rows.filter(x => x.live);
-  const pipeline = rows.filter(x => !x.live);
+  // Billing counts only verified live (Production) releases. Everything else is pipeline and is never counted.
+  const live = rows.filter(x => x.live && verified(x.live));
+  const pipeline = rows.filter(x => !(x.live && verified(x.live)));
   const sum = (xs: typeof rows, f: (x: typeof rows[number]) => number) => xs.reduce((s, x) => s + f(x), 0);
   return {
     rows, live, pipeline,
@@ -40,3 +41,53 @@ export function clientLedger(state: Workspace, clientId: string) {
   };
 }
 
+
+/* ---------------- Plain views for the API ---------------- */
+
+/** Why a solution isn't counted yet. */
+const notCounted = (x: ReturnType<typeof portfolio>['pipeline'][number]) => x.live ? 'Live v' + x.live.version + ', not verified' : stageLabel[stageFor(x.w)];
+
+/** One client's ledger as plain data (no records), for `GET /api/billing/:clientId`. */
+export function ledgerView(state: Workspace, clientId: string) {
+  const l = clientLedger(state, clientId);
+  const { rows, expenses, ...totals } = l;
+  return {
+    ...totals,
+    solutions: rows.map(x => ({
+      workId: x.w.id, templateId: x.t.id, name: x.t.name, version: x.live!.version, volume: x.w.estimate.volume, unit: x.t.usage.unit,
+      monthlyPrice: x.r.monthlyPrice, hostingAi: x.r.hosting.cost + x.r.model, monthlyProfit: x.r.monthlyProfit,
+    })),
+    history: rows.flatMap(x => (x.w.usage ?? []).map(u => {
+      const at = economics(x.t, x.live!.config.capabilities, { ...x.w.estimate, model: x.live!.model }, u.units);
+      return { workId: x.w.id, name: x.t.name, period: u.period, units: u.units, unit: x.t.usage.unit, estimate: x.w.estimate.volume, availability: u.availability, cost: at.monthlyCost, profit: at.monthlyProfit };
+    })),
+    expenses,
+  };
+}
+
+/** The portfolio as plain data, for `GET /api/billing`. */
+export function billingView(state: Workspace) {
+  const p = portfolio(state);
+  const clients = state.clients.map(c => ({ clientId: c.id, name: c.name, l: clientLedger(state, c.id) }))
+    .filter(x => x.l.rows.length)
+    .sort((a, b) => b.l.monthlyProfit - a.l.monthlyProfit);
+  const total = (f: (l: ReturnType<typeof clientLedger>) => number) => clients.reduce((s, x) => s + f(x.l), 0);
+  const mrr = total(l => l.monthlyRevenue), opex = total(l => l.monthlyCost), once = total(l => l.oneTimeCost), setup = total(l => l.setupRevenue);
+  const monthlyProfit = mrr - opex, setupProfit = setup - once;
+  return {
+    totals: {
+      mrr, opex, once, setup, monthlyProfit, setupProfit, yearRevenue: setup + 12 * mrr, yearProfit: setupProfit + 12 * monthlyProfit,
+      hasManual: (state.expenses ?? []).length > 0, billableClients: clients.length,
+    },
+    clients: clients.map(({ clientId, name, l }) => ({
+      clientId, name, solutions: l.rows.map(x => x.t.name), monthlyRevenue: l.monthlyRevenue, monthlyCost: l.monthlyCost, monthlyProfit: l.monthlyProfit,
+      monthlyMargin: l.monthlyMargin, setupRevenue: l.setupRevenue, oneTimeCost: l.oneTimeCost, manual: l.expenses.length > 0,
+    })),
+    pipeline: p.pipeline.map(x => ({
+      workId: x.w.id, clientId: x.w.clientId, clientName: state.clients.find(c => c.id === x.w.clientId)?.name ?? 'Client', name: x.t.name,
+      setupPrice: x.r.setupPrice, monthlyPrice: x.r.monthlyPrice, stage: stageFor(x.w), why: notCounted(x),
+    })),
+  };
+}
+export type BillingView = ReturnType<typeof billingView>;
+export type LedgerView = ReturnType<typeof ledgerView>;

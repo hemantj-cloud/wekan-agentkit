@@ -11,6 +11,7 @@ import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from '
 import { workspaceRoutes } from './routes/workspace';
 import { clientRoutes } from './routes/clients';
 import { workRoutes } from './routes/work';
+import { billingRoutes } from './routes/billing';
 import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
@@ -161,6 +162,7 @@ export function buildServer(deps: Deps) {
   workspaceRoutes(app, deps);
   clientRoutes(app, deps);
   workRoutes(app, deps);
+  billingRoutes(app, deps);
 
   return app;
 }

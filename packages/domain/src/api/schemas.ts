@@ -141,3 +141,13 @@ export const AdvanceRequest = z.object({ fail: z.boolean().default(false) });
 export const IncidentPatch = z.object({ reconnected: z.literal(true).optional(), resolved: z.literal(true).optional() });
 export const DeployResponse = MutationResponse.extend({ version: z.number().optional(), noop: z.boolean().optional() });
 export type DeployDTO = z.infer<typeof DeployResponse>;
+
+/* ---------------- Phase 2: billing (M14) ---------------- */
+
+export const AddExpenseRequest = z.object({
+  clientId: z.string().uuid(), workId: z.string().uuid().optional(),
+  label: z.string().trim().min(1, 'Describe the expense.').max(80),
+  /** Dollars, at most two decimals once stored as cents. */
+  amount: z.number().positive('Enter an amount above zero.').max(10_000_000),
+  kind: z.enum(['one-time', 'monthly']),
+});

@@ -39,4 +39,8 @@ button, input, textarea, select { font-family: inherit; }
   .ws-name > span:not(.ws-avatar) { display: none; }
   .sidebar-signout span { display: none; }
   .sidebar nav a { padding: 8px 9px; gap: 6px; }
+  /* Four sections fit at 390px only without icons; the labels stay. */
+  .sidebar nav a svg { display: none; }
+  .sidebar nav a { padding: 8px 8px; }
 }
+.table-scroll{overflow-x:auto;max-width:100%}

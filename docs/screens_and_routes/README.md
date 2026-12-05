@@ -46,11 +46,11 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M11 | [Templates](M11-templates.md) | `/templates`, `/templates/:templateId` | Done |
 | M12 | [Solution I: economics, build, test](M12-solution-economics-build-test.md) | `/solutions/:workId/economics\|build\|test` | Done |
 | M13 | [Solution II: preview, deploy, verify, maintain](M13-solution-preview-deploy-verify-maintain.md) | `/solutions/:workId/preview\|deploy\|verify\|maintain` | Done |
-| M14 | [Billing](M14-billing.md) | `/billing`, `/billing/:clientId` | Not started |
+| M14 | [Billing](M14-billing.md) | `/billing`, `/billing/:clientId` | Done |
 | M15 | [Account](M15-account.md) | `/account` | Not started |
 | M16 | [Release hardening](M16-release-hardening.md) | all | Not started |
 
-**Current pointer:** M13 done (2026-12-05). Next: M14, first task.
+**Current pointer:** M14 done (2026-12-05). Next: M15, first task.
 
 ## Decisions
 
