@@ -33,7 +33,7 @@
 ### Walkthroughs
 - [ ] Port `Ui-inspiration/scripts/record-walkthroughs.mjs`, and re-record any template whose demo changed. Keep the "Recorded simulation · sample data" label.
 
-### Carried over from Phase 1 (deferred in those milestones' logs)
+### Carried over from Phase 1 (deferred in those milestones' logs; scheduled in [M17](M17-closeout-and-phase3-readiness.md) §B)
 - [ ] M04: cache homepage reads in `site_reads_cache` for 10 minutes (table exists, unused).
 - [ ] M04: site-reader tests against a local HTTP server + DNS stub (redirect to a private IP, 6 s timeout, size cap). Address/hostname/parsing tests exist.
 - [ ] M08: OG meta tags on the share page (title only today).

@@ -1,0 +1,59 @@
+# M17: Close Phase 2 and get ready for Phase 3
+
+**Status:** Not started · **Started:** – · **Completed:** –
+**Depends on:** M16 (code complete) · **Unlocks:** Phase 3 (03-feature-inventory.md §5)
+
+Phase 2 is live. This milestone finishes what M16 left open and removes what would block Phase 3. Items are ordered so nothing waits on something later. **(you)** marks a step that needs a decision, access or a credential from the project owner; everything else can run without input.
+
+## A. Blocking Phase 3
+
+Phase 3 replaces simulations with real deploys, connectors and a live model. These are needed first.
+
+### A1. CI on a real repository **(you: repo + secrets)**
+- [ ] Create a private GitHub repo, add it as `origin`, push `main`.
+- [ ] Set repository secrets: `TEST_DATABASE_URL` (agentkit_test only) and a CI-only `SESSION_SECRET` (generated, never printed).
+- [ ] Run `.github/workflows/ci.yml`; fix until green. Add branch protection on `main` requiring CI.
+- Why it blocks: Phase 3 changes deploy, auth tokens and billing paths; every change needs the full suite to run automatically.
+
+### A2. Phase 3 credentials and access **(you: decisions per row)**
+| Need | For | Option already on this machine | Decision needed |
+|---|---|---|---|
+| NitroCloud API URL + key | R1 real deploy, R10 metrics | persona-ai `NITROCLOUD_API_URL`/`NITROCLOUD_API_KEY` | Reuse persona's, or a separate agentkit account/key? Which environment (dev or prod)? |
+| LLM provider key | R9 live test chat, R2 server runtime | persona-ai `OPENROUTER_API_KEY` | Reuse OpenRouter, or Anthropic API directly? Monthly spend cap? |
+| Token encryption key | R5/R6 per-client OAuth tokens | persona-ai `INTEGRATION_ENCRYPTION_KEY` pattern | None: generate a new agentkit key (never reuse persona's) |
+| Google Calendar/Drive scopes | R5/R6 | Same Google OAuth client as sign-in | OK to add scopes to the consent screen? Drive is a restricted scope: production use needs Google verification (weeks); until then only listed test users can connect |
+| Email sender | R7 | persona-ai MailerSend key + sender | Reuse, and from which domain/address? |
+
+### A3. Phase 3 design note (no input needed)
+- [ ] Read persona `services/deploy.service.ts`, `utils/mcp-bundler.ts`, `adapters/nitrocloud.adapter.ts`, `mcp-template/`; write `docs/phase3/00-design.md`: how one agentkit solution (template + config + connections) becomes one MCP server bundle; how deploy steps map to today's 4-step state machine; how usage/health come back.
+- [ ] Data model decision: releases/usage/incidents currently live in `work.data` JSONB. Real metrics (R10) arrive per period from outside; plan `releases`, `usage_records`, `incidents` tables with a migration that moves existing JSONB entries.
+- [ ] Split §5 (R1–R11) into milestone files M18+ with the same template as M09–M16.
+
+### A4. Product rules for real money and real data **(you / PM)**
+- [ ] Confirm the Phase 3 order (proposed: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11).
+- [ ] Who pays NitroCloud hosting and model usage for a deployed client solution, and how it shows in Billing (today "Projected" only).
+- [ ] What a founder may connect before the client signs (sandbox only, or live accounts with consent).
+- Paste-ready questions are in this milestone's session log.
+
+## B. Finish M16 (not blocking; can run in parallel with A)
+
+- [ ] B1. Cache homepage reads in `site_reads_cache` for 10 minutes, keyed by normalised URL; test hit/miss/expiry. (M04)
+- [ ] B2. Site-reader network tests with a local HTTP server and a DNS stub: redirect to a private IP, 6 s timeout, size cap. (M04)
+- [ ] B3. Share-page OG/Twitter meta. Crawlers don't run JS, so serve `/share/:templateId` HTML with the template name injected (Vercel rewrite to an API route that returns the built `index.html` with tags). Template name only; never client economics. (M08)
+- [ ] B4. Component tests (vitest + Testing Library, jsdom): onboarding step guard and load/sync error states with a mocked API. (M05)
+- [ ] B5. e2e: a client with no readable site gets the honest empty state (no recommendation). (M06)
+- [ ] B6. Shell audit against M00: offline banner, status banner auto-hide, skip link, error boundary; fix gaps. (M00)
+- [ ] B7. Accessibility: axe-core run on every route (via `shots.mjs --all`), a keyboard-only pass through onboarding → deploy → billing; fix findings; target WCAG 2.2 AA.
+- [ ] B8. Walkthrough recorder: run once as a dry run (`OUT=…`) to prove it works **(you: OK to download Playwright's ffmpeg, ~a few MB, into ~/Library/Caches/ms-playwright)**. Re-recording stays optional (demos unchanged).
+- [ ] B9. Move `client_files` to Phase 3 R3 (needs blob storage); record in M02 and M16.
+
+## Done when
+- [ ] CI is green on `main` with branch protection; M16 marked Done.
+- [ ] A2 decisions recorded; required secrets present in agentkit's `.env` and Vercel (never printed or committed).
+- [ ] `docs/phase3/00-design.md` written and Phase 3 milestone files created.
+- [ ] B1–B9 done or explicitly moved, with reasons.
+
+## Session log
+| Date | Done | Next |
+|---|---|---|
+| 2026-12-05 | Plan written. Paste-ready PM questions (A4): "1) Phase 3 order: real MCP server per template → real NitroCloud deploy → Google Calendar/Drive → real usage/health → live model in test chat → knowledge ingestion → email → other integrations → invoicing. OK, or should something move up? 2) When a client's solution runs for real, who pays hosting and model usage: the agency (we show it as their cost) or passed through to the client? 3) Before a client signs, may a founder connect the client's live accounts (with the client's consent), or sandbox only? 4) For Google Drive access we need Google's verification (several weeks). Start it now, or launch Calendar first (lighter review)?" | A1, A3, B1 |

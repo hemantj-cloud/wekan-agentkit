@@ -49,8 +49,9 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M14 | [Billing](M14-billing.md) | `/billing`, `/billing/:clientId` | Done |
 | M15 | [Account](M15-account.md) | `/account` | Done |
 | M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
+| M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Not started |
 
-**Current pointer:** M16 in progress (2026-12-05). Phase 2 features are live; open: CI (needs a remote + secrets), a keyboard/axe audit, running the walkthrough recorder (needs ffmpeg), and the items carried over from Phase 1 (listed in M16). Next: those, then Phase 3 (03-feature-inventory.md §5).
+**Current pointer:** M16 in progress (2026-12-05). Phase 2 features are live; open: CI (needs a remote + secrets), a keyboard/axe audit, running the walkthrough recorder (needs ffmpeg), and the items carried over from Phase 1 (listed in M16). Plan for those and for Phase 3 readiness: M17. Next: M17 A1 (CI) once the repo exists; B1 can start now.
 
 ## Decisions
 
