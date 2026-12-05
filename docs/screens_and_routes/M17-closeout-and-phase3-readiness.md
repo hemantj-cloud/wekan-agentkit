@@ -1,6 +1,6 @@
 # M17: Close Phase 2 and get ready for Phase 3
 
-**Status:** Not started · **Started:** – · **Completed:** –
+**Status:** In progress · **Started:** 2026-12-05 · **Completed:** –
 **Depends on:** M16 (code complete) · **Unlocks:** Phase 3 (03-feature-inventory.md §5)
 
 Phase 2 is live. This milestone finishes what M16 left open and removes what would block Phase 3. Items are ordered so nothing waits on something later. **(you)** marks a step that needs a decision, access or a credential from the project owner; everything else can run without input.
@@ -57,3 +57,4 @@ Phase 3 replaces simulations with real deploys, connectors and a live model. The
 | Date | Done | Next |
 |---|---|---|
 | 2026-12-05 | Plan written. Paste-ready PM questions (A4): "1) Phase 3 order: real MCP server per template → real NitroCloud deploy → Google Calendar/Drive → real usage/health → live model in test chat → knowledge ingestion → email → other integrations → invoicing. OK, or should something move up? 2) When a client's solution runs for real, who pays hosting and model usage: the agency (we show it as their cost) or passed through to the client? 3) Before a client signs, may a founder connect the client's live accounts (with the client's consent), or sandbox only? 4) For Google Drive access we need Google's verification (several weeks). Start it now, or launch Calendar first (lighter review)?" | A1, A3, B1 |
+| 2026-12-05 | **A2 decided by the owner:** NitroCloud: reuse persona-ai's API URL/key, **prod** environment. Model provider: persona-ai's OpenRouter key. Google Calendar/Drive: same OAuth client as sign-in. Email: reuse persona-ai's MailerSend settings. Token encryption: a new agentkit key (generated). GitHub: private repo under the signed-in account. ffmpeg: approved. A4 questions sent to the PM via Slack; answers pending. | A1 |
