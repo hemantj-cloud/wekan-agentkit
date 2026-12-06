@@ -44,7 +44,7 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 ### Deploy (Vercel, team hemant-defe)
 
 - API: `cd backend && npm run build && cd .deploy && vercel deploy --prod` → https://wekan-agentkit-api.vercel.app
-- Web: `cd frontend && VITE_PUBLIC_APP_URL=https://wekan-agentkit.vercel.app npx vite build && node scripts/prepare-deploy.mjs && cd .deploy && vercel deploy --prod` → https://wekan-agentkit.vercel.app (rewrites `/api/*` to the API so cookies are first-party)
+- Web: `cd frontend && VITE_PUBLIC_APP_URL=https://wekan-agentkit.vercel.app npx vite build && npx tsx scripts/prepare-deploy.mjs && cd .deploy && vercel deploy --prod` → https://wekan-agentkit.vercel.app (rewrites `/api/*` to the API so cookies are first-party)
 - Migrations are run from the CLI (`npm run db:migrate -- --prod`), never on cold start.
 - Vercel Cron calls `GET /api/cron/cleanup` daily (configured by `backend/scripts/build.mjs`); it needs `CRON_SECRET` in the API project's env and returns 404 without it.
 - CI: `.github/workflows/ci.yml` (typecheck, build, unit, backend tests against `agentkit_test`, signed-out e2e). Needs repository secrets `TEST_DATABASE_URL` and `SESSION_SECRET`.

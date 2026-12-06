@@ -21,7 +21,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | P6 | Workspace scoping on every query | New | ✅ M10 | Tests for cross-workspace access → 404 |
 | P7 | Vercel deploy, first-party `/api` rewrite | New | ✅ M08 | |
 | P8 | Expired session/draft cleanup | New | ✅ M16 | On sign-in (~5%) and a daily Vercel cron |
-| P9 | CI (typecheck, tests, e2e) | New | ⏳ M16 | Workflow written; not run (no remote/secrets) |
+| P9 | CI (typecheck, tests, e2e) | New | ✅ M17 | Green on GitHub Actions; branch protection needs GitHub Pro |
 | P10 | Background queue (inline fallback without Redis) | Persona `services/rag/queue.ts`, `email.queue.ts` | 🧪 Phase 3 | Needed once RAG/email are ported |
 | P11 | Machine API keys for deployed MCP servers (`mcp_live_…`) | Persona `auth/api-key.guard.ts` | 🧪 Phase 3 | Needed for real deploy |
 
@@ -39,7 +39,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | O8 | Save → Google → workspace, client, solution | New | ✅ M07 |
 | O9 | Resume where you left off (same browser, 30 days) | New | ✅ M05 |
 | O10 | Restart onboarding | Prototype | ✅ M05 |
-| O11 | Public share link (no economics) | Prototype | ✅ M08 (OG preview tags: open, listed in M16) |
+| O11 | Public share link (no economics) | Prototype | ✅ M08 (OG preview tags: M17) |
 | O12 | Email the draft / reminder for abandoned onboarding | New, uses Persona email | Not planned. Proposed for M16 |
 | O13 | Funnel report (where people stop) | New | Not planned. Proposed for M16 |
 
