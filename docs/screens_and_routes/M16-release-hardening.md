@@ -22,7 +22,7 @@
 ### Tests
 - [x] Playwright covers: onboarding, add client both ways, import, solution Economics → Maintain, billing totals, share page without economics, sign-out.
 - [x] Screenshot run on every route at 1440×900 and 390×844 with no horizontal overflow (port `Ui-inspiration/tests/screenshots.mjs`).
-- [ ] CI (GitHub Actions): typecheck, build, unit, backend tests against a Neon branch or `agentkit_test`, and e2e.
+- [x] CI (GitHub Actions): typecheck, build, unit, backend tests against a Neon branch or `agentkit_test`, and e2e. (Green 2026-12-06 in M17, against its own `agentkit_ci` database.)
 
 ### Security and quality
 - [x] Rate limits (site-read, auth, mutations), Helmet-style headers, CSRF header check everywhere, cookie flags, workspace scoping on every query (tests), and no secrets in logs.
