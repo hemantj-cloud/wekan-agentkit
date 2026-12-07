@@ -83,6 +83,17 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 
 **Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews, A2 credentials, A3 Phase 3 design + M18–M26 files, B9. PM answered the open business questions on 2026-12-07 (D13–D17, [qna](../qna/open-business-questions.md)). Open: **C1 (branches as separate clients; fixes a silent client overwrite) first**, then B4–B8; waiting on the owner (branch protection needs GitHub Pro, NitroCloud prod URL) and the PM (Phase 3 order, spending-alert and share-pricing follow-ups, templates plan §6). After M17: **M27** (Phase 2b), not M18 (D12). Technical debt: [../tech-debt.md](../tech-debt.md).
 
+## Work queue (agreed 2026-12-07)
+
+Do these in order. Each item's details are in its milestone file.
+
+1. **M17 C1**: branches are separate clients (fixes the silent client overwrite on the same website). Domain + DB migration + routes + tests.
+2. **M17 B4–B8**: onboarding component tests, empty-state e2e, shell audit, accessibility pass, recorder dry run. Then mark M16 and M17 `Done` (branch protection and the NitroCloud URL stay with the owner; record them as moved).
+3. **M27** template groundwork, then **M28**, **M31**, **M29**, **M30** (Phase 2b).
+4. **Phase 3** (M18–M26) only after Phase 2b and the open PM/owner items listed in M17 and [../qna/open-business-questions.md](../qna/open-business-questions.md).
+
+Waiting on others (don't block on them; use the documented defaults): PM follow-ups (spending-alert thresholds, pause at 100%, share-kit pricing shape, templates plan §6), owner (GitHub Pro for branch protection, NitroCloud prod URL).
+
 ## Decisions
 
 | # | Decision | Why |
