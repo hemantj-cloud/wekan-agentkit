@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { WeKanMark } from '../screens/ui';
 import { PRODUCT_NAME } from '../brand';
@@ -6,6 +6,15 @@ import { useAuth } from '../auth/AuthProvider';
 
 function useOnline() {
   return useSyncExternalStore(fn => { addEventListener('online', fn); addEventListener('offline', fn); return () => { removeEventListener('online', fn); removeEventListener('offline', fn); }; }, () => navigator.onLine);
+}
+
+/** Focuses the page's <main>, including loading and error states that don't set tabIndex themselves. */
+function skipToMain(e: MouseEvent) {
+  e.preventDefault();
+  const main = document.getElementById('main');
+  if (!main) return;
+  if (!main.hasAttribute('tabindex')) main.tabIndex = -1;
+  main.focus();
 }
 
 const [first, ...rest] = PRODUCT_NAME.split(' ');
@@ -18,9 +27,9 @@ export function Shell({ children, publicPage }: { children: ReactNode; publicPag
   const draftOpen = Boolean(me?.workspace && me.openDraft && !me.openDraft.empty);
   const home = me?.workspace ? '/home' : '/';
   return <>
-    <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
+    <a className="skip" href="#main" onClick={skipToMain}>Skip to content</a>
     <header className="topbar">
-      <Link className="wordmark" to={publicPage ? '/' : home}><WeKanMark/><span>{first} <b>{rest.join(' ')}</b></span></Link>
+      <Link className="wordmark" to={publicPage ? '/' : home} aria-label={PRODUCT_NAME}><WeKanMark/><span>{first} <b>{rest.join(' ')}</b></span></Link>
       <div className="topbar-slot" id="topbar-slot"/>
       <span className="spacer"/>
       {!publicPage && draftOpen && !pathname.startsWith('/start') && pathname !== '/' && <Link className="btn-link sm" to="/start">Resume onboarding</Link>}

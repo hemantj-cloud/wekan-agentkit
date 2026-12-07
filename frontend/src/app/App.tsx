@@ -4,7 +4,7 @@ import { AuthProvider } from '../auth/AuthProvider';
 import { StatusProvider } from './status';
 import { Shell } from './Shell';
 import { WorkspaceLayout } from './WorkspaceLayout';
-import { ErrorBoundary } from './ErrorBoundary';
+import { RouteErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
 
 /** Route-level code splitting: each area loads its own chunk (the demo, diagram and economics only where they're used). */
@@ -40,8 +40,8 @@ export function App() {
     <AuthProvider>
       <ScrollToTop/>
       <Routes>
-        <Route path="/share/:templateId" element={<Shell publicPage><ErrorBoundary><Suspense fallback={<Loading/>}><SharePage/></Suspense></ErrorBoundary></Shell>}/>
-        <Route path="*" element={<Shell><StatusProvider><ErrorBoundary><Suspense fallback={<Loading/>}><AppRoutes/></Suspense></ErrorBoundary></StatusProvider></Shell>}/>
+        <Route path="/share/:templateId" element={<Shell publicPage><RouteErrorBoundary><Suspense fallback={<Loading/>}><SharePage/></Suspense></RouteErrorBoundary></Shell>}/>
+        <Route path="*" element={<Shell><StatusProvider><RouteErrorBoundary><Suspense fallback={<Loading/>}><AppRoutes/></Suspense></RouteErrorBoundary></StatusProvider></Shell>}/>
       </Routes>
     </AuthProvider>
   </BrowserRouter>;
