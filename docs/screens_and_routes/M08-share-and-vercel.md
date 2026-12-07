@@ -18,7 +18,7 @@ Port the public share page, then deploy the frontend to **agentkit.vercel.app** 
 - [x] Sanitise the query exactly as the prototype does: `n` ≤80 chars; `h` stripped to `[\w.-]` ≤120; `k` must be a `kindLabel` key; `c` filtered to the template's capabilities (core always on); `a=0` turns approval off.
 - [x] `Demo` without the canvas, plus the footer "A demonstration with sample data. Bookings, messages and orders are simulated; nothing reaches a real system."
 - [x] **Never** renders cost, profit, margin, rates or hours. A test asserts that none of these strings or the Earnings components appear.
-- [ ] Invalid template → "This demo link isn't valid". `<title>` and OG meta use the template name only.
+- [x] (Done: `SharePage.tsx:13`; OG meta in M17 B3.) Invalid template → "This demo link isn't valid". `<title>` and OG meta use the template name only.
 - [x] Share links use `VITE_PUBLIC_APP_URL` = `https://agentkit.vercel.app`.
 
 ### Backend on Vercel (`agentkit-api`)

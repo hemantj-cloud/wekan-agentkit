@@ -1,6 +1,6 @@
 # M16: Release hardening (Phase 2)
 
-**Status:** In progress (code complete; CI not yet run, see log) · **Started:** 2026-12-05 · **Completed:** –
+**Status:** In progress (code complete; CI green since M17 A1; remaining items = M17 B4–B8) · **Started:** 2026-12-05 · **Completed:** –
 **Depends on:** M00–M15
 
 ## Tasks
@@ -31,7 +31,7 @@
 - [x] Expired session/draft cleanup via a Vercel cron.
 
 ### Walkthroughs
-- [ ] Port `Ui-inspiration/scripts/record-walkthroughs.mjs`, and re-record any template whose demo changed. Keep the "Recorded simulation · sample data" label.
+- [x] (Ported: `frontend/scripts/record-walkthroughs.mjs`; dry run is M17 B8.) Port `Ui-inspiration/scripts/record-walkthroughs.mjs`, and re-record any template whose demo changed. Keep the "Recorded simulation · sample data" label.
 
 ### Carried over from Phase 1 (deferred in those milestones' logs; scheduled in [M17](M17-closeout-and-phase3-readiness.md) §B)
 - [x] (M17 B1) M04: cache homepage reads in `site_reads_cache` for 10 minutes (table exists, unused).

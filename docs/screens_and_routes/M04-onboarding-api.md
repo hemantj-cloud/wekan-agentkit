@@ -24,7 +24,7 @@ The backend side of onboarding: the server-side draft per session, the homepage 
 
 ### Site reader (`services/site-reader/`)
 - [x] Port `site-reader.mjs` to TS: DNS resolution that refuses private, loopback, link-local and reserved addresses; no explicit ports, credentials or non-HTTP schemes; at most 4 manual redirect hops, each re-checked; 6 s timeout; 800 KB cap; scripts and styles stripped. Merge in anything stricter from persona's `ssrf.ts`.
-- [ ] Cache in `site_reads_cache` for 10 minutes.
+- [x] Cache in `site_reads_cache` for 10 minutes. (Done in M17 B1.)
 - [x] `POST /api/onboarding/site-read`: rate limit of 10/min per session. Stores the `SiteRead` on the draft's client and returns it. Status `read | failed | unavailable` (no `fictional`).
 
 ### Save (`POST /api/onboarding/save`)
@@ -35,7 +35,7 @@ The backend side of onboarding: the server-side draft per session, the homepage 
 
 ### Tests
 - [x] Draft lifecycle: create → patch each stage → a blocked stage jump returns 409 → restart.
-- [ ] Site reader: blocks `127.0.0.1`, `10.x`, `169.254.x`, `[::1]`, `http://a:b@host`, `:8080`, `file://`, a redirect to a private IP; a 6 s timeout; the size cap (use a local test HTTP server, plus a DNS stub).
+- [x] (Done in M17 B2.) Site reader: blocks `127.0.0.1`, `10.x`, `169.254.x`, `[::1]`, `http://a:b@host`, `:8080`, `file://`, a redirect to a private IP; a 6 s timeout; the size cap (use a local test HTTP server, plus a DNS stub).
 - [x] Save: anonymous → 401; signed in → rows created; a second save → no duplicates; rotating the session keeps the draft.
 
 ## Done when
