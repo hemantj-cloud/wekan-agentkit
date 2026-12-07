@@ -34,9 +34,9 @@ A **solution** is one `work` row: a template, a `Config` (capabilities, assistan
   "approval": true, "dataAccess": false, "model": "…", "connections": { "calendar": "live" } }
 ```
 
-Built from `release.config`, never the draft, so Verify checks what was deployed. Environment variables passed at presign: `AGENTKIT_API_URL`, `AGENTKIT_RELEASE_KEY` (a `mcp_live_…`-style key, shown to nobody, stored only as a SHA-256 hash), `WORK_ID`, `RELEASE_VERSION`, and the model provider key **(PM: who pays model usage)**. The bundle's SHA-256 is stored on the release.
+Built from `release.config`, never the draft, so Verify checks what was deployed. Environment variables passed at presign: `AGENTKIT_API_URL`, `AGENTKIT_RELEASE_KEY` (a `mcp_live_…`-style key, shown to nobody, stored only as a SHA-256 hash), `WORK_ID`, `RELEASE_VERSION`, and the model provider key. The agency pays model usage (D17), so this is the platform's key, and usage is attributed to the workspace through the release key. The bundle's SHA-256 is stored on the release.
 
-**NitroCloud layout.** There is one NitroCloud organization for agentkit (persona's prod environment, decided in A2) and one NitroCloud **app per solution** (slug `ak-<first 12 of workId>`). Each release is one NitroCloud deployment of that app. Per-agency organizations are deferred until billing says who pays hosting **(PM)**.
+**NitroCloud layout.** There is one NitroCloud organization for agentkit (persona's prod environment, decided in A2) and one NitroCloud **app per solution** (slug `ak-<first 12 of workId>`). Each release is one NitroCloud deployment of that app. The agency pays hosting (D17). Costs are attributed per workspace from our own records, so per-agency NitroCloud organizations aren't needed for billing. Revisit only if NitroCloud limits or isolation require them.
 
 ## 3. Mapping onto begin / advance / verify
 
@@ -106,7 +106,7 @@ Order, proposed in M17 A4 and pending PM confirmation: **R2 → R1 → R5/R6 →
 
 ## 7. Open questions (not blocking M18)
 
-- **(PM)** Who pays NitroCloud hosting and model usage, and how it shows in Billing. This decides per-agency orgs and the model key at presign.
+- ~~Who pays hosting and model usage~~ **Decided 2026-12-07 (D17):** the agency pays, with spending limits and threshold alerts (M21, M22). Open: alert-only or hard stop at 100% for live client solutions **(PM)**.
 - **(PM)** Live client accounts before signing, or sandbox only. This decides whether M20 allows `live` connections on undeployed work.
 - **(PM)** What counts as a billable unit per template.
 - **(R1 discovery)** NitroCloud `deleteApp` and per-app metrics endpoints, and whether a deploy can be cancelled after `confirm`.

@@ -20,6 +20,8 @@ None in persona (new work). Design §4.
 - [ ] Probe cron (Vercel), `CRON_SECRET` bearer; two failed probes open an incident, recovery resolves it.
 - [ ] Find out whether NitroCloud exposes per-app metrics; if so, reconcile against the push.
 - [ ] Maintain shows measured usage and availability; "No usage recorded yet" only when truly empty.
+- [ ] **Agency running costs (D17):** per workspace and month, sum hosting and model cost per solution (internal; never on client-facing pages). Show it in Billing as the agency's cost, next to revenue.
+- [ ] **Spending limit and threshold alerts (D17):** the agency sets a monthly limit. Alerts at 50%, 80% and 100% (proposed defaults, **PM**) as an in-app banner on Home/Billing and an email (M24, or a log line until then). Each threshold alerts once per month. At 100%: alert only, or pause model calls? **(PM)**. Until answered: alert only for deployed client solutions (never cut a live client off silently), hard stop for Test chat (M22).
 - [ ] **(PM)** What counts as a billable unit per template; until answered Billing stays "Projected".
 
 ## Honesty labels removed by this milestone

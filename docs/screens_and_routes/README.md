@@ -63,6 +63,7 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M28 | [Collections and Self-Service](M28-collections-and-self-service.md) | new templates `collections`, `selfservice` | Not started |
 | M29 | [Template extensions](M29-template-extensions.md) | `leads` services/reschedule, `requests` configurator, `briefing` dashboard | Not started |
 | M30 | [Document Review and Sales](M30-documents-and-sales.md) | new templates `documents`, `sales`; update Phase 3 docs for 11 templates | Not started |
+| M31 | [Client share kit and branding](M31-share-kit-and-branding.md) | client branding in demos; share pricing, video, demo link, Markdown doc (D16). Can run any time after M27 | Not started |
 
 ## Phase 3: make the simulations real (design: [../phase3/00-design.md](../phase3/00-design.md))
 
@@ -80,7 +81,7 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews. Open: B4–B9 (component tests, empty-state e2e, shell audit, accessibility, recorder dry run, client_files move); A2 copy approved credentials into agentkit `.env`/Vercel; A3 Phase 3 design note and M18+ files; waiting on the owner (branch protection needs GitHub Pro) and the PM (A4 answers). Next: B4. After M17: **M27** (Phase 2b), not M18 (D12, 2026-12-07).
+**Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews, A2 credentials, A3 Phase 3 design + M18–M26 files, B9. PM answered the open business questions on 2026-12-07 (D13–D17, [qna](../qna/open-business-questions.md)). Open: **C1 (branches as separate clients; fixes a silent client overwrite) first**, then B4–B8; waiting on the owner (branch protection needs GitHub Pro, NitroCloud prod URL) and the PM (Phase 3 order, spending-alert and share-pricing follow-ups, templates plan §6). After M17: **M27** (Phase 2b), not M18 (D12). Technical debt: [../tech-debt.md](../tech-debt.md).
 
 ## Decisions
 
@@ -97,6 +98,11 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | D8 | **Share links** have the form `https://agentkit.vercel.app/share/:templateId?n=&h=&k=&c=&a=`. Their base URL comes from `PUBLIC_APP_URL`. They are stateless, as in the prototype, and are public pages with no economics. | You chose Vercel. Stateless links need no backend write. |
 | D9 | **Product simulations stay, with their honesty labels**: the interactive sales demo, the execution canvas, sandbox connections, and the simulated deploy (Phase 2). **Sample data and developer simulators go.** | Product invariant. |
 | D12 | (2026-12-07) **Real deploy (Phase 3) waits.** First add the Agency Templates PDF use cases as templates for discovery, demo and economics (Phase 2b, M27–M30). Deploy stays simulated and labelled. PM confirmation pending (plan §6). | The owner's call: widen what the founder can sell before making deploys real. The template list must also be settled before M18 builds one runtime controller per template. |
+| D13 | (2026-12-07, PM) **Anonymous onboarding stays as is.** No "Email me this", no reminders. Revisit later. | PM answer to [Q1](../qna/open-business-questions.md). |
+| D14 | (2026-12-07, PM) **Agencies are fully isolated.** The homepage-reading cache is shared across agencies (public data). The same inputs may give the same opportunities, with no artificial randomness. | PM answer to Q2.1–2.3. Matches today's code. |
+| D15 | (2026-12-07, PM) **Each branch is a separate client** (7-Eleven US ≠ 7-Eleven Japan). No parent/child or company model. | PM answer to Q2.4. Today's "one client per website" rule conflicts: fixed in M17 C1. |
+| D16 | (2026-12-07, PM) **Client-facing demos carry the client's branding, never the agency's.** The agency name may appear in the URL only, with no agency logo or watermark. Shareable resources: pricing, demo video, demo link, Markdown documentation. Identical context may give identical demos. | PM answer to Q2.5. Built in M31. |
+| D17 | (2026-12-07, PM) **The agency pays hosting and AI usage** for its clients' solutions. Spending limits and threshold alerts are required. Price model and currency still open (Q3.4). | PM answer. Settles the phase 3 design's open "who pays" question (one platform model key, costs attributed per workspace). |
 | D10 | Secrets live only in `agentkit/backend/.env` (gitignored) and in Vercel env vars. Never in code, docs or commits. `.env.example` lists the names only. | `agentkit/` is a git repo. |
 
 ## Things only you can do (each blocks the milestone shown)

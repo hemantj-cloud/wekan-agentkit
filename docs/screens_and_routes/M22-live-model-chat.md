@@ -14,7 +14,7 @@
 - persona embeddings provider pattern (`services/rag/embeddings`), OpenRouter client
 
 ## Tasks
-- [ ] OpenRouter client (`OPENROUTER_API_KEY`), model from `estimate.model`; per-workspace monthly spend cap with a clear refusal when reached.
+- [ ] OpenRouter client (`OPENROUTER_API_KEY`), model from `estimate.model`; per-workspace monthly spend cap with a clear refusal when reached. The cap is the agency's spending limit from M21 (the agency pays, D17); Test chat counts towards it and hits the threshold alerts.
 - [ ] Token and cost tracking per call (internal; never shown on client-facing pages).
 - [ ] Test chat uses the live model against the runtime with sandbox data; trace shows real tool calls.
 - [ ] Scenario suite runs against the live model (critical tests gate Deploy as today); flaky-output policy: N runs, pass rule documented.
