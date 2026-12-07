@@ -74,7 +74,7 @@ Decisions needed:
 
 ## Q3: Other questions before Phase 2 (Home, Clients, Billing, Account)
 
-**Status:** Open
+**Status:** Open (3.4 partly decided 2026-12-07; the rest still open)
 
 | # | Question | Today | Blocks | Decision |
 |---|---|---|---|---|

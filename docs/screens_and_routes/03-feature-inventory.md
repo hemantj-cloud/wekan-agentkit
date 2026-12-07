@@ -39,8 +39,8 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | O8 | Save → Google → workspace, client, solution | New | ✅ M07 |
 | O9 | Resume where you left off (same browser, 30 days) | New | ✅ M05 |
 | O10 | Restart onboarding | Prototype | ✅ M05 |
-| O11 | Public share link (no economics) | Prototype | ✅ M08 (OG preview tags: M17) |
-| O12 | Email the draft / reminder for abandoned onboarding | New, uses Persona email | Not planned. Proposed for M16 |
+| O11 | Public share link (no economics) | Prototype | ✅ M08 (OG preview tags: M17). Share kit (pricing, video, Markdown doc) and client branding: M31 (D16) |
+| O12 | Email the draft / reminder for abandoned onboarding | New, uses Persona email | Not planned: PM chose to keep onboarding as is (D13, 2026-12-07) |
 | O13 | Funnel report (where people stop) | New | Not planned. Proposed for M16 |
 
 ## 3. Workspace (Phase 2)
@@ -51,9 +51,9 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | W2 | Sidebar layout + sign-in guard | Prototype + New | ✅ M09 |
 | W3 | Clients list, empty state | Prototype | ✅ M10 |
 | W4 | Add client: full intake (reuses onboarding) and short form | Prototype | ✅ M10 |
-| W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ✅ M10 |
+| W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ✅ M10. Duplicate rule changes to same website **and** same name (branches are separate clients, D15): M17 C1 |
 | W6 | Client detail: site summary + re-read, opportunities, solutions, note | Prototype | ✅ M10 |
-| W7 | Template gallery (7 templates) and detail pages | Prototype `catalogue.ts` | ✅ M11 |
+| W7 | Template gallery and detail pages (7 templates; 11 after Phase 2b) | Prototype `catalogue.ts` | ✅ M11 |
 | W8 | Walkthrough videos | Prototype (recorded) | ✅ M11 (re-record when demos change) |
 | W9 | Billing: totals, per-client ledger, pipeline, basis legend | Prototype `billing.ts` | ✅ M14 |
 | W10 | Expenses (add/remove) | Prototype | ✅ M14 |
@@ -78,6 +78,18 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | S10 | Maintain: health, incidents, log, maintenance steps | Prototype | ✅ M13 | Usage starts empty; no simulators |
 | S11 | Billing counts only verified live releases | Prototype rule | ✅ M14 | Real rule |
 
+## 4b. Phase 2b: more opportunities (before Phase 3, D12)
+
+Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). All simulated and labelled like the original templates.
+
+| # | Feature | Source | Status |
+|---|---|---|---|
+| T1 | Per-template completeness tests, discovery fixtures, template count from the catalogue | New | M27 |
+| T2 | New templates: Receivables & Collections, Customer Self-Service | Agency Templates PDF #7, #4 | M28 |
+| T3 | Extensions: `leads` services + reschedule, `requests` configurator, `briefing` dashboard | PDF #2, #3, #6 | M29 |
+| T4 | New templates: Document Review, Sales Pipeline | PDF #8, #5 | M30 |
+| T5 | Client share kit (pricing, video, demo link, Markdown doc) and client branding in demos | PM decision D16 | M31 |
+
 ## 5. Phase 3: make the simulations real (from persona-ai or new)
 
 Each row removes one "Simulated" label. None of these are in Phase 1 or 2.
@@ -93,7 +105,7 @@ Each row removes one "Simulated" label. None of these are in Phase 1 or 2.
 | R7 | Email sending (follow-ups, reminders, invites) | Reactivation template, O12 | `services/email/` + `adapters/email/` (MailerSend, Zoho fallback) | Consent rules from the template |
 | R8 | Other integrations: Gmail, Sheets, HubSpot, Shopify, Slack, WhatsApp, Zendesk, Odoo, Calendly, MySQL, Postgres | S4 | None in persona (only Calendar, Drive, GitHub) | New connector per integration |
 | R9 | Live AI model in demo/test chat | S6, O6 | Persona embeddings provider pattern only | LLM provider + cost tracking |
-| R10 | Real usage + health metrics from deployed servers | S10 | None | Metrics ingestion from NitroCloud |
+| R10 | Real usage + health metrics from deployed servers | S10 | None | Metrics ingestion from NitroCloud; agency running costs, monthly spending limit and threshold alerts (the agency pays, D17) |
 | R11 | Invoicing / actual revenue | W11 | None | Payments provider |
 
 ## Not taken from persona-ai
