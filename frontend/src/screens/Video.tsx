@@ -27,7 +27,7 @@ export function WalkthroughVideo({ t, caps, label }: { t: Template; caps?: strin
     <video ref={ref} key={id} src={'/walkthroughs/' + id + '.webm'} poster={'/walkthroughs/' + id + '.jpg'} muted playsInline preload="none"
       aria-label={'Walkthrough of ' + (label ?? t.name)} controls={state === 'playing' || state === 'paused'}
       onPlay={() => setState('playing')} onPause={e => { if (!e.currentTarget.ended) setState('paused'); }} onEnded={() => setState('ended')}/>
-    {state !== 'playing' && state !== 'paused' && <button type="button" className="video-play" onClick={play} aria-label={(state === 'ended' ? 'Replay walkthrough: ' : 'Play walkthrough: ') + (label ?? t.name)}>
+    {state !== 'playing' && state !== 'paused' && <button type="button" className="video-play" onClick={play} aria-label={(state === 'ended' ? 'Replay walkthrough: ' : 'Play walkthrough: ') + (label ?? t.name) + (clip ? ', ' + clip.length + 's' : '')}>
       <span className="play-disc" aria-hidden="true">{state === 'ended' ? <RotateCcw size={22}/> : <Play size={24} fill="currentColor"/>}</span>
       {clip && <span className="video-len">{clip.length}s</span>}
     </button>}

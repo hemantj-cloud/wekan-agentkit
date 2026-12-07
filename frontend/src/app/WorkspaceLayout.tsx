@@ -33,7 +33,7 @@ function Frame({ sections }: { sections: string[] }) {
   const label = <span><strong>{name}</strong><small>{owner || me?.user?.email}</small></span>;
   return <div className="shell">
     <aside className="sidebar">
-      {ready('/account') ? <NavLink className="ws-name" to="/account" title={name} aria-label={name + ' · account'}>{head}{label}</NavLink> : <div className="ws-name" title={name}>{head}{label}</div>}
+      {ready('/account') ? <NavLink className="ws-name" to="/account" title={name}>{head}{label}<span className="sr-only"> · account</span></NavLink> : <div className="ws-name" title={name}>{head}{label}</div>}
       <nav aria-label="Workspace"><ul>{nav.filter(n => ready(n.to)).map(n => { const Icon = n.icon; const active = n.match.some(m => pathname.startsWith(m)); return <li key={n.to}>
         <NavLink to={n.to} aria-current={active ? 'page' : undefined}><Icon size={17} aria-hidden="true"/>{n.label}</NavLink></li>; })}</ul></nav>
       <button className="btn-link sm sidebar-signout" aria-label="Sign out" onClick={async () => { await logout(); navigate('/', { replace: true }); }}><LogOut size={14} aria-hidden="true"/><span>Sign out</span></button>

@@ -6,7 +6,7 @@
   --line-strong: #e0d3c8;
   --text: #1c1511;
   --muted: #6e625a;
-  --faint: #998b81;
+  --faint: #736660; /* was #998b81 (3.3:1); ≥4.5:1 on #fff…#f1ebe4 for WCAG 2.2 AA */
   --coral: #f37555;
   --rose: #ee2f58;
   --grad: linear-gradient(135deg, #ff9a62 0%, #f37555 38%, #ee2f58 100%);
@@ -391,7 +391,7 @@ code.io { display: block; white-space: pre-wrap; background: rgba(0,0,0,.35); co
 .exec-meta { font-size: 12px; color: #a8968a; margin: 0; }
 .exec-meta span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; border: 1px solid rgba(255,255,255,.15); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
 .exec-foot { padding: 10px 14px; border-top: 1px solid var(--canvas-line); display: grid; gap: 4px; }
-.exec-foot small { font-size: 11.5px; color: #8d7c71; }
+.exec-foot small { font-size: 11.5px; color: var(--faint); }
 .fail-toggle { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #cdbdb2; cursor: pointer; }
 .fail-toggle input { accent-color: var(--coral); }
 .how-link { align-self: flex-start; margin-top: 4px; background: none; border: 0; padding: 2px 4px; font-size: 11.5px; font-weight: 600; color: #b5502f; cursor: pointer; text-decoration: underline; text-decoration-color: #f0c7b7; text-underline-offset: 3px; }
@@ -512,7 +512,7 @@ code.io { display: block; white-space: pre-wrap; background: rgba(0,0,0,.35); co
 .module-body .builder { margin-top: 4px; }
 .src { font-size: 11px; font-weight: 650; padding: 1px 8px; border-radius: 999px; letter-spacing: 0; text-transform: none; }
 .src-published { background: #e8f7ee; color: #166a3c; }
-.src-illustrative { background: #f4ebe4; color: #7a6a5f; }
+.src-illustrative { background: #f4ebe4; color: #66574d; }
 .src-yours { background: #fff0e6; color: #b5502f; }
 .slider { margin: 10px 0 16px; }
 .slider-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }

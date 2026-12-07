@@ -31,7 +31,9 @@ npm run db:migrate -- --prod     # apply migrations to the live agentkit DB (do 
 cd backend && npx tsx --env-file=.env scripts/migrate.ts --test   # apply migrations to agentkit_test
 cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome e2e: onboarding, workspace (E2E_SIGNIN=1, local only), share (BASE=… to target prod)
 cd frontend && SID=… node tests/shots.mjs /home /clients            # screenshots of signed-in routes at both viewports (SID printed by E2E_SIGNIN=1 E2E_KEEP=1)
-cd frontend && SID=… node tests/shots.mjs --all                    # every route of that workspace at both viewports; exits 1 on horizontal overflow
+cd frontend && SID=… node tests/shots.mjs --all                    # every route at both viewports + axe-core WCAG 2.2 AA scan (report in OUT/axe.json); exits 1 on overflow or any violation
+cd frontend && SID=… node tests/keyboard.mjs                       # keyboard-only pass: onboarding → deploy/verify → billing, focus indicator on every stop
+cd frontend && npx vitest run src/app/__tests__                    # component tests (jsdom + Testing Library, mocked API): onboarding guard, load/sync errors, shell
 cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=id,id; OUT=dir for a dry run)
 ```
 
