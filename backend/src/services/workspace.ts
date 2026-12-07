@@ -25,12 +25,18 @@ function workRow(workspaceId: string, w: Work) {
 
 /** Loads a workspace as the domain record that model.ts operates on. Every query is filtered by the workspace id. */
 export async function loadWorkspace(db: Conn, workspaceId: string): Promise<Workspace | undefined> {
-  // One query at a time: inside a transaction they share one pg client, and overlapping client.query() calls are
-  // deprecated in pg (removed in pg@9) and coincided with TLS "bad record mac" drops from Neon (2026-12-07).
-  const [ws] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId));
-  const cs = await db.select().from(clients).where(eq(clients.workspaceId, workspaceId)).orderBy(clients.createdAt);
-  const ws2 = await db.select().from(work).where(eq(work.workspaceId, workspaceId)).orderBy(work.createdAt);
-  const ex = await db.select().from(expenses).where(eq(expenses.workspaceId, workspaceId)).orderBy(expenses.createdAt);
+  const reads = [
+    () => db.select().from(workspaces).where(eq(workspaces.id, workspaceId)),
+    () => db.select().from(clients).where(eq(clients.workspaceId, workspaceId)).orderBy(clients.createdAt),
+    () => db.select().from(work).where(eq(work.workspaceId, workspaceId)).orderBy(work.createdAt),
+    () => db.select().from(expenses).where(eq(expenses.workspaceId, workspaceId)).orderBy(expenses.createdAt),
+  ] as const;
+  // On the pool the reads run together (one connection each). Inside a transaction they share one pg client, where
+  // overlapping client.query() calls are deprecated (removed in pg@9), so they run one after another.
+  const inTransaction = 'rollback' in db;
+  const [[ws], cs, ws2, ex] = inTransaction
+    ? [await reads[0](), await reads[1](), await reads[2](), await reads[3]()]
+    : await Promise.all([reads[0](), reads[1](), reads[2](), reads[3]()]);
   if (!ws) return undefined;
   return { version: 1, name: ws.name, agency: ws.agency as Agency, clients: cs.map(toClient), work: ws2.map(toWork), expenses: ex.map(toExpense), ready: true };
 }
