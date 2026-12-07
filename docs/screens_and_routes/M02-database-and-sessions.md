@@ -28,7 +28,7 @@ Connect the backend to the real Neon database using persona-ai's credentials, in
 - [x] `onboarding_drafts`: id, session_id_hash (unique while open), user_id (nullable), workspace_id (nullable, for the Phase 2 intake), stage, data jsonb (validated `Draft`), active_ms, created_at, updated_at.
 - [x] `workspaces`: id, owner_user_id, name, agency jsonb (focus, developers), created_at.
 - [x] `clients`: id, workspace_id, name, website, note, told jsonb, answers jsonb, links jsonb, site jsonb (`SiteRead`), created_at, updated_at.
-- [ ] `client_files`: id, client_id, name, size, mime, text (Phase 1 keeps the extracted text only; blob storage comes later).
+- [x] ~~`client_files`: id, client_id, name, size, mime, text~~ **Moved to Phase 3 R3 ([M23](M23-knowledge-and-crawl.md))** on 2026-12-07 (M17 B9): files need blob storage, which arrives with knowledge ingestion. Until then they stay as bounded text in `clients.data.files`.
 - [x] `work`: id, workspace_id, client_id, template_id, stage, config jsonb, estimate jsonb, caps jsonb, progress jsonb, tests jsonb, previewed, created_at, updated_at. Phase 2 adds `releases`, `usage`, `incidents`, `expenses`, `work_log`; create them now only if they're cheap, otherwise in their milestones.
 - [x] `site_reads_cache`: url_hash, result jsonb, fetched_at (10-minute TTL, the prototype rule).
 - [x] `drizzle.config.ts` + `npm run db:generate` / `db:migrate` (-w backend). Run the migrations on `agentkit` and `agentkit_test`.

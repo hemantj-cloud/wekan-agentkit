@@ -25,10 +25,13 @@ Phase 3 replaces simulations with real deploys, connectors and a live model. The
 | Google Calendar/Drive scopes | R5/R6 | Same Google OAuth client as sign-in | OK to add scopes to the consent screen? Drive is a restricted scope: production use needs Google verification (weeks); until then only listed test users can connect |
 | Email sender | R7 | persona-ai MailerSend key + sender | Reuse, and from which domain/address? |
 
+**A2 applied (2026-12-07).** Copied from `persona-ai/backend/.env` into `agentkit/backend/.env` (gitignored, mode 600) and, except the encryption key, into the `wekan-agentkit-api` Vercel production env (piped through stdin, nothing printed): `NITROCLOUD_API_KEY`, `OPENROUTER_API_KEY`, `EMAIL_PROVIDER`, `MAILERSEND_API_KEY`, `MAILERSEND_FROM_EMAIL`, `MAILERSEND_FROM_NAME`. New for agentkit, local only: `INTEGRATION_ENCRYPTION_KEY` and `CRON_SECRET` (random 32 bytes each; production already has its own `CRON_SECRET`, and production gets its own encryption key in M20). Names added to `env.ts` (all optional; an empty value counts as unset) and `.env.example`.
+- [ ] **NitroCloud prod API URL (you).** persona-ai's `NITROCLOUD_API_URL` is `http://localhost:4000` (a local NitroCloud), and no prod URL appears anywhere in persona-ai. Left empty locally and not set on Vercel, rather than guessing a host. Needed by M19, not M18. Also confirm that persona's `NITROCLOUD_API_KEY` belongs to the **prod** NitroCloud: it was used against a local control plane.
+
 ### A3. Phase 3 design note (no input needed)
-- [ ] Read persona `services/deploy.service.ts`, `utils/mcp-bundler.ts`, `adapters/nitrocloud.adapter.ts`, `mcp-template/`; write `docs/phase3/00-design.md`: how one agentkit solution (template + config + connections) becomes one MCP server bundle; how deploy steps map to today's 4-step state machine; how usage/health come back.
-- [ ] Data model decision: releases/usage/incidents currently live in `work.data` JSONB. Real metrics (R10) arrive per period from outside; plan `releases`, `usage_records`, `incidents` tables with a migration that moves existing JSONB entries.
-- [ ] Split §5 (R1–R11) into milestone files M18+ with the same template as M09–M16.
+- [x] Read persona `services/deploy.service.ts`, `utils/mcp-bundler.ts`, `adapters/nitrocloud.adapter.ts`, `mcp-template/`; write `docs/phase3/00-design.md`: how one agentkit solution (template + config + connections) becomes one MCP server bundle; how deploy steps map to today's 4-step state machine; how usage/health come back.
+- [x] Data model decision: releases/usage/incidents currently live in `work.data` JSONB. Real metrics (R10) arrive per period from outside; plan `releases`, `usage_records`, `incidents` tables with a migration that moves existing JSONB entries.
+- [x] Split §5 (R1–R11) into milestone files M18+ with the same template as M09–M16. (M18–M26, listed in the README's Phase 3 table.)
 
 ### A4. Product rules for real money and real data **(you / PM)**
 - [ ] Confirm the Phase 3 order (proposed: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11).
@@ -46,12 +49,12 @@ Phase 3 replaces simulations with real deploys, connectors and a live model. The
 - [ ] B6. Shell audit against M00: offline banner, status banner auto-hide, skip link, error boundary; fix gaps. (M00)
 - [ ] B7. Accessibility: axe-core run on every route (via `shots.mjs --all`), a keyboard-only pass through onboarding → deploy → billing; fix findings; target WCAG 2.2 AA.
 - [ ] B8. Walkthrough recorder: run once as a dry run (`OUT=…`) to prove it works **(you: OK to download Playwright's ffmpeg, ~a few MB, into ~/Library/Caches/ms-playwright)**. Re-recording stays optional (demos unchanged).
-- [ ] B9. Move `client_files` to Phase 3 R3 (needs blob storage); record in M02 and M16.
+- [x] B9. Move `client_files` to Phase 3 R3 (needs blob storage); record in M02 and M16. (Recorded in M02, M16 and M23 on 2026-12-07.)
 
 ## Done when
 - [ ] CI is green on `master` with branch protection (protection blocked, see A1); M16 marked Done.
 - [ ] A2 decisions recorded; required secrets present in agentkit's `.env` and Vercel (never printed or committed).
-- [ ] `docs/phase3/00-design.md` written and Phase 3 milestone files created.
+- [x] `docs/phase3/00-design.md` written and Phase 3 milestone files created.
 - [ ] B1–B9 done or explicitly moved, with reasons.
 
 ## Session log

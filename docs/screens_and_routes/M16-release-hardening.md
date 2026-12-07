@@ -39,7 +39,7 @@
 - [x] (M17 B3) M08: OG meta tags on the share page (title only today).
 - [ ] M05: component tests for the step guard and error states (covered by e2e and domain tests only).
 - [ ] M06: e2e for the honest empty state (a bare name with no site shows no recommendation).
-- [ ] M02: `client_files` table (files stay as bounded text in `clients.data` until blob storage, Phase 3 R3).
+- [x] (M17 B9) M02: `client_files` table: **moved to Phase 3 R3 ([M23](M23-knowledge-and-crawl.md))**, since it needs blob storage. Files stay as bounded text in `clients.data` until then.
 - [ ] M00: audit the shell items against the spec (offline banner, status banner timing); most exist, not re-verified.
 
 ## Done when

@@ -51,6 +51,22 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
 | M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Not started |
 
+## Phase 3: make the simulations real (design: [../phase3/00-design.md](../phase3/00-design.md))
+
+Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11. Tasks marked **(PM)** wait on the PM's answers.
+
+| # | Milestone | Feature (03-feature-inventory §5) | Status |
+|---|---|---|---|
+| M18 | [MCP server runtime per template](M18-mcp-runtime.md) | R2 | Not started |
+| M19 | [Real deploy on NitroCloud, release tables](M19-real-deploy.md) | R1 + releases/usage/incidents tables | Not started |
+| M20 | [Google Calendar and Drive](M20-google-calendar-drive.md) | R5/R6 | Not started |
+| M21 | [Real usage and health](M21-usage-and-health.md) | R10 | Not started |
+| M22 | [Live AI model in test chat](M22-live-model-chat.md) | R9 | Not started |
+| M23 | [Knowledge, crawl, client files](M23-knowledge-and-crawl.md) | R3/R4 | Not started |
+| M24 | [Email](M24-email.md) | R7 | Not started |
+| M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
+| M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
+
 **Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews. Open: B4–B9 (component tests, empty-state e2e, shell audit, accessibility, recorder dry run, client_files move); A2 copy approved credentials into agentkit `.env`/Vercel; A3 Phase 3 design note and M18+ files; waiting on the owner (branch protection needs GitHub Pro) and the PM (A4 answers). Next: B4.
 
 ## Decisions
