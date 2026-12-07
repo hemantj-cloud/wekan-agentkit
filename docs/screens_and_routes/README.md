@@ -53,9 +53,20 @@ Full write-up of what Phase 2 delivered, what stays simulated and what's open: [
 | M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
 | M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Not started |
 
+## Phase 2b: more opportunities from the Agency Templates PDF (before Phase 3)
+
+Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Technical debt register: [../tech-debt.md](../tech-debt.md). Numbered after M26 but **runs before M18** (D12).
+
+| # | Milestone | Scope | Status |
+|---|---|---|---|
+| M27 | [Template foundations](M27-template-foundations.md) | per-template completeness tests, discovery fixtures, no hardcoded "7", split demo scripts | Not started |
+| M28 | [Collections and Self-Service](M28-collections-and-self-service.md) | new templates `collections`, `selfservice` | Not started |
+| M29 | [Template extensions](M29-template-extensions.md) | `leads` services/reschedule, `requests` configurator, `briefing` dashboard | Not started |
+| M30 | [Document Review and Sales](M30-documents-and-sales.md) | new templates `documents`, `sales`; update Phase 3 docs for 11 templates | Not started |
+
 ## Phase 3: make the simulations real (design: [../phase3/00-design.md](../phase3/00-design.md))
 
-Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11. Tasks marked **(PM)** wait on the PM's answers.
+**Deferred until Phase 2b is done (D12).** Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11. Tasks marked **(PM)** wait on the PM's answers.
 
 | # | Milestone | Feature (03-feature-inventory §5) | Status |
 |---|---|---|---|
@@ -69,7 +80,7 @@ Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews. Open: B4–B9 (component tests, empty-state e2e, shell audit, accessibility, recorder dry run, client_files move); A2 copy approved credentials into agentkit `.env`/Vercel; A3 Phase 3 design note and M18+ files; waiting on the owner (branch protection needs GitHub Pro) and the PM (A4 answers). Next: B4.
+**Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews. Open: B4–B9 (component tests, empty-state e2e, shell audit, accessibility, recorder dry run, client_files move); A2 copy approved credentials into agentkit `.env`/Vercel; A3 Phase 3 design note and M18+ files; waiting on the owner (branch protection needs GitHub Pro) and the PM (A4 answers). Next: B4. After M17: **M27** (Phase 2b), not M18 (D12, 2026-12-07).
 
 ## Decisions
 
@@ -85,6 +96,7 @@ Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R
 | D7 | **One origin for the browser.** Locally, Vite proxies `/api` to the backend. On Vercel, `agentkit.vercel.app` rewrites `/api/*` to `agentkit-api.vercel.app`. | `vercel.app` is on the public-suffix list, so cookies set directly by the API domain would be third-party and blocked. The rewrite keeps them first-party. |
 | D8 | **Share links** have the form `https://agentkit.vercel.app/share/:templateId?n=&h=&k=&c=&a=`. Their base URL comes from `PUBLIC_APP_URL`. They are stateless, as in the prototype, and are public pages with no economics. | You chose Vercel. Stateless links need no backend write. |
 | D9 | **Product simulations stay, with their honesty labels**: the interactive sales demo, the execution canvas, sandbox connections, and the simulated deploy (Phase 2). **Sample data and developer simulators go.** | Product invariant. |
+| D12 | (2026-12-07) **Real deploy (Phase 3) waits.** First add the Agency Templates PDF use cases as templates for discovery, demo and economics (Phase 2b, M27–M30). Deploy stays simulated and labelled. PM confirmation pending (plan §6). | The owner's call: widen what the founder can sell before making deploys real. The template list must also be settled before M18 builds one runtime controller per template. |
 | D10 | Secrets live only in `agentkit/backend/.env` (gitignored) and in Vercel env vars. Never in code, docs or commits. `.env.example` lists the names only. | `agentkit/` is a git repo. |
 
 ## Things only you can do (each blocks the milestone shown)

@@ -1,0 +1,50 @@
+# Technical debt register
+
+**Updated:** 2026-12-07 · Keep this current: add an item when you knowingly take a shortcut, and tick or delete it when it's paid. Each item says where it lives, why it matters and which milestone pays it.
+
+Severity: **High** = blocks a planned milestone or can break production · **Medium** = slows every change in its area · **Low** = tidy-up.
+
+## T. Templates and discovery (paid mostly by M27)
+
+| Id | Debt | Where | Why it matters | Sev. | Paid by |
+|---|---|---|---|---|---|
+| TD-T1 | A template is spread across ~6 places with no single check that all exist. Only the demo script is enforced (`domain.test.ts`, `hasScript`). | `catalogue.ts`, `discovery.ts` (`signals`, `needs`), `intake.ts` (`effortOptions`, `priors`, `confirmations`), `conversation.ts` (script + starters), `walkthroughs.ts`, `public/walkthroughs/` | Adding 4 templates multiplies the chance of a gap. A template with no walkthrough entry shows a broken poster (404 on `/walkthroughs/<id>.jpg`) and a play button with no clip. | High | M27 |
+| TD-T2 | The template count is hardcoded: "seven" / "7" in copy, and the catalogue test asserts exactly the 7 names. | `frontend/src/screens/workspace/Home.tsx:16`, `packages/domain/src/advisor.ts:30`, `model.ts:356`, `packages/domain/test/domain.test.ts:12`, `03-feature-inventory.md` W7, R2 | Wrong copy as soon as a template is added. | Medium | M27 |
+| TD-T3 | Discovery is hand-tuned regexes and weights, English only, on the homepage only. There's no fixture set measuring wrong suggestions. | `packages/domain/src/discovery.ts` | Each new template adds signals that can steal or create matches. Without fixtures, a regression (e.g. "invoice" matching every site) isn't caught. Breaks the "evidence only" rule in practice. | High | M27 (fixtures); R4 crawl later |
+| TD-T4 | All 7 demo scripts live in one 676-line file. | `packages/domain/src/conversation.ts` | Merge conflicts and review cost grow with each template. | Medium | M27 |
+| TD-T5 | Template-id special cases in shared code. | `discovery.ts:106-111`, `suite.ts:8`, `conversation.ts:605-606,676`, `model.ts:246` (all `'shopify'`), `exampleDemoClient` (`'leads'`) | New templates with similar needs (e.g. a ChatGPT-only surface) need code edits in shared logic instead of a catalogue field. | Low | M27 |
+| TD-T6 | `templateId` is a free string in the DB and API. Removing or renaming a template orphans `work` rows. | `backend/src/db/schema.ts:73`, `api/schemas.ts` | Template ids are effectively permanent. Rename only with a data migration. | Low | Policy (no rename) |
+| TD-T7 | Walkthrough videos are binary recordings (~24 MB) that go stale whenever a demo changes. Re-recording needs Playwright + ffmpeg and a signed-in session (`SID`). | `frontend/public/walkthroughs/`, `frontend/scripts/record-walkthroughs.mjs` | Every new or changed template needs a re-record. The recorder dry run (M17 B8) hasn't been done yet. | Medium | M17 B8, then each template milestone |
+
+## P. Phase 3 readiness (deploy deferred, see [templates-expansion plan](templates-expansion/00-plan.md))
+
+| Id | Debt | Where | Why it matters | Sev. | Paid by |
+|---|---|---|---|---|---|
+| TD-P1 | No per-template "deployable" flag. Deploy is simulated for every template, so once real deploy exists, templates without a runtime controller would hit a dead end after "Client said yes". | `model.ts` deploy state machine, Deploy screen | Needed as soon as the first template deploys for real. | High (at M19) | M18/M19 |
+| TD-P2 | No widget plan. The PDF's main selling point is interactive widgets (product cards, calendars, dashboards). Today they exist only inside the simulated demo, and only `shopify` names a widget tool (`render_product_cards`). | `docs/phase3/00-design.md` (no widget section) | Real deployments would be text-only, which is weaker than what the demo sells. | Medium | New Phase 3 milestone |
+| TD-P3 | Releases, usage and incidents still live in `work.data` JSONB. | `backend/src/services/workspace.ts`, `work.data` | Decided to move them to tables (phase 3 design §5). Concurrent usage writes would lose updates. | High (at M19/M21) | M19 |
+| TD-P4 | Phase 3 docs assume 7 templates (one controller each). | `docs/phase3/00-design.md` §2, `M18-mcp-runtime.md`, inventory R2 | Out of date after M28–M30. | Low | M30 close-out |
+| TD-P5 | NitroCloud prod API URL is unknown (persona-ai only has `localhost:4000`), and it's unconfirmed that the reused key is prod. | M17 A2 | Blocks M19. | High (at M19) | Owner |
+| TD-P6 | Integrations the new templates need (QuickBooks/Xero, helpdesks, ERP, billing systems) have no connector, and persona-ai has none to port. | `03-feature-inventory.md` R8 | New templates stay demo-only longer than the original 7. | Medium | M25 |
+
+## Q. Quality and process (left over from M16/M17)
+
+| Id | Debt | Where | Sev. | Paid by |
+|---|---|---|---|---|
+| TD-Q1 | Component tests for the onboarding step guard and load/sync error states. | M05, M17 B4 | Medium | M17 B4 |
+| TD-Q2 | e2e for the honest empty state (a bare name with no site gets no recommendation). | M06, M17 B5 | Medium | M17 B5 |
+| TD-Q3 | Shell audit (offline banner, status-banner timing, skip link, error boundary) not re-verified against M00. | M00, M17 B6 | Low | M17 B6 |
+| TD-Q4 | Accessibility pass (axe on every route, keyboard-only flow) not completed. Scripts exist (`shots.mjs --all`, `keyboard.mjs`). | M16, M17 B7 | Medium | M17 B7 |
+| TD-Q5 | No branch protection: CI is advisory only (GitHub Pro needed for a private repo). | M17 A1 | Medium | Owner |
+| TD-Q6 | Production e2e sometimes stalls on the first mobile page load. It hasn't been reproduced. | M17 session log 2026-12-06 | Low | Watch |
+| TD-Q7 | The tracker README links `docs/phase2.md`, which doesn't exist. | `screens_and_routes/README.md` (Phase 2 heading) | Low | Next doc pass |
+
+## S. Simulated on purpose (product debt, not code debt)
+
+Labelled in the product by design (D9). Each is removed only when the real feature ships (Phase 3, `03-feature-inventory.md` §5): the interactive demo and execution canvas (R9), sandbox connections (R5–R8), the deploy pipeline (R1), usage and health (R10), revenue (R11), client files (R3, needs blob storage), and site reading beyond the homepage (R4).
+
+## Not debt (decided, don't "fix")
+
+- Secrets that persona-ai hardcodes (Neon URL, default `JWT_SECRET`) were **not** copied. agentkit requires them from the env.
+- Share links are stateless by design (D8).
+- persona-ai's direct-MongoDB deploy "failsafe" and its "direct" fake-live deploy mode are deliberately not ported (phase 3 design §1).
