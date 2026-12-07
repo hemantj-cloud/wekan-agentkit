@@ -51,7 +51,7 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 | M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
 | M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Not started |
 
-**Current pointer:** M16 in progress (2026-12-05). Phase 2 features are live; open: CI (needs a remote + secrets), a keyboard/axe audit, running the walkthrough recorder (needs ffmpeg), and the items carried over from Phase 1 (listed in M16). Plan for those and for Phase 3 readiness: M17. Next: M17 A1 (CI) once the repo exists; B1 can start now.
+**Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews. Open: B4–B9 (component tests, empty-state e2e, shell audit, accessibility, recorder dry run, client_files move); A2 copy approved credentials into agentkit `.env`/Vercel; A3 Phase 3 design note and M18+ files; waiting on the owner (branch protection needs GitHub Pro) and the PM (A4 answers). Next: B4.
 
 ## Decisions
 
