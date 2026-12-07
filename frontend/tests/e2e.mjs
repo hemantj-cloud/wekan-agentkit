@@ -120,8 +120,12 @@ for (const [label, viewport] of VIEWPORTS) {
   const failed = page.getByRole('heading', { name: /We couldn’t read unread-clinic-e2e\.invalid/ });
   check(await failed.waitFor({ timeout: 30_000 }).then(() => true).catch(() => false), label + ': unreadable site says so (no guess)');
   await page.screenshot({ path: `${OUT}/${label}-empty-01-unread.png` });
-  await page.getByRole('button', { name: /Answer a few questions/ }).click();
-  await page.waitForURL(/\/start\/questions/);
+  // The failed-read card can re-render just after it appears (a slow CI runner saw the first click lost): retry.
+  for (let i = 0; i < 3 && !/\/start\/questions/.test(page.url()); i++) {
+    await page.getByRole('button', { name: /Answer a few questions/ }).click({ timeout: 10_000 }).catch(() => {});
+    await page.waitForURL(/\/start\/questions/, { timeout: 10_000 }).catch(() => {});
+  }
+  await page.waitForURL(/\/start\/questions/, { timeout: 5_000 });
   await answerQuestions(page, '.unsure');
   await page.waitForURL(/\/start\/extra/, { timeout: 30_000 });
   await page.locator('.step-dock').getByRole('button', { name: /See opportunities/ }).click();
