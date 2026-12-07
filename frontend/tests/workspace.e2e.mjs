@@ -338,13 +338,14 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
 }
 
 /** Answers adaptive questions until the flow leaves the questions step. Waits for each answer to register instead of a fixed pause. */
-export async function answerQuestions(page) {
+/** Answers every adaptive question with the first option, or with the option matching `pick` (e.g. '.unsure' for “Not sure”). */
+export async function answerQuestions(page, pick = '') {
   const onQuestions = () => /\/questions/.test(new URL(page.url()).pathname);
   const heading = () => page.locator('main h1').first().innerText().catch(() => '');
   for (let i = 0; i < 12 && onQuestions(); i++) {
     const before = await heading();
     const moved = async () => !onQuestions() || (await heading()) !== before;
-    const option = page.locator('.q-option[role=radio]').first();
+    const option = page.locator('.q-option' + pick + '[role=radio]').first();
     // Choose an answer; re-check rather than assume (the card can re-mount and clear a very early click).
     if (await option.count() && (await option.getAttribute('aria-checked')) !== 'true') await option.click().catch(() => {});
     await page.waitForTimeout(400);

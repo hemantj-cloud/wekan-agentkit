@@ -105,6 +105,42 @@ for (const [label, viewport] of VIEWPORTS) {
   await own.close();
 }
 
+// Honest empty state (M06): a website that can't be read plus “Not sure” answers is no evidence, so nothing is recommended.
+for (const [label, viewport] of VIEWPORTS) {
+  const own = await chromium.launch({ executablePath: chrome, headless: true });
+  const context = await own.newContext({ viewport });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  await page.goto(BASE + '/');
+  await page.getByLabel('Client name').fill('Unread Clinic');
+  await page.getByLabel('Client website').fill('unread-clinic-e2e.invalid');
+  await page.getByRole('button', { name: /Find opportunities/ }).click();
+  const failed = page.getByRole('heading', { name: /We couldn’t read unread-clinic-e2e\.invalid/ });
+  check(await failed.waitFor({ timeout: 30_000 }).then(() => true).catch(() => false), label + ': unreadable site says so (no guess)');
+  await page.screenshot({ path: `${OUT}/${label}-empty-01-unread.png` });
+  await page.getByRole('button', { name: /Answer a few questions/ }).click();
+  await page.waitForURL(/\/start\/questions/);
+  await answerQuestions(page, '.unsure');
+  await page.waitForURL(/\/start\/extra/, { timeout: 30_000 });
+  await page.locator('.step-dock').getByRole('button', { name: /See opportunities/ }).click();
+  await page.waitForURL(/\/start\/opportunities/);
+  const title = page.locator('h1.opp-title');
+  await title.waitFor({ timeout: 15_000 });
+  const heading = await title.innerText();
+  const text = await page.locator('main').innerText();
+  check(/The closest fits for Unread Clinic/.test(heading) && !/We found/.test(heading), label + ': no recommendation, only “closest fits” (' + heading.replace(/\s+/g, ' ') + ')');
+  check(/Nothing points clearly to one solution yet/.test(text), label + ': empty state asks to confirm the need');
+  check(/We couldn’t read the website, so nothing here is observed/.test(text), label + ': no observed evidence is claimed');
+  check(/haven’t found strong evidence/.test(text), label + ': the selected option carries the no-evidence caution');
+  check(!(await overflow(page)), label + ': empty state has no horizontal overflow');
+  await page.screenshot({ path: `${OUT}/${label}-empty-02-opportunities.png`, fullPage: true });
+  check(errors.length === 0, label + ': empty state has no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+  await context.close();
+  await own.close();
+}
+
 // Signed out, the workspace is not reachable.
 {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
