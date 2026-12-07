@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   AddClientRequest, ImportRequest, ImportResponse, MutationResponse, PatchClientRequest, PutDraftRequest, SiteReadRequest, StartWorkRequest,
-  blankClient, findClient, hostOf, importRows, liveRelease, needs, startBuilding, templateById, upsertClient, type Workspace,
+  blankClient, findClient, hostOf, sameSiteClients, importRows, liveRelease, needs, startBuilding, templateById, upsertClient, type Workspace,
 } from '@agentkit/domain';
 import type { Deps } from '../server';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
@@ -20,6 +20,7 @@ export function csvCell(v: string) {
   return /[",\n\r]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
 
+/** Only the same client (same website and name) is a duplicate; another name on the same website is a separate client (D15). */
 const duplicate = (existing: { id: string; name: string }) => new HttpError(409, 'DUPLICATE', existing.name + ' is already in your clients.', { clientId: existing.id });
 
 export function clientRoutes(app: FastifyInstance, deps: Deps) {
@@ -59,14 +60,15 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
       const seen: Workspace = { ...s, clients: [...s.clients] };
       const rows = clients.map(c => {
         const dup = findClient(seen, c);
+        const sameSite = dup ? [] : sameSiteClients(seen, c).map(x => x.name);
         if (!dup) seen.clients.push({ ...c, id: 'new-' + seen.clients.length });
-        return { c, dup };
+        return { c, dup, sameSite };
       });
       return { rows, skipped, error };
     };
     if (body.dryRun) {
       const p = preview((await loadWorkspace(db, ws.id))!);
-      return ImportResponse.parse({ clients: p.rows.map(({ c, dup }) => ({ name: c.name, website: c.website, note: c.note, duplicateOf: dup ? dup.id : null })), skipped: p.skipped, error: p.error, added: 0, duplicates: p.rows.filter(r => r.dup).length });
+      return ImportResponse.parse({ clients: p.rows.map(({ c, dup, sameSite }) => ({ name: c.name, website: c.website, note: c.note, duplicateOf: dup ? dup.id : null, sameSite })), skipped: p.skipped, error: p.error, added: 0, duplicates: p.rows.filter(r => r.dup).length });
     }
     const { result } = await mutate(db, ws.id, s => {
       const p = preview(s);

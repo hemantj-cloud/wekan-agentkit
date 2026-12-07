@@ -113,6 +113,7 @@ a.eyebrow:hover { color: var(--text); }
 .error, .field-error { color: var(--bad); font-size: 13.5px; margin: 8px 0 0; }
 .error a { color: inherit; font-weight: 600; }
 .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.hint.same-site:empty { margin: 0; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; padding: 6px 13px; font-size: 13.5px; cursor: pointer; transition: background .12s, border-color .12s; }
 .chip:hover { border-color: var(--text); }
 .chip small { color: var(--muted); font-size: 12px; }

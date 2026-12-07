@@ -112,12 +112,21 @@ export const clientKind = (c: Client) => kindOf(clientFacts(c));
 /** Starting capabilities for a client: the defaults plus extensions suggested for their kind of business. */
 export const capabilitiesFor = (t: Template, c: Client) => suggestedCapabilities(t, clientKind(c));
 
-export function findClient(state: Workspace, input: { name: string; website: string }) {
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The same client is the same website (host) and the same name, case-insensitive. Branches on one website are separate clients (D15). */
+export function findClient(state: Pick<Workspace, 'clients'>, input: { name: string; website: string }) {
   const host = hostOf(input.website);
-  return state.clients.find(c => host ? hostOf(c.website) === host : !hostOf(c.website) && c.name.trim().toLowerCase() === input.name.trim().toLowerCase());
+  return state.clients.find(c => hostOf(c.website) === host && sameName(c.name, input.name));
 }
 
-/** Adds a client or updates the one with the same website. Never creates a duplicate. */
+/** Other clients on the same website with a different name (e.g. another branch), for a non-blocking hint. */
+export function sameSiteClients(state: Pick<Workspace, 'clients'>, input: { name: string; website: string }) {
+  const host = hostOf(input.website);
+  return host ? state.clients.filter(c => hostOf(c.website) === host && !sameName(c.name, input.name)) : [];
+}
+
+/** Adds a client or updates the one with the same website and name. Never creates a duplicate; never renames another client. */
 export function upsertClient(state: Workspace, input: Client) {
   const existing = state.clients.find(c => c.id && c.id === input.id) ?? findClient(state, input);
   const client: Client = { ...existing, ...input, id: existing?.id || input.id || id(), name: input.name.trim(), website: input.website.trim(), createdAt: existing?.createdAt ?? input.createdAt ?? now() };

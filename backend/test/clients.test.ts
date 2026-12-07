@@ -13,16 +13,28 @@ beforeAll(async () => {
 afterAll(async () => { await ctx.close(); });
 
 describe('clients', () => {
-  test('add by name and website; duplicates and bad websites are refused', async () => {
+  test('add by name and website; the same website and name is refused, bad websites too', async () => {
     const r = await a('POST', '/api/clients', { name: 'Harbor Dental', website: 'harbordental.com' });
     expect(r.status).toBe(200);
     expect(r.body.redirect).toBe('/clients/' + r.body.clientId);
     expect(r.body.workspace.clients.map((c: { name: string }) => c.name)).toContain('Harbor Dental');
-    const dup = await a('POST', '/api/clients', { name: 'Harbor Dental Clinic', website: 'https://www.harbordental.com/' });
+    const dup = await a('POST', '/api/clients', { name: ' harbor DENTAL ', website: 'https://www.harbordental.com/' });
     expect(dup.status).toBe(409);
     expect(dup.body.error).toMatchObject({ code: 'DUPLICATE', clientId: r.body.clientId });
     expect((await a('POST', '/api/clients', { name: 'X', website: 'not a site' })).status).toBe(400);
     expect((await a('POST', '/api/clients', { name: '  ' })).status).toBe(400);
+  });
+
+  test('a branch on the same website is a separate client and the existing one keeps its name (D15)', async () => {
+    const us = await a('POST', '/api/clients', { name: '7-Eleven US', website: '7eleven.com' });
+    const jp = await a('POST', '/api/clients', { name: '7-Eleven Japan', website: 'https://www.7eleven.com/' });
+    expect(jp.status).toBe(200);
+    expect(jp.body.clientId).not.toBe(us.body.clientId);
+    const both = jp.body.workspace.clients.filter((c: { website: string }) => /7eleven\.com/.test(c.website));
+    expect(both.map((c: { id: string; name: string }) => [c.id, c.name])).toEqual([[us.body.clientId, '7-Eleven US'], [jp.body.clientId, '7-Eleven Japan']]);
+    // Renaming one branch onto the other's name on the same website is the only edit refused.
+    expect((await a('PATCH', '/api/clients/' + jp.body.clientId, { name: '7-eleven us' })).status).toBe(409);
+    expect((await a('PATCH', '/api/clients/' + jp.body.clientId, { name: '7-Eleven Japan Stores' })).status).toBe(200);
   });
 
   test('add with a template starts Build with nothing pre-filled', async () => {
@@ -45,13 +57,13 @@ describe('clients', () => {
     expect((await a('GET', '/api/clients/' + A.clientId)).status).toBe(200);
   });
 
-  test('edit note and needs; renaming onto another client’s website is refused', async () => {
+  test('edit note and needs; becoming another client (same website and name) is refused', async () => {
     const r = await a('PATCH', '/api/clients/' + A.clientId, { note: 'Misses calls after six.', told: ['bookings'] });
     const c = r.body.workspace.clients.find((x: { id: string }) => x.id === A.clientId);
     expect(c).toMatchObject({ note: 'Misses calls after six.', told: ['bookings'] });
     expect(c.site.title).toBe('A salon');
     expect((await a('PATCH', '/api/clients/' + A.clientId, { told: ['nope'] })).status).toBe(400);
-    expect((await a('PATCH', '/api/clients/' + A.clientId, { website: 'harbordental.com' })).status).toBe(409);
+    expect((await a('PATCH', '/api/clients/' + A.clientId, { name: 'Harbor Dental', website: 'harbordental.com' })).status).toBe(409);
   });
 
   test('re-read a client’s homepage', async () => {
@@ -60,17 +72,19 @@ describe('clients', () => {
     expect(r.body.workspace.clients.find((x: { id: string }) => x.id === A.clientId).site.status).toBe('read');
   });
 
-  test('import: preview counts duplicates and skipped rows, then adds only new clients', async () => {
-    const rows = [['Name', 'Website', 'Notes'], ['Corner Salon', 'salon.com', ''], ['Pine Gym', 'pinegym.com', 'Busy mornings'], ['', 'x.com', ''], ['Pine Gym again', 'pinegym.com', ''], ['Lake Cafe', '', '']];
+  test('import: preview counts duplicates (same website and name), hints at branches, then adds only new clients', async () => {
+    const rows = [['Name', 'Website', 'Notes'], ['corner salon', 'salon.com', ''], ['Pine Gym', 'pinegym.com', 'Busy mornings'], ['', 'x.com', ''], ['Pine Gym', 'www.pinegym.com', ''], ['Pine Gym Downtown', 'pinegym.com', ''], ['Corner Salon North', 'salon.com', ''], ['Lake Cafe', '', '']];
     const dry = await a('POST', '/api/clients/import', { rows, dryRun: true });
     expect(dry.status).toBe(200);
     expect(dry.body).toMatchObject({ skipped: 1, duplicates: 2, added: 0, error: '' });
-    expect(dry.body.clients.map((c: { duplicateOf: string | null }) => Boolean(c.duplicateOf))).toEqual([true, false, true, false]);
+    expect(dry.body.clients.map((c: { duplicateOf: string | null }) => Boolean(c.duplicateOf))).toEqual([true, false, true, false, false, false]);
+    expect(dry.body.clients.map((c: { sameSite: string[] }) => c.sameSite)).toEqual([[], [], [], ['Pine Gym'], ['Corner Salon'], []]);
     const before = (await a('GET', '/api/clients')).body.clients.length;
     const real = await a('POST', '/api/clients/import', { rows });
-    expect(real.body).toMatchObject({ added: 2, duplicates: 2, skipped: 1 });
+    expect(real.body).toMatchObject({ added: 4, duplicates: 2, skipped: 1 });
     const after = (await a('GET', '/api/clients')).body.clients;
-    expect(after.length).toBe(before + 2);
+    expect(after.length).toBe(before + 4);
+    expect(after.find((c: { name: string }) => c.name === 'Corner Salon')?.id).toBe(A.clientId);
     expect(after.find((c: { name: string }) => c.name === 'Pine Gym')).toMatchObject({ origin: 'imported', note: 'Busy mornings' });
     expect((await a('POST', '/api/clients/import', { rows: [['', '']] })).body.error).toMatch(/empty|No client/);
   });

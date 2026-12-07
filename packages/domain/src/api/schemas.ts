@@ -112,7 +112,8 @@ export const PatchClientRequest = z.object({ name: str(120).trim().min(1).option
 /** Spreadsheet rows (CSV parsed with the domain csvParse, XLSX with xlsxRows in the browser). The server maps and de-duplicates them. */
 export const ImportRequest = z.object({ rows: z.array(z.array(str(1000)).max(40)).max(2000), dryRun: z.boolean().default(false) });
 export const ImportResponse = z.object({
-  clients: z.array(z.object({ name: z.string(), website: z.string(), note: z.string(), duplicateOf: z.string().nullable() })),
+  /** duplicateOf: the same client (website + name) already exists and the row is skipped. sameSite: names of other clients on that website (branches; added as a separate client). */
+  clients: z.array(z.object({ name: z.string(), website: z.string(), note: z.string(), duplicateOf: z.string().nullable(), sameSite: z.array(z.string()) })),
   skipped: z.number().int(), error: z.string(), added: z.number().int(), duplicates: z.number().int(),
 });
 export const StartWorkRequest = z.object({

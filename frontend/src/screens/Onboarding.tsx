@@ -10,7 +10,7 @@ import { emptyProgress, Opportunities } from './Opportunity';
 import { Demo } from './Demo';
 import { economics, pct, usd } from '@agentkit/domain';
 import { posterFor } from './Video';
-import { Dialog, Dock, TopbarSlot, WeKanMark, reduceMotion } from './ui';
+import { Dialog, Dock, SameSiteHint, TopbarSlot, WeKanMark, reduceMotion } from './ui';
 import { PRODUCT_NAME } from '../brand';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
@@ -40,6 +40,8 @@ type Props = {
   variant?: 'onboarding' | 'workspace';
   /** Reads the homepage for this draft (onboarding or the workspace intake endpoint). */
   readSite?: (website: string, signal?: AbortSignal) => Promise<SiteRead>;
+  /** The workspace's saved clients, for the same-website hint (workspace variant only). */
+  clients?: Client[];
 };
 
 /** Measures elapsed time while this tab is visible, from timestamps. Hidden time isn't counted. */
@@ -62,7 +64,7 @@ const capsOf = (d: Draft, t: Template) => d.caps[t.id] ?? capabilitiesFor(t, d.c
 const estimateOf = (d: Draft, t: Template, agency: Agency) => d.estimates[t.id] ?? estimateFor(t, d.client, agency);
 const nounOf = (d: Draft, t: Template) => framingFor(t, capsOf(d, t)).noun;
 
-export function Onboarding({ draft, agency, stage, setDraft, go, save, account, variant = 'onboarding', readSite: read = readSite }: Props) {
+export function Onboarding({ draft, agency, stage, setDraft, go, save, account, variant = 'onboarding', readSite: read = readSite, clients }: Props) {
   const heading = useRef<HTMLDivElement>(null);
   const update: Update = patch => setDraft(d => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch), updatedAt: new Date().toISOString() }));
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
@@ -97,7 +99,7 @@ export function Onboarding({ draft, agency, stage, setDraft, go, save, account, 
         <span className="ob-client">{draft.client.name}</span>
       </div>
     </TopbarSlot>}
-    {stage === 'client' && <ClientStep draft={draft} update={update} go={go} variant={variant}/>}
+    {stage === 'client' && <ClientStep draft={draft} update={update} go={go} variant={variant} clients={clients}/>}
     {stage === 'reading' && <ReadingStep draft={draft} readHomepage={read} updateClient={updateClient} back={() => go('client')} next={() => { update({ qStep: 0 }); go('questions', { replace: true }); }}/>}
     {stage === 'questions' && <QuestionStep draft={draft} update={update} done={() => go('extra')}/>}
     {stage === 'extra' && <ExtraStep draft={draft} updateClient={updateClient} next={() => go('opportunities')}/>}
@@ -108,7 +110,7 @@ export function Onboarding({ draft, agency, stage, setDraft, go, save, account, 
   </main>;
 }
 
-function ClientStep({ draft, update, go, variant }: { draft: Draft; update: Update; go: Go; variant: 'onboarding' | 'workspace' }) {
+function ClientStep({ draft, update, go, variant, clients = [] }: { draft: Draft; update: Update; go: Go; variant: 'onboarding' | 'workspace'; clients?: Client[] }) {
   const [name, setName] = useState(draft.client.name);
   const [website, setWebsite] = useState(draft.client.website);
   const [error, setError] = useState('');
@@ -140,6 +142,7 @@ function ClientStep({ draft, update, go, variant }: { draft: Draft; update: Upda
     <form className="entry-box" onSubmit={submit} noValidate>
       <label className="input-field"><span>Client name</span><input value={name} maxLength={100} autoComplete="off" placeholder="Corner Bakery" aria-invalid={Boolean(error) && !name.trim()} onChange={e => { setName(e.target.value); setError(''); persist(e.target.value, website); }}/></label>
       <label className="input-field"><span>Client website</span><input value={website} maxLength={300} inputMode="url" autoComplete="off" placeholder="cornerbakery.com" aria-invalid={Boolean(error) && !hostOf(website)} onChange={e => { setWebsite(e.target.value); setError(''); persist(name, e.target.value); }}/></label>
+      {variant === 'workspace' && <SameSiteHint clients={clients} name={name} website={website}/>}
       {error && <p className="field-error" role="alert">{error}</p>}
       <button className="btn-primary xl block">Find opportunities <ArrowRight size={20}/></button>
       <p className="entry-assure">Only the public homepage is read. Nothing is sent to your client.</p>

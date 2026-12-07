@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -61,8 +60,8 @@ export const clients = pgTable('clients', {
   updatedAt: updated(),
 }, t => [
   index('clients_workspace_idx').on(t.workspaceId),
-  // One client per website in a workspace (the domain findClient rule), enforced by the database too.
-  uniqueIndex('clients_workspace_host_idx').on(t.workspaceId, t.host).where(sql`${t.host} <> ''`),
+  // Several clients may share a website (branches are separate clients, D15); the same client is matched by host + name in the domain findClient.
+  index('clients_workspace_host_idx').on(t.workspaceId, t.host),
 ]);
 
 /** A solution: one template for one client, moving Economics → Maintain. */

@@ -92,7 +92,7 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     check(/Who’s your next client\?/.test(await page.locator('main').innerText()), 'intake: opens the workspace client step');
     await shot('intake-client');
     await page.getByLabel('Client name').fill('Intake E2E ' + RUN);
-    // A different site from the onboarding client: the same website would (correctly) merge into that client.
+    // A different site from the onboarding client keeps this run independent (the same website with another name would be a separate client, D15).
     await page.getByLabel('Client website').fill(process.env.SITE2 ?? 'vercel.com');
     await page.getByRole('button', { name: /Find opportunities/ }).click();
     await page.waitForURL(/\/clients\/new\/(reading|questions)/);

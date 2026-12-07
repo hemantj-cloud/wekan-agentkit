@@ -63,7 +63,7 @@ Decisions needed:
 1. **Visibility:** agencies stay fully separate. (D14)
 2. **Shared homepage reading:** sharing the cached reading across agencies is fine, since it's public homepage information. Today's cache (10 minutes, keyed by host) already does this. No change. (D14)
 3. **Opportunities:** identical inputs may give identical opportunities. No artificial randomness. Not an edge case. Matches today's code. (D14)
-4. **Branches:** each branch is a **separate client** (e.g. 7-Eleven US and 7-Eleven Japan can have different segments, rules and sites). No parent-child or company model. Keep it simple. (D15) **Conflicts with today's code:** one client per website per workspace, and adding a client with an existing website silently updates the old one (`findClient`/`upsertClient` in `packages/domain/src/model.ts:115-126`, DB index `clients_workspace_host_idx`). Fix tracked in M17 C1.
+4. **Branches:** each branch is a **separate client** (e.g. 7-Eleven US and 7-Eleven Japan can have different segments, rules and sites). No parent-child or company model. Keep it simple. (D15) **Conflicts with today's code:** one client per website per workspace, and adding a client with an existing website silently updates the old one (`findClient`/`upsertClient` in `packages/domain/src/model.ts:115-126`, DB index `clients_workspace_host_idx`). Fixed in M17 C1 (2026-12-07).
 5. **Share/demo page** (D16):
    - The demo shows the **client's** branding, not the agency's, so the simulation looks real. Today it uses the client's name only (no logo or colours): tracked in M31.
    - It's fine for demos and videos to look identical across agencies when the context is identical.

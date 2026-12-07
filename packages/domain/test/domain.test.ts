@@ -141,13 +141,30 @@ const shopifyWork = () => {
   return { s, c, w: k.startWork(s, c.id, t('shopify')) };
 };
 
-test('clients are deduplicated by website and solutions by client and template', () => {
+test('the same client is the same website and name; solutions are deduplicated by client and template', () => {
   const { s, c, w } = shopifyWork();
-  const again = k.upsertClient(s, { ...k.blankClient(), name: 'Fernwood Outdoor', website: 'https://www.fernwood.example/' });
+  const again = k.upsertClient(s, { ...k.blankClient(), name: '  fernwood ', website: 'https://www.fernwood.example/' });
   assert.equal(again.id, c.id);
   assert.equal(s.clients.length, 1);
   assert.equal(k.startWork(s, c.id, t('shopify')).id, w.id);
   assert.equal(s.work.length, 1);
+});
+
+test('a branch on the same website is a separate client and never renames the existing one (D15)', () => {
+  const s = k.emptyWorkspace();
+  const us = k.upsertClient(s, { ...k.blankClient(), name: '7-Eleven US', website: '7eleven.com' });
+  const jp = k.upsertClient(s, { ...k.blankClient(), name: '7-Eleven Japan', website: 'https://www.7eleven.com/' });
+  assert.notEqual(jp.id, us.id);
+  assert.deepEqual(s.clients.map(c => c.name), ['7-Eleven US', '7-Eleven Japan']);
+  assert.equal(k.findClient(s, { name: '7-ELEVEN us', website: '7eleven.com' })?.id, us.id);
+  assert.equal(k.findClient(s, { name: '7-Eleven Canada', website: '7eleven.com' }), undefined);
+  assert.deepEqual(k.sameSiteClients(s, { name: '7-Eleven Canada', website: '7eleven.com' }).map(c => c.name), ['7-Eleven US', '7-Eleven Japan']);
+  assert.deepEqual(k.sameSiteClients(s, { name: '7-eleven japan', website: '7eleven.com' }).map(c => c.name), ['7-Eleven US']);
+  assert.deepEqual(k.sameSiteClients(s, { name: 'Anyone', website: '' }), []);
+  // A saved onboarding draft for the Japan branch keeps the US client intact.
+  k.saveDraft(s, { ...k.blankDraft(), client: { ...k.blankClient(), name: '7-Eleven Japan', website: '7eleven.com' } });
+  assert.equal(s.clients.length, 2);
+  assert.equal(s.clients.find(c => c.id === us.id)?.name, '7-Eleven US');
 });
 
 test('tests block deployment until every critical check passes', () => {

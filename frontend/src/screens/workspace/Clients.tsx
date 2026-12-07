@@ -10,7 +10,7 @@ import { useStatus } from '../../app/status';
 import { ApiError } from '../../api/client';
 import { addClient, deleteClient, importClients, patchClient, readClientSite, startWork } from '../../api/clients';
 import { emptyProgress, Opportunities, rankedFor, surfaceNoun } from '../Opportunity';
-import { Dialog, Flash, Status, useFlash } from '../ui';
+import { Dialog, Flash, SameSiteHint, sameSiteText, Status, useFlash } from '../ui';
 import { NotFoundPage, Progress7, solutionPath } from './parts';
 
 /* ---------------- /clients ---------------- */
@@ -71,7 +71,7 @@ export function Clients() {
     <Dialog open={Boolean(staged)} onClose={() => setStaged(null)} title="Review the import">
       {staged && <>
         <p className="muted">{staged.source}. Nothing is added until you confirm.</p>
-        <ul className="import-preview">{staged.preview.clients.map((c, i) => <li key={i} className={c.duplicateOf ? 'dup' : ''}><strong>{c.name}</strong><small>{hostOf(c.website) || 'No website'}{c.duplicateOf ? ' · already in your clients, will be skipped' : ''}</small></li>)}</ul>
+        <ul className="import-preview">{staged.preview.clients.map((c, i) => <li key={i} className={c.duplicateOf ? 'dup' : ''}><strong>{c.name}</strong><small>{hostOf(c.website) || 'No website'}{c.duplicateOf ? ' · already in your clients, will be skipped' : c.sameSite.length ? ' · ' + sameSiteText(c.sameSite, hostOf(c.website)) : ''}</small></li>)}</ul>
         {staged.preview.skipped > 0 && <p className="hint">{staged.preview.skipped} row(s) without a name will be skipped.</p>}
         <div className="actions"><button className="btn-primary" disabled={busy || !fresh} aria-busy={busy} onClick={confirmImport}>Import {fresh} client{fresh === 1 ? '' : 's'}</button><button className="btn-ghost" onClick={() => setStaged(null)}>Cancel</button></div>
       </>}
@@ -84,7 +84,7 @@ export function Clients() {
 export function AddClient() {
   const [params] = useSearchParams();
   const t = templateById(params.get('template') ?? undefined);
-  const { accept } = useWorkspace();
+  const { data, accept } = useWorkspace();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [website, setWebsite] = useState('');
@@ -113,6 +113,7 @@ export function AddClient() {
     <form className="entry-box" onSubmit={submit} noValidate>
       <label><span>Client name</span><input autoFocus value={name} onChange={e => { setName(e.target.value); setError(''); }} placeholder="Corner Bakery" maxLength={120}/></label>
       <label><span>Website <small>Optional</small></span><input value={website} onChange={e => { setWebsite(e.target.value); setError(''); }} placeholder="cornerbakery.com" inputMode="url" maxLength={300}/></label>
+      <SameSiteHint clients={data?.state.clients ?? []} name={name} website={website}/>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn-primary lg" disabled={busy} aria-busy={busy}>{t ? 'Add client and start building' : 'Add client and find opportunities'} <ArrowRight size={18}/></button>
     </form>

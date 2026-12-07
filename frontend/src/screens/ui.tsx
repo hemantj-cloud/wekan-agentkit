@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { hostOf, sameSiteClients, type Client } from '@agentkit/domain';
 
 export function Field({ label, hint, children, error }: { label: string; hint?: string; error?: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -65,6 +66,15 @@ export function useFlash(ms = 3200) {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setMessage(''), ms);
   }] as const;
+}
+
+/** "You already have 7-Eleven US on 7eleven.com": non-blocking, since a branch on the same website is a separate client (D15). */
+export const sameSiteText = (names: string[], host: string) =>
+  'You already have ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) + ' on ' + host + '.';
+
+export function SameSiteHint({ clients, name, website }: { clients: Client[]; name: string; website: string }) {
+  const others = name.trim() ? sameSiteClients({ clients }, { name, website }).map(c => c.name) : [];
+  return <p className="hint same-site" aria-live="polite">{others.length ? sameSiteText(others, hostOf(website)) + ' This one is added as a separate client.' : ''}</p>;
 }
 
 export function Flash({ message }: { message: string }) {
