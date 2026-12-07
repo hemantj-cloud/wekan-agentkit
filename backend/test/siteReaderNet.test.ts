@@ -56,6 +56,15 @@ describe('site reader over the network (stubbed)', () => {
     expect(Date.now() - t).toBeLessThan(1400);
   });
 
+  it('gives up when the DNS lookup itself stalls (the timeout covers the pre-check too)', async () => {
+    // A resolver that never answers (seen on a flaky network on 2026-12-07: reads hung past 30 s).
+    vi.spyOn(dns.promises, 'lookup').mockImplementation((() => new Promise(() => {})) as never);
+    const t = Date.now();
+    const site = await readSite('salon-site.com', { dispatcher: mock, timeoutMs: 200 });
+    expect(site).toMatchObject({ status: 'failed', error: 'The website took too long to respond.' });
+    expect(Date.now() - t).toBeLessThan(1400);
+  });
+
   it('stops reading at the size cap', async () => {
     const huge = html('<p>' + 'x'.repeat(MAX_PAGE * 2) + '</p><h2>Past the cap</h2>');
     mock.get('https://salon-site.com').intercept({ path: '/' }).reply(200, huge, { headers: { 'content-type': 'text/html' } });

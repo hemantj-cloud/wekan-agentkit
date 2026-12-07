@@ -172,6 +172,8 @@ svg.mark { width: auto; height: auto; background: none; box-shadow: none; border
 [aria-checked="true"] > .q-check, .q-option.custom.on .q-check { background: var(--grad); border-color: transparent; }
 .q-option.custom { grid-column: 1 / -1; cursor: text; }
 .q-option.custom input { flex: 1; border: 0; outline: none; background: transparent; font-size: 15.5px; }
+/* Keyboard focus on the free-text answer is shown on the input itself (the card ring means “selected”). */
+.q-option.custom input:focus-visible { outline: 2px solid var(--cta); outline-offset: 4px; border-radius: 4px; }
 .q-actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
 .q-history { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 6px; }
 .q-history button { width: 100%; text-align: left; background: rgba(255,255,255,.6); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; cursor: pointer; }

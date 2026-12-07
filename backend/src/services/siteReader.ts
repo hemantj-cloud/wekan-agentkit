@@ -17,9 +17,31 @@ export function isPrivateAddress(ip: string): boolean {
     const n = toInt(ip);
     return blockedV4.some(([base, bits]) => (n >>> (32 - bits)) === (toInt(base) >>> (32 - bits)));
   }
-  const v6 = ip.toLowerCase();
-  if (v6.startsWith('::ffff:')) return isPrivateAddress(v6.slice(7));
-  return v6 === '::' || v6 === '::1' || /^(fc|fd|fe[89ab]|ff|2001:db8|64:ff9b)/.test(v6);
+  const words = ipv6Words(ip);
+  if (!words) return true; // unparseable: refuse
+  const embedded = () => [words[6] >> 8, words[6] & 255, words[7] >> 8, words[7] & 255].join('.');
+  // IPv4-mapped (::ffff:a.b.c.d, in dotted or hex form): judge the IPv4 address.
+  if (words.slice(0, 5).every(w => w === 0) && words[5] === 0xffff) return isPrivateAddress(embedded());
+  // NAT64 well-known prefix 64:ff9b::/96 (RFC 6052). IPv6-only and mobile networks (DNS64) return these for every
+  // public site; the embedded IPv4 decides, so 64:ff9b::7f00:1 (127.0.0.1) is still refused.
+  if (words[0] === 0x64 && words[1] === 0xff9b && words.slice(2, 6).every(w => w === 0)) return isPrivateAddress(embedded());
+  const v6 = words.map(w => w.toString(16).padStart(4, '0')).join(':');
+  return words.every(w => w === 0) || (words.slice(0, 7).every(w => w === 0) && words[7] === 1)
+    // Unique local, link-local, multicast, documentation, NAT64 local-use 64:ff9b:1::/48 and anything else under 64:ff9b.
+    || /^(fc|fd|fe[89ab]|ff|2001:0db8|0064:ff9b)/.test(v6);
+}
+
+/** The eight 16-bit words of an IPv6 address (accepts :: and a trailing dotted IPv4), or undefined if it isn't one. */
+function ipv6Words(ip: string): number[] | undefined {
+  let s = ip.toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (!net.isIPv6(s)) return undefined;
+  const dotted = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) { const n = toInt(dotted[1]); s = s.slice(0, -dotted[1].length) + ((n >>> 16).toString(16)) + ':' + ((n & 0xffff).toString(16)); }
+  const [head, tail] = s.split('::');
+  const part = (x?: string) => (x ? x.split(':').filter(Boolean).map(h => parseInt(h, 16)) : []);
+  const h = part(head), t = s.includes('::') ? part(tail) : [];
+  const words = s.includes('::') ? [...h, ...Array(8 - h.length - t.length).fill(0), ...t] : h;
+  return words.length === 8 ? words : undefined;
 }
 
 export function normalizeHost(raw: string): string {
@@ -46,9 +68,14 @@ export function guardedLookup(hostname: string, options: dns.LookupOptions, call
 export const MAX_PAGE = 800_000;
 const agent = new Agent({ connect: { lookup: guardedLookup as never, timeout: 6000 }, headersTimeout: 6000, bodyTimeout: 6000 });
 
-async function assertPublic(host: string) {
-  const addresses = await dns.promises.lookup(host, { all: true });
-  if (!addresses.length || addresses.some(a => isPrivateAddress(a.address))) throw new Error('private');
+/** The pre-check shares the read's time limit: a stalled resolver must not leave the founder on “Reading…”. */
+async function assertPublic(host: string, timeoutMs: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('DNS lookup timeout'), { name: 'TimeoutError' })), timeoutMs); });
+  try {
+    const addresses = await Promise.race([dns.promises.lookup(host, { all: true }), timeout]);
+    if (!addresses.length || addresses.some(a => isPrivateAddress(a.address))) throw new Error('private');
+  } finally { clearTimeout(timer); }
 }
 
 /** Test seams only: production uses the guarded agent and a 6 s timeout. */
@@ -58,7 +85,7 @@ async function fetchPublic(start: string, limit: number, accept: string, opts: R
   let url = new URL(start);
   for (let hop = 0; hop < 5; hop++) {
     if (!normalizeHost(url.href)) throw new Error('blocked');
-    await assertPublic(url.hostname);
+    await assertPublic(url.hostname, opts.timeoutMs ?? 6000);
     const response = await ufetch(url, {
       redirect: 'manual', signal: AbortSignal.timeout(opts.timeoutMs ?? 6000), dispatcher: opts.dispatcher ?? agent,
       headers: { 'User-Agent': 'WeKanAIKit/1.0 (reads one public homepage on request)', Accept: accept },

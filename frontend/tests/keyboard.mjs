@@ -17,8 +17,9 @@ const focused = page => page.evaluate(() => {
   if (!el || el === document.body) return null;
   const s = getComputedStyle(el);
   const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
-  const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 60);
-  return { name, tag: el.tagName.toLowerCase(), cls: el.className?.toString?.() ?? '', ring, primary: el.classList.contains('btn-primary'), disabled: el.disabled === true };
+  const name = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent || el.getAttribute('placeholder') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 60);
+  // tabindex=-1 targets (headings that route focus lands on) aren't controls; WCAG 2.4.7 covers operable components.
+  return { name, tag: el.tagName.toLowerCase(), cls: el.className?.toString?.() ?? '', ring: ring || el.getAttribute('tabindex') === '-1', primary: el.classList.contains('btn-primary'), disabled: el.disabled === true };
 });
 
 const missingRing = new Set();
@@ -49,7 +50,7 @@ const viewport = { width: 1440, height: 900 };
   check(Boolean(await tabTo(page, byName(/Skip to content/), 3, 'client')), 'skip link is the first Tab stop');
   await page.keyboard.press('Enter');
   check(await page.evaluate(() => document.activeElement?.id === 'main'), 'skip link moves focus to main');
-  check(Boolean(await tabTo(page, f => f.tag === 'input' && /name/i.test(f.name + f.cls), 20, 'client')), 'client name field reachable');
+  check(Boolean(await tabTo(page, f => f.tag === 'input' && /Client name/i.test(f.name), 20, 'client')), 'client name field reachable');
   await page.keyboard.type('Keyboard Clinic');
   await page.keyboard.press('Tab');
   await page.keyboard.type('keyboard-clinic-e2e.invalid');
@@ -105,7 +106,10 @@ if (process.env.SID) {
   const page = await context.newPage();
   const res = await page.request.get(BASE + '/api/workspace');
   const { workspace } = await res.json();
-  const work = workspace.work[0];
+  // A solution whose current configuration passed its blocking tests (the e2e leaves one), so Deploy really runs.
+  const passing = w => w.tests && w.tests.results.every(r => r.passed || !r.critical);
+  const work = workspace.work.find(w => passing(w) && w.releases.length) ?? workspace.work.find(passing) ?? workspace.work[0];
+  console.log('solution: ' + work.templateId + ' (' + (passing(work) ? 'tests passing' : 'tests not passing') + ', ' + work.releases.length + ' release(s))');
   await page.goto(BASE + '/solutions/' + work.id + '/test');
   await page.waitForTimeout(1500);
   // Make the current configuration tested (e2e may have left it stale), then follow the primary actions.

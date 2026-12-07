@@ -54,10 +54,15 @@ function useRouteFocus(pathname: string) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    let tries = 0, frame = 0;
+    // Pages that load data render their heading late (seconds on a slow connection), so keep looking for up to 5 s.
+    // If the user moves focus themselves in the meantime, leave it where they put it.
+    const until = performance.now() + 5000;
+    const start = document.activeElement;
+    let frame = 0;
     const go = () => {
+      if (document.activeElement !== start && document.activeElement !== document.body) return;
       const target = document.querySelector<HTMLElement>('.sol-main h2') ?? document.querySelector<HTMLElement>('main h1');
-      if (!target) { if (tries++ < 30) frame = requestAnimationFrame(go); return; }
+      if (!target) { if (performance.now() < until) frame = requestAnimationFrame(go); return; }
       if (target.contains(document.activeElement)) return;
       if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
       target.focus({ preventScroll: true });

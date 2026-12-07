@@ -39,6 +39,8 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 
 ## Phase 2: workspace screens (after Phase 1 is live)
 
+Full write-up of what Phase 2 delivered, what stays simulated and what's open: [../phase2.md](../phase2.md).
+
 | # | Milestone | Routes | Status |
 |---|---|---|---|
 | M09 | [Workspace home](M09-workspace-home.md) | `/home` | Done |

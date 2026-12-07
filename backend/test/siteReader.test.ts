@@ -5,6 +5,10 @@ describe('site reader guards', () => {
   test('private, loopback, link-local and reserved addresses are blocked', () => {
     for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1']) expect(isPrivateAddress(ip), ip).toBe(true);
     for (const ip of ['8.8.8.8', '151.101.1.69', '2606:4700::6810:84e5']) expect(isPrivateAddress(ip), ip).toBe(false);
+    // Embedded IPv4 is judged by the IPv4 address, in dotted or hex form (2026-12-07: a NAT64 hotspot made every site
+    // “not a public website”, and the hex IPv4-mapped form used to pass as public).
+    for (const ip of ['::ffff:7f00:1', '::ffff:a9fe:a9fe', '64:ff9b::7f00:1', '64:ff9b::127.0.0.1', '64:ff9b::a9fe:a9fe', '64:ff9b::a00:1', '64:ff9b:1::808:808', '::', '0:0:0:0:0:0:0:1', 'not-an-ip']) expect(isPrivateAddress(ip), ip).toBe(true);
+    for (const ip of ['64:ff9b::808:808', '64:ff9b::8.8.8.8', '::ffff:808:808', '::ffff:8.8.8.8']) expect(isPrivateAddress(ip), ip).toBe(false);
   });
   test('only plain public hostnames are accepted', () => {
     expect(normalizeHost('Example.COM')).toBe('example.com');

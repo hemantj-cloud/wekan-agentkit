@@ -49,7 +49,8 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   for (const route of routes) {
     await page.goto(BASE + route);
     await page.waitForTimeout(300);
-    await page.waitForFunction(() => !document.querySelector('main [aria-busy=true], main[aria-busy=true]'), null, { timeout: 30_000 }).catch(() => {});
+    // Wait for loading states (aria-busy, or a plain “Loading…” line) so axe scans the rendered page, not a placeholder.
+    await page.waitForFunction(() => !document.querySelector('main [aria-busy=true], main[aria-busy=true]') && !/^\s*Loading[^\n]*…/m.test(document.querySelector('main')?.innerText ?? ''), null, { timeout: 60_000 }).catch(() => console.log('  still loading after 60 s: ' + page.url()));
     await page.waitForTimeout(800);
     const over = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     const name = route.replace(/[^\w]+/g, '_').replace(/^_|_$/g, '') || 'root';

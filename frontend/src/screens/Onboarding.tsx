@@ -255,7 +255,7 @@ function QuestionStep({ draft, update, done }: { draft: Draft; update: Update; d
           </button>)}
           {q.custom && <div className={'q-option custom' + (choice === 'custom' ? ' on' : '')}>
             <span className="q-check" aria-hidden="true">{choice === 'custom' && <Check size={13}/>}</span>
-            <input value={custom} maxLength={200} placeholder="Something else…" aria-label="Your own answer" onFocus={() => setChoice('custom')} onChange={e => { setCustom(e.target.value); setChoice('custom'); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}/>
+            <input value={custom} maxLength={200} placeholder="Something else…" aria-label="Your own answer" onClick={() => { if (custom.trim()) setChoice('custom'); }} onChange={e => { setCustom(e.target.value); setChoice('custom'); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}/>
           </div>}
         </div>
         <div className="q-actions">

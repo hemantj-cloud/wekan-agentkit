@@ -110,3 +110,23 @@ describe('load and sync error states', () => {
     await waitFor(() => expect(api.getDraft).toHaveBeenCalledTimes(2), { timeout: 2000 });
   });
 });
+
+describe('questions step keyboard behaviour', () => {
+  test('tabbing through “Your own answer” keeps the chosen option, so Continue stays reachable', async () => {
+    const site = { status: 'failed' as const, error: 'unreachable', at: new Date(0).toISOString() };
+    api.getDraft.mockResolvedValue(draft({ stage: 'questions' }, { name: 'Acme', website: 'acme.example', site }));
+    mount('/start/questions');
+    fireEvent.click(await screen.findByRole('radio', { name: /Not sure/ }));
+    const cont = screen.getByRole('button', { name: /Continue/ }) as HTMLButtonElement;
+    expect(cont.disabled).toBe(false);
+    const own = screen.getByLabelText('Your own answer');
+    fireEvent.focus(own);
+    expect(cont.disabled).toBe(false);
+    expect(screen.getByRole('radio', { name: /Not sure/ }).getAttribute('aria-checked')).toBe('true');
+    // Typing an own answer does switch to it.
+    fireEvent.change(own, { target: { value: 'Invoices' } });
+    expect(screen.getByRole('radio', { name: /Not sure/ }).getAttribute('aria-checked')).toBe('false');
+    expect(cont.disabled).toBe(false);
+  });
+});
+
