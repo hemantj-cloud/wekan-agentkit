@@ -15,6 +15,7 @@
 - [ ] Asset rendering ([Q-V9](../v34/00-scope-change.md), decided): brief as Markdown plus a browser-made PDF (print stylesheet on the same template); walkthrough stays a recorded video; each version's assets frozen once shared. Server-side PDF/video only if clients need it later.
 - [ ] Out of scope (product scope §5): Studios never emails or messages the client, no contracts, e-signature, CRM, payments, client portal or client-side approval. Assets are shared by link or download.
 - [ ] Rates (D23, answers [Q-V11](../v34/01-product-scope.md)): one WeKan AI Studios bill for hosting and AI usage; never name NitroStack or NitroCloud. Until the PM gives Studios' prices, today's figures are Studios rates labelled illustrative (not "published"), with their "checked on" date. Remove Earnings' three NitroStack mentions (TD-D5).
+- [ ] CEO preview for Pablo (D24), once Discovery and Proposal work end to end: a separate preview deployment (own env: `PREVIEW_EMAILS`, `AI_ANON_ENABLED=1`, its own database, not production), a written 15-minute demo script through all four stages starting from a real WeKan client's website (one or two backup sites ready), a dry run, then the session with Pablo. State up front that deploy is simulated and labelled (Q-V7). Record his decision in the README.
 
 ## Done when
 - [ ] e2e: Path B journey with two projects, v1 → changes requested ("send into their Salesforce CRM", "a weekly report") → v2 from Economics; revision atomicity test (injected failure applies nothing).

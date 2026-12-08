@@ -131,6 +131,11 @@ No effort estimates, as in the roadmap: the v34 source hasn't been seen, so M32 
 > 1. **Which templates exactly?** Today's seven are Knowledge & Action, Lead Qualification & Booking, Reactivation, Client Onboarding, Briefing, Requests and Shopify. The PDF's 10 overlap with five of them, add four new ones (Self-Service & Resolution, Sales & CRM, Collections, Document Review) and #10 "AI-Native SaaS Integration". Should we (a) keep the seven and add the four new ones, so all ten PDF use cases are covered (11 templates), or (b) ship exactly the PDF's ten, dropping Reactivation and Client Onboarding and adding #10? *(Default: (a), with #10 left out because it reads as our own pitch rather than something an agency sells to a client.)*
 > 2. **What does Studios charge?** With one Studios bill, the hosting and AI-usage prices are Studios' prices, not NitroStack's. Are they the same figures as NitroStack's per-app plans and token rates, or a markup? Per app or per workspace, and in USD? *(Default: today's figures, shown as Studios rates labelled "illustrative" until you confirm.)*
 
+### Slack paragraph: preview for Pablo (D24, 2026-12-08)
+
+> *Preview for Pablo*
+> We'd like Pablo to see the full product without the cost limits. His Google account gets a preview mode: AI on from the first screen, the demo chat on the live model, and a higher spending cap, on a separate preview link so production isn't affected. The product's rules stay on, because they're what he's approving: AI suggests, but prices, approvals, tests and deploys always come from fixed rules. Deploys stay simulated and labelled until NitroStack confirms its production API. Best demo: Pablo enters the website of one of WeKan's real clients and watches it go from findings to a proposal. We'd aim for this once Discovery and Proposal are built (M37). Does that timing work, and which client would he like to use?
+
 ## 8. Risks
 
 - **Domain drift:** `model.ts` and `conversation.ts` changed by 600+ lines each. Port the v34 tests first; keep all rules in `packages/domain`.
