@@ -70,7 +70,7 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Done (merged in PR #1, live 2026-12-08) |
 | M40 | [v34 verification and release](M40-v34-verification-and-release.md) | W12: roadmap §8 scenarios, release | In progress: released 2026-12-08; 3 v34 journeys partly covered (31–33) |
 | M41 | [Close the review-pack gaps](M41-review-gaps.md) | Gaps from [../PM-REVIEW.md](../PM-REVIEW.md) §6–§8: fix now, after the PM's answers, or inside the D26 catalogue | In progress: Phase A (2026-12-09, branch `m41-review-gaps`) |
-| M42 | [AI modes and the six unwired AI features](M42-ai-modes.md) | D32: `AI_MODE` rules/partial/full; ranking, requirements, capabilities, scope wording, proposal intro, revision analysis on their screens | In progress (2026-12-09, branch `m42-ai-modes`) |
+| M42 | [AI modes and the six unwired AI features](M42-ai-modes.md) | D32: `AI_MODE` rules/partial/full; ranking, requirements, capabilities, scope wording, proposal intro, revision analysis on their screens | Done (PR #5, deployed 2026-12-09; production `partial`) |
 | M43 | [AI summaries on Home, Operations and Billing](M43-ai-summaries.md) | D32: new summary tasks with rule checks, fallbacks and an evaluation | Not started |
 
 ## Phase 2b: the Templates Agency Kit catalogue (D26; replaces the seven templates; M27–M30 below are void)

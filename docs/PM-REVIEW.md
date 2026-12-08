@@ -1,7 +1,7 @@
 # WeKan AI Studios (AgentKit): PM review pack
 
 **For:** Abhishek Dutta (PM) and his coding agent
-**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7)
+**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5, deployed 2026-12-09: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7; production stays `partial`)
 **Repository (public):** https://github.com/hemantj-cloud/wekan-agentkit
 **Live app:** https://wekan-agentkit.vercel.app (API: https://wekan-agentkit-api.vercel.app, health check `GET /api/health`)
 
@@ -155,7 +155,7 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | AI | Provider (OpenRouter, model `anthropic/claude-haiku-5.5`), spend caps, `ai_calls` token ledger, shared cache for public text only | Live | `backend/src/ai/` |
 | AI | Website interpretation (findings) on the onboarding read and a client's re-read, signed-in users only; each AI finding is labelled "Summarised by AI from the homepage" (M41). The Add client intake read (`POST /api/clients/intake/site-read`) doesn't call the model yet (§8 #13) | Live | `ai/interpret.ts`, `server.ts:194`, `routes/clients.ts:167`; label in `frontend/src/v34/aiLabel.ts` |
 | AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro (§2.7) | Built and deployed behind `AI_MODE=full` (M42, D32) as labelled suggestions; not active in production (`partial`) | `ai/tasks.ts`, `routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` |
-| AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live (production: `partial`) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
+| AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live since 2026-12-09 (production: `partial`) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
 | AI | Summaries on Home, Operations and Billing | Planned (M43) | `docs/screens_and_routes/M43-ai-summaries.md` |
 | AI | Usage totals per workspace/day/project | API only, no screen | `GET /api/ai/usage` |
 | AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08 | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
@@ -402,7 +402,7 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 
 - The v34 rebuild is merged: PR #1 (`d18280f`, "v34 rebuild: projects, proposals, implementation and operations (M32–M40)") and PR #2 (`aa15aca`, docs).
 - M41 Phase A (the AI label and the doc fixes from §8): PR #3, merged as `e2ba127` and deployed to the web app on 2026-12-09; production e2e 45/45. Release notes: PR #4.
-- M42 (the `AI_MODE` switch and the six AI suggestions): PR #5, branch `m42-ai-modes`.
+- M42 (the `AI_MODE` switch and the six AI suggestions): PR #5, merged as `c5c92dc` and deployed (API and web) on 2026-12-09. Production runs `partial` (`GET /api/ai/mode` → findings only); production e2e 45/45. Switching to `full` is one env var (`AI_MODE=full` in the API project) and an API redeploy.
 - The v34 prototype this follows: https://github.com/abhishekd-afk/wekan-ai-studios at `4a03724`.
 
 ---
@@ -471,7 +471,7 @@ cd frontend && node tests/e2e.mjs              # signed-out e2e (onboarding, gua
 cd frontend && BASE=https://wekan-agentkit.vercel.app node tests/e2e.mjs   # against production
 ```
 
-Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, frontend 18/18, backend 93/93 (17 files; about 19 minutes because Neon is slow from our machine). Re-run on 2026-12-09 after M41 Phase A: typecheck passed, domain 183/183, frontend 25/25, backend 93/93, signed-out e2e 45/45, axe on every route at both viewports clean, keyboard pass 23/23. The full signed-in e2e (169/169 on 2026-12-08) needs `E2E_SIGNIN=1` and the local test helper (`backend/scripts/e2e-signin.ts`).
+Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, frontend 18/18, backend 93/93 (17 files; about 19 minutes because Neon is slow from our machine). Re-run on 2026-12-09 after M41 Phase A: typecheck passed, domain 183/183, frontend 25/25, backend 93/93, signed-out e2e 45/45, axe on every route at both viewports clean, keyboard pass 23/23. Re-run on 2026-12-09 for M42: typecheck passed, domain 183/183, frontend 31/31, backend 102/102 (19 files), signed-out e2e 45/45 locally and in production, full signed-in e2e (`E2E_SIGNIN=1`, local) 189/189; the AI suggestions checked in a browser with the real model in `full` at both viewports (axe clean, no overflow, keyboard accept). The full signed-in e2e (169/169 on 2026-12-08) needs `E2E_SIGNIN=1` and the local test helper (`backend/scripts/e2e-signin.ts`).
 
 ### 10.5 Claims to verify (suggested checklist)
 
