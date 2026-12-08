@@ -20,7 +20,7 @@
 
 ### Backend
 - [x] Clients CRUD with workspace scoping (every query filtered by the session user's workspace; test cross-workspace access → 404).
-- [x] Import: CSV/XLSX parsed with the domain `tabular`, duplicates counted (`findClient` rule), size limits.
+- [x] Import: CSV/XLSX parsed with the domain `tabular`, duplicates counted (`findClient` rule), size limits. Since M17 C1 (D15) a duplicate is the same website and the same name; rows on a known website with another name are added, with a “You already have … on …” hint (`sameSite` in the preview).
 - [x] Export CSV.
 - [x] Intake: reuses the onboarding service with `workspace_id` set and no sign-in step; save → `saveDraft` semantics.
 - [x] `POST /api/clients` with an optional `templateId` → client + work at stage `build`, **without** `applySampleSetup`.

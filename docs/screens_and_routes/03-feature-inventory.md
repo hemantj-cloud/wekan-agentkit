@@ -51,7 +51,7 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | W2 | Sidebar layout + sign-in guard | Prototype + New | ✅ M09 |
 | W3 | Clients list, empty state | Prototype | ✅ M10 |
 | W4 | Add client: full intake (reuses onboarding) and short form | Prototype | ✅ M10 |
-| W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ✅ M10. Duplicate rule changes to same website **and** same name (branches are separate clients, D15): M17 C1 |
+| W5 | Import clients from CSV/XLSX, duplicate detection; export CSV | Prototype `tabular.ts` | ✅ M10. Duplicate = same website **and** same name; another name on the same website is a separate client with a non-blocking hint (D15, done in M17 C1, 2026-12-07) |
 | W6 | Client detail: site summary + re-read, opportunities, solutions, note | Prototype | ✅ M10 |
 | W7 | Template gallery and detail pages (7 templates; 11 after Phase 2b) | Prototype `catalogue.ts` | ✅ M11 |
 | W8 | Walkthrough videos | Prototype (recorded) | ✅ M11 (re-record when demos change) |
