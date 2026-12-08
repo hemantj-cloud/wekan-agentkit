@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Download, ExternalLink, FileUp, Globe, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
-  capabilitiesFor, csvParse, estimateFor, health, hostOf, liveRelease, needs, nextStep, siteSource, stageFor, stageLabel, templateById, xlsxRows,
+  capabilitiesFor, components, csvParse, estimateFor, health, hostOf, liveRelease, needs, siteSource, templateById, xlsxRows,
   type Estimate, type ImportDTO, type Progress, type SiteRead, type Template,
 } from '@agentkit/domain';
 import { useWorkspace } from '../../app/WorkspaceContext';
 import { useStatus } from '../../app/status';
 import { ApiError } from '../../api/client';
-import { addClient, deleteClient, importClients, patchClient, readClientSite, startWork } from '../../api/clients';
+import { deleteClient, importClients, patchClient, readClientSite } from '../../api/clients';
+import { createProject } from '../../api/projects';
 import { emptyProgress, Opportunities, rankedFor, surfaceNoun } from '../Opportunity';
-import { Dialog, Flash, SameSiteHint, sameSiteText, Status, useFlash } from '../ui';
-import { NotFoundPage, Progress7, solutionPath } from './parts';
+import { Dialog, Flash, sameSiteText, Status, useFlash } from '../ui';
+import { NotFoundPage } from './parts';
+import { ProjectRowItem, projectRows } from './Projects';
 
 /* ---------------- /clients ---------------- */
 
@@ -79,45 +81,13 @@ export function Clients() {
   </section>;
 }
 
-/* ---------------- /clients/add?template= ---------------- */
+/* ---------------- /clients/add?template= (old links) ---------------- */
 
+/** v34: adding a client for a template is a new project (`projects/new?template=`). */
 export function AddClient() {
   const [params] = useSearchParams();
   const t = templateById(params.get('template') ?? undefined);
-  const { data, accept } = useWorkspace();
-  const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [website, setWebsite] = useState('');
-  const [error, setError] = useState<ReactNode>('');
-  const [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    if (!name.trim()) { setError('Add the client’s name.'); return; }
-    if (website.trim() && !hostOf(website)) { setError('That website doesn’t look right. Try something like example.com.'); return; }
-    setBusy(true);
-    try {
-      const r = await addClient({ name: name.trim(), website: website.trim(), templateId: t?.id });
-      accept(r);
-      navigate(r.redirect!);
-    } catch (err) {
-      setBusy(false);
-      if (err instanceof ApiError && err.code === 'DUPLICATE' && typeof err.details.clientId === 'string') setError(<>{err.message} <Link to={'/clients/' + err.details.clientId}>Open it</Link></>);
-      else setError((err as Error).message);
-    }
-  }
-  return <section className="page narrow">
-    <Link className="back" to={t ? '/templates/' + t.id : '/clients'}>← Back</Link>
-    <h1>{t ? 'Who is the ' + t.name + ' for?' : 'Add a client'}</h1>
-    <p className="lede">We read the public homepage to suggest opportunities. Nothing is sent to the client.</p>
-    <form className="entry-box" onSubmit={submit} noValidate>
-      <label><span>Client name</span><input autoFocus value={name} onChange={e => { setName(e.target.value); setError(''); }} placeholder="Corner Bakery" maxLength={120}/></label>
-      <label><span>Website <small>Optional</small></span><input value={website} onChange={e => { setWebsite(e.target.value); setError(''); }} placeholder="cornerbakery.com" inputMode="url" maxLength={300}/></label>
-      <SameSiteHint clients={data?.state.clients ?? []} name={name} website={website}/>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn-primary lg" disabled={busy} aria-busy={busy}>{t ? 'Add client and start building' : 'Add client and find opportunities'} <ArrowRight size={18}/></button>
-    </form>
-  </section>;
+  return <Navigate to={'/projects/new' + (t ? '?template=' + t.id : '')} replace/>;
 }
 
 /* ---------------- /clients/:clientId ---------------- */
@@ -146,7 +116,7 @@ export function ClientDetail() {
   const client = state.clients.find(c => c.id === clientId);
   const [templateId, setTemplateId] = useState('');
   const [caps, setCaps] = useState<Record<string, string[]>>({});
-  const [estimates, setEstimates] = useState<Record<string, Estimate>>({});
+  const [estimates] = useState<Record<string, Estimate>>({});
   const [progress, setProgress] = useState<Record<string, Progress>>({});
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [reading, setReading] = useState(false);
@@ -170,14 +140,16 @@ export function ClientDetail() {
   const { recommended } = rankedFor(c);
   const fresh = recommended.filter(m => !work.some(w => w.templateId === m.template.id));
   const shownId = templateId || fresh[0]?.template.id || '';
+  const rows = projectRows(state).filter(x => x.p.clientId === c.id && components(state, x.p).length);
   const edit = (body: Parameters<typeof patchClient>[1]) => patchClient(c.id, body).then(accept).catch(e => setError((e as Error).message));
+  // v34: an opportunity starts a project (one solution per project); one already in a project opens it.
   async function begin(t: Template) {
-    const existing = work.find(w => w.templateId === t.id);
-    if (existing) { navigate(solutionPath(existing)); return; }
+    const existing = work.find(w => w.templateId === t.id && w.projectId);
+    if (existing) { navigate('/projects/' + existing.projectId); return; }
     if (starting.current) return;
     starting.current = true;
     try {
-      const r = await startWork({ clientId: c.id, templateId: t.id, estimate: estimates[t.id], capabilities: caps[t.id], progress: progress[t.id], problem: problems[t.id] });
+      const r = await createProject({ clientId: c.id, templateId: t.id, seed: { estimate: estimates[t.id], capabilities: caps[t.id], progress: progress[t.id], problem: problems[t.id] } });
       accept(r);
       navigate(r.redirect!);
     } catch (e) { starting.current = false; setError((e as Error).message); }
@@ -189,10 +161,9 @@ export function ClientDetail() {
   return <section className="page client-page">
     <Link className="back" to="/clients">← Clients</Link>
     <div className="page-head"><div><h1>{c.name}</h1>{host && <p className="lede"><a href={'https://' + host} target="_blank" rel="noreferrer"><Globe size={14}/> {host} <ExternalLink size={12}/></a></p>}</div>
-      {work.some(w => liveRelease(w)) && <Link className="btn-ghost sm" to={'/billing/' + c.id}>Billing for {c.name}</Link>}</div>
+      <div className="actions">{work.some(w => liveRelease(w)) && <Link className="btn-ghost sm" to={'/billing/' + c.id}>Billing for {c.name}</Link>}<Link className="btn-ghost sm" to={'/projects/new?client=' + c.id}><Plus size={14}/> New project</Link></div></div>
     {error && <p className="field-error" role="alert">{error}</p>}
-    {work.length > 0 && <><h2 className="section-title">Solutions</h2><ul className="rows">{work.map(w => { const t = templateById(w.templateId); if (!t) return null; const live = liveRelease(w); return <li key={w.id}>
-      <Link to={solutionPath(w)}><span className="swatch" style={{ background: t.hue }} aria-hidden="true"/><span className="grow"><strong>{t.name}</strong><small>{live ? 'Live v' + live.version : stageLabel[stageFor(w)]}</small></span><Progress7 w={w}/><span className="muted">{nextStep(w)}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>; })}</ul></>}
+    {rows.length > 0 && <><h2 className="section-title">Projects</h2><ul className="rows">{rows.map(x => <ProjectRowItem key={x.p.id} x={x}/>)}</ul></>}
     <details className="client-facts-panel">
       <summary>What we know about {c.name}</summary>
       <div className="client-facts">
@@ -207,10 +178,10 @@ export function ClientDetail() {
       : <Opportunities client={c} templateId={shownId} onTemplate={setTemplateId}
         heading={<h2 className="opp-title sm">{fresh.length ? <>Opportunities for {c.name}</> : work.length ? <>No other clear opportunity</> : <>No clear opportunity yet</>}</h2>}
         capsFor={t => caps[t.id] ?? work.find(w => w.templateId === t.id)?.config.capabilities ?? capabilitiesFor(t, c)} onCaps={(t, ids) => setCaps(x => ({ ...x, [t.id]: ids }))}
-        estimateFor={t => estimates[t.id] ?? work.find(w => w.templateId === t.id)?.estimate ?? estimateFor(t, c, state.agency)}
+        estimateFor={t => estimates[t.id] ?? work.find(w => w.templateId === t.id)?.estimate ?? estimateFor(t, c, state.agency, state.settings)}
         progressFor={t => progress[t.id] ?? work.find(w => w.templateId === t.id)?.progress ?? emptyProgress()} onProgress={(t, p) => setProgress(x => ({ ...x, [t.id]: p }))}
         problemFor={t => problems[t.id] ?? work.find(w => w.templateId === t.id)?.problem} onProblem={(t, text) => setProblems(x => ({ ...x, [t.id]: text }))}
-        cta={t => { const existing = work.find(w => w.templateId === t.id); return <button className="btn-primary xl" onClick={() => begin(t)}>{existing ? 'Open ' + c.name + '’s ' + surfaceNoun(t) : 'Save and continue with ' + c.name + '’s ' + surfaceNoun(t)} <ArrowRight size={20}/></button>; }}/>}
+        cta={t => { const existing = work.find(w => w.templateId === t.id && w.projectId); return <button className="btn-primary xl" onClick={() => begin(t)}>{existing ? 'Open the project' : 'Start a project for ' + c.name + '’s ' + surfaceNoun(t)} <ArrowRight size={20}/></button>; }}/>}
     {!work.some(w => liveRelease(w)) && <div className="quiet-actions"><button className="btn-link sm danger" onClick={() => setConfirm(true)}><Trash2 size={14}/> Remove {c.name}</button></div>}
     <Dialog open={confirm} onClose={() => setConfirm(false)} title={'Remove ' + c.name + '?'}>
       <p className="muted">This removes {c.name}, {work.length ? 'its ' + work.length + ' solution' + (work.length === 1 ? '' : 's') + ', ' : ''}notes and recorded expenses from your workspace. It can’t be undone.</p>

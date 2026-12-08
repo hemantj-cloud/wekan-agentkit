@@ -18,11 +18,12 @@ async function allRoutes() {
   const res = await fetch(BASE + '/api/workspace', { headers: { cookie: 'wk_sid=' + process.env.SID } });
   if (!res.ok) throw new Error('GET /api/workspace → ' + res.status + ' (is SID signed in with a workspace?)');
   const { workspace } = await res.json();
-  const client = workspace.clients[0], work = workspace.work[0];
+  const client = workspace.clients[0], work = workspace.work[0], project = workspace.projects?.find(p => p.componentIds.length) ?? workspace.projects?.[0];
   return [
-    '/home', '/clients', '/clients/add', client && '/clients/' + client.id, '/clients/new', '/templates', '/templates/leads',
+    '/home', '/clients', client && '/clients/' + client.id, '/clients/new', '/projects', '/projects/new', project && '/projects/' + project.id,
+    ...(project ? ['client', 'questions', 'understanding', 'solutions', 'scope'].map(x => '/projects/' + project.id + '/discover/' + x) : []), '/templates', '/templates/leads',
     ...(work ? ['economics', 'build', 'test', 'preview', 'deploy', 'verify', 'maintain'].map(s => '/solutions/' + work.id + '/' + s) : []),
-    '/billing', client && '/billing/' + client.id, '/account', '/share/leads?n=Corner%20Bakery&h=cornerbakery.com', '/nope',
+    '/billing', client && '/billing/' + client.id, '/settings/profile', '/settings/agency', '/settings/branding', '/settings/commercial', '/settings/security', '/help', '/share/leads?n=Corner%20Bakery&h=cornerbakery.com', '/nope',
   ].filter(Boolean);
 }
 const all = process.argv[2] === '--all';
@@ -60,21 +61,54 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
     if (AXE) await scan(page, label, route);
   }
   await context.close();
-  // The signed-out onboarding steps, walked with a fresh draft: client → reading (a failed read) → questions.
+  // The signed-out onboarding steps (v34), walked with a fresh draft: client → failed read → understanding → editor → opportunities
+  // → Experience → Why → reveal → sign-in dialog; then the sample business's understanding step.
   if (all && AXE) {
     const anon = await browser.newContext({ viewport });
     const p = await anon.newPage();
     await p.goto(BASE + '/');
     await scan(p, label, '/ (signed out)');
-    await p.getByLabel('Client name').fill('Axe Check');
-    await p.getByLabel('Client website').fill('axe-check.invalid');
+    await p.getByLabel(/Enter your client’s website/).fill('axe-check.invalid');
     await p.getByRole('button', { name: /Find opportunities/ }).click();
-    await p.getByRole('button', { name: /Answer a few questions/ }).waitFor({ timeout: 30_000 });
+    await p.getByRole('heading', { name: /We couldn’t read/ }).waitFor({ timeout: 30_000 });
     await scan(p, label, '/start/reading (failed read)');
-    await p.getByRole('button', { name: /Answer a few questions/ }).click();
-    await p.waitForURL(/questions/);
+    await p.getByRole('button', { name: /^Continue/ }).click();
+    await p.waitForURL(/extra/);
+    await p.waitForTimeout(1500);
+    await scan(p, label, '/start/extra');
+    await p.getByRole('button', { name: /Edit or add information/ }).click();
     await p.waitForTimeout(500);
-    await scan(p, label, '/start/questions');
+    await scan(p, label, '/start/extra (editor)');
+    await p.keyboard.press('Escape');
+    await p.locator('.st-nudge button.btn-primary').click();
+    await p.waitForURL(/opportunities/);
+    await p.waitForTimeout(1500);
+    await scan(p, label, '/start/opportunities');
+    await p.getByRole('button', { name: /Experience the product/ }).click();
+    await p.waitForTimeout(1200);
+    await scan(p, label, '/start/opportunities (Experience)');
+    await p.getByRole('button', { name: /Let’s begin/ }).click().catch(() => {});
+    await p.waitForTimeout(1200);
+    await scan(p, label, '/start/opportunities (Experience, product)');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(600);
+    await p.getByRole('button', { name: /Why this solution\?/ }).click();
+    await p.waitForTimeout(1200);
+    await scan(p, label, '/start/opportunities (Why)');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(600);
+    await p.locator('.st-continue button').click();
+    await p.waitForURL(/save/);
+    await p.waitForTimeout(1800);
+    await scan(p, label, '/start/save');
+    await p.getByRole('button', { name: /Continue with this opportunity/ }).click();
+    await p.waitForTimeout(600);
+    await scan(p, label, '/start/save (sign-in)');
+    await p.goto(BASE + '/?new');
+    await p.getByRole('button', { name: /Try a sample business/ }).click();
+    await p.waitForURL(/extra/, { timeout: 30_000 });
+    await p.waitForTimeout(2500);
+    await scan(p, label, '/start/extra (sample business)');
     await anon.close();
   }
 }

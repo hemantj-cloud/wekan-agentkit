@@ -35,6 +35,9 @@ cd frontend && SID=… node tests/shots.mjs /home /clients            # screensh
 cd frontend && SID=… node tests/shots.mjs --all                    # every route at both viewports + axe-core WCAG 2.2 AA scan (report in OUT/axe.json); exits 1 on overflow or any violation
 cd frontend && SID=… node tests/keyboard.mjs                       # keyboard-only pass: onboarding → deploy/verify → billing, focus indicator on every stop
 cd frontend && npx vitest run src/app/__tests__                    # component tests (jsdom + Testing Library, mocked API): onboarding guard, load/sync errors, shell
+cd backend && npx tsx --env-file=.env scripts/dev-session.ts       # local only: signed-in session + empty workspace on agentkit_dev, prints SID=… (--cleanup removes it)
+cd backend && npx tsx --env-file=.env scripts/backfill-projects.ts # store a project for every pre-v34 solution (--dry-run, --prod); prints what's left
+cd backend && AI_MODEL=… npx tsx --env-file=.env scripts/ai-eval.ts   # 30-site website-interpretation evaluation (eval/sites.txt → eval/results/); --limit=N
 cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=id,id; OUT=dir for a dry run)
 ```
 
@@ -55,78 +58,67 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 ### Layout
 
 - `packages/domain`: product rules ported from the prototype (no sample data) plus zod API schemas. No I/O.
-- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping, rate limit), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
+- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping incl. projects/proposals/decisions/revisions, rate limit), `ai/` (M34: provider, tasks with schemas, rule checks and fallbacks, caps and the `ai_calls` ledger), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
 - `frontend/src`: `app/` (router, shell, OnboardingRoute, share page), `api/`, `auth/`, `screens/` (ported prototype components), `styles/`.
 
-## Product (as defined by Ui-inspiration)
+## Product (v34, from M32)
 
-> **Scope change (2026-12-08, D18–D20):** the PM's roadmap moves the target to prototype **v34**: projects (one solution each), Discovery → Proposal → Implementation → Operations, versioned proposals with recorded approval and revisions, and an LLM layer that only proposes (D19). Plan: `docs/v34/00-scope-change.md`, milestones M32–M40. The text below describes v18, which the code still follows until M32 lands; M32 rewrites this section. The product is now named **WeKan AI Studios** (D1, 2026-12-08); the rename in code is work-queue item 2.
+The target is prototype **v34** (D18): read `../wekan-ai-studios-v34/PRODUCT.md`, `CLAUDE.md` and `tests/browser.mjs` (36 journeys). Its `QA_ACCEPTANCE.md` is stale. Our deliberate differences from v34 are in `docs/v34/00-scope-change.md` §3b. Plan: milestones M32–M40 in `docs/screens_and_routes/`. The product is **WeKan AI Studios** (D1). Nothing a user sees names NitroStack or NitroCloud, and the agency gets one Studios bill (D23).
 
-AgentKit helps an agency founder find which AI solutions to sell each client, demo them, work out the economics, then build, test, deploy and maintain them. Solutions run as MCP servers hosted on NitroStack. The product answers five founder questions:
+WeKan AI Studios helps an agency find which AI solution to sell each client, demo it, scope and price it, get a versioned proposal approved, then build, deploy and run it.
 
-| Question | Surface |
-|---|---|
-| What can I sell? | Onboarding opportunities, Clients, client detail |
-| How can I sell it? | Opportunity page: problem, diagram, interactive demo with execution canvas, walkthrough, Q&A, share link |
-| How much can I make? | Economics calculator, Home, Billing |
-| How can I build it? | Build, Test |
-| How can I ship it? | Deploy, Maintain |
+- **Project:** one client, one solution (`Project.componentIds` → work records). Four stages: **Discovery → Proposal → Implementation → Operations** (phases `discover`/`sell`/`deliver`/`live`; v34 step ids, see M33/M36).
+- **Discovery:** client and website → reading the homepage → the problem → opportunities (evidence-ranked; no evidence, no recommendation) → the experience (interactive demo, sandbox playground) → requirements and the confirmed scope (`scopeFingerprint`).
+- **Proposal (in scope since v34):** economics → a versioned proposal; a shared version is frozen. The agency records the client's decision (approved, partial, changes, declined, postponed) with evidence; `approved`/`agreementStale` hold the agreement to the scope and totals it was given for. Requested changes go through a revision (describe → clarify → guided review) that produces the next version.
+- **Implementation:** opens only after approval (`implementationLocked`). Build (`runBuild`), tests bound to the configuration fingerprint, a journey finish line (`scenarioOf`), deploy per environment with resume.
+- **Operations:** health, incidents, usage, billing on verified live releases.
+- **Workspace:** Home · Clients · Projects · Templates · Billing · Settings (rebuilt in M39).
+- **LLM layer (M34, D19):** it only proposes; every rule and number comes from `packages/domain`.
 
-- **Onboarding flow:** client (name + website) → reading the homepage → 1–3 adaptive questions → anything else → opportunities → preview → economics → save. Sign-in comes at the save step, after the founder has seen value.
-- **Workspace:** Home · Clients · Templates · Active solutions · Billing.
-- **Solution lifecycle:** Economics → Build → Test → Preview → Deploy → Verify → Maintain.
-- **Out of scope:** proposals, pitch decks, agreements and negotiation are deliberately not in the app. The client says yes outside it, and the founder clicks "Client said yes: start building".
+**Where the code is (2026-12-08):** `packages/domain` follows v34 since M32. The screens are still v18 (onboarding → opportunities → seven-stage solution stepper, "Client said yes: start building", no proposals) until M33–M39 rebuild them; the v18 rules they call live in `packages/domain/src/v18.ts` under their own names (`saveDraftToWork`, `workStageFor`, `workNextStep`, `workStageLabel`, …). New screens use the v34 names (`saveDraft`, `stageFor`, `nextStep`, `stageLabel`), never `v18.ts` (TD-V1).
 
-### Which Ui-inspiration docs are current
+### Domain modules (`packages/domain/src`)
 
-- **Current:** `README.md`, `CLAUDE.md`, `DESIGN.md`, `docs/PRODUCT_TRANSFORMATION.md` (v9: architecture, routes, business rules, research basis).
-- **Older iterations, ideas only:** `DESIGN_RULES.md` (NitroStack-blue palette), `docs/JOURNEY.md` and `docs/DECISIONS.md` (proposal/agreement stages, CRM-style navigation), `QA_ACCEPTANCE.md` and `docs/WEKAN_AWL_DEMO.md` (AWL demo scenario). Where they conflict with the current docs, the current docs win. The non-conflicting rules still apply, for example DESIGN_RULES' anti-slop list, the visual-to-information mapping, and "client-facing views never show agency cost or margin".
-- **Visual reference:** screenshots in `review/v8`, `review/v9` and `review/awl` show the intended rendered result.
+Screens only call these and never duplicate their logic. Port v34 rules found in screen files into the domain with tests.
 
-### Domain logic to port (`../Ui-inspiration/src/product/`)
-
-These modules hold the product rules. The screens only read them and never duplicate their logic. Keep that split in agentkit.
-
-- `catalogue.ts`: the seven template definitions. This is the single source of truth for capabilities, integrations, value model and build/maintenance steps.
-- `pricing.ts`: economics, published vs illustrative rates.
-- `discovery.ts`: evidence-based ranking. A score of 3 or more is a match and 5 or more is strong; with no evidence there is no recommendation.
-- `intake.ts`: the adaptive questions.
-- `conversation.ts`: demo scripts and traces.
-- `advisor.ts`: the scripted helper.
-- `model.ts`: records, the test runner, fingerprinting, the deployment state machine and health.
-- `billing.ts`: ledgers.
-- `samples.ts`: Fill demo data.
-- `suite.ts`: scenario tests.
-- `server/site-reader.mjs`: homepage reader with SSRF guards.
-
-`docs/PRODUCT_TRANSFORMATION.md` "Key rules" has the exact rules for discovery, economics, test fingerprints, deployment resume and billing.
+- `catalogue.ts` (seven templates until Phase 2b, D22), `pricing.ts` (published vs illustrative rates), `discovery.ts` (evidence ranking: 3+ match, 5+ strong; the site read; findings), `intake.ts` (questions), `advisor.ts`, `walkthroughs.ts`.
+- `model.ts`: workspace, clients (C1/D15: same client = same website host **and** same name), projects, drafts, work, tests, fingerprints, deploy state machine, health, `nameOf`.
+- `scope.ts` (requirements, scope fingerprint), `proposal.ts` (versions, sharing, decisions, agreement), `revision.ts` (requested changes), `brief.ts` (the proposal document), `billing.ts`.
+- Experience: `conversation.ts` (scripts, traces, `summaryOf`, `requestOf`, `responseOf`), `insurance.ts` (a fictional, labelled sample insurer), `sandbox.ts`, `playground.ts` (`tracesOf`, `heroOf`), `scenarios.ts` (finish lines), `story.ts` (`archetypeOf`), `artifacts.ts` (`outcomeOf`, `artifactRan`), `clientBrand.ts` (colours from the homepage's `theme-color` only, contrast-gated; only inside the simulated app, D16), `suite.ts`.
+- `api/schemas.ts`: zod request/response shapes, including the v34 records (`ProjectSchema`, `ProposalVersionSchema`, `RecordDecisionRequest`, `RevisionDraftSchema`, …).
+- Not ported from v34: `session.ts`, `legacy.ts`, `samples.ts` (prototype storage and sample data). Sample prompts and fictional reads live only in `packages/domain/test/fixtures.ts`.
 
 ### Product invariants
 
-- Keep real, estimated, fictional and simulated data separate and labelled. Honesty labels (simulated, fictional, estimate, recorded simulation) are content: don't remove them to tidy a screen. When a simulated piece becomes real, remove its label only then.
+- No sample data in production code (`docs/screens_and_routes/00-migration-rules.md` §2): no real companies as examples, no Fill demo data, no demo workspace. The one sample business is fictional, labelled and flagged by the server (`client.sample`, Q-V4).
+- Keep real, estimated, fictional and simulated data separate and labelled. Honesty labels (simulated, fictional, estimate, sample data, recorded simulation) are content: don't remove them to tidy a screen. When a simulated piece becomes real, remove its label only then.
 - Test results are bound to a configuration fingerprint. Price edits don't invalidate them; capability, connection or model changes do. Every critical test must pass before Deploy unlocks.
+- A shared proposal version never changes; any change to scope or totals after approval makes the agreement stale until a new version is approved.
 - Billing counts only verified live releases.
-- Client-facing views (share/demo pages) never show agency cost, profit, margin, rates or hours.
+- Client-facing views (share/demo/proposal pages) never show agency cost, profit, margin, rates or hours.
 - Time shown to users is measured, never invented. No invented facts, logos, testimonials or adoption numbers.
+
+### Older references
+
+`../Ui-inspiration` (v18) is the base the current screens were ported from; its media are listed below (its `DESIGN.md` no longer binds since M32b). Its product docs (`docs/PRODUCT_TRANSFORMATION.md` etc.) describe v18 and lose to v34 where they differ.
 
 ## Design system
 
-`../Ui-inspiration/DESIGN.md` is binding for every frontend change. Tokens are in the `v16`/`v17`/`v18` blocks at the end of `src/product/wekan.css`. Port them as the token layer and extend them rather than adding one-off values. Key rules:
+`docs/design/DESIGN-v34.md` (v34's `DESIGN.md` with our deliberate differences at the top) is binding for every frontend change since M32b. The stylesheets are v34's, in `frontend/src/styles/`, loaded by `main.tsx` in v34's order: `product.css`, `wekan.css`, `refinement.css`, `onboarding28.css`, `workspace28.css`, `revision.css`, `studio.css` (the canonical layer: ink, mark, wash, focus, type, spring and motion tokens, and the single definition of buttons, fields, stamps, tables, the proposal pack and the integration hub), `v34.css`, then agentkit's `base.css` (app states, top-bar mark, focus fixes). Extend the tokens; don't add one-off values or `!important`. Shared React primitives (`SuccessMark`, `Hl`, `useReadToEnd`, `useTyping`, `SceneArt`, `Glyph`) are in `frontend/src/screens/Craft.tsx`. Key rules:
 
-- **Primary action:** the red-orange `--cta` (#CF3F14) is reserved for the primary action, one per screen. It is full-width in forms and bottom-right in the floating `<Dock>` for sequential steps.
-- **Brand gradient:** `--grad` is for small marks only, never on buttons or large surfaces.
-- **Layout:** no cards inside cards. Chats have a fixed height, and async content reserves its final space.
-- **Motion:** 150–250ms using transform/opacity, disabled under `prefers-reduced-motion`.
-- **Diagrams:** the solution diagram and the execution trace share one canvas look (the `v18` block).
-- **Verification:** check every changed screen at 1440×900 and 390×844 with no horizontal overflow.
-
-The anti-slop skill in `../persona-ai/.agents/skills/anti-ui-slop` covers the same ground if you want a review gate.
+- **Primary action:** the ember `--cta` (#CF3F14) is filled only on the primary action, one per screen: full-width in forms, bottom-right in the `<Dock>` for steps. Galleries use ghost buttons.
+- **Warm marks:** selection, progress and focus are ember tints (`--mark-soft`, `--mark-ink`, selected tint and line), never black. Focus is a 2px ember outline on every interactive element.
+- **Two rooms:** the client's colours (client blue, or `clientBrand.ts`) live only inside the simulated app frame, never in the shell.
+- **Type:** the system UI stack, no web fonts; the `--fs-*` ramp; sentence case; one headline per screen.
+- **Layout:** no cards inside cards. Chats and playgrounds have a fixed height, and async content reserves its final space.
+- **Motion:** 150–250ms (`--t-fast`, `--t`, `--t-slow`) with transform/opacity; springs (`--spring`, `--spring-soft`) for selection and arrival; everything off under `prefers-reduced-motion`.
+- **Verification:** check every changed screen at 1440×900 and 390×844 (v34 adds 1280×720) with no horizontal overflow; axe clean; keyboard pass.
 
 ## Assets to copy from `../Ui-inspiration/public/`
 
 | Path | Contents |
 |---|---|
-| `fonts/geist-latin.woff2` (+ `geist-OFL.txt`) | Geist, the only typeface. Keep the OFL licence file next to it. |
+| `fonts/geist-latin.woff2` (+ `geist-OFL.txt`) | v18's typeface. Not loaded since M32b (v34 uses the system UI stack); the file stays in `frontend/public/fonts/` until it's deleted (TD-V8). |
 | `brand/wekan.svg`, `brand/awl.png` | Wordmark and the AWL demo-client logo. |
 | `brand/integrations/*.svg` | 15 integration logos (Claude, Gmail, Google Calendar/Drive/Sheets, HubSpot, Shopify, Slack, WhatsApp, Zendesk, Odoo, Calendly, MySQL, PostgreSQL, Google). Logos must never imply a live connection. |
 | `walkthroughs/*.webm` + `*.jpg` | About 24 MB of template walkthrough videos with poster frames. `src/product/walkthroughs.ts` holds each clip's measured start and length. |

@@ -18,8 +18,22 @@ const Env = z.object({
   /** NitroCloud control plane for real deploys (M19). */
   NITROCLOUD_API_URL: optional(z.string().url()),
   NITROCLOUD_API_KEY: optional(z.string().min(1)),
-  /** Live model in test chat and the MCP runtime (M18, M22). */
+  /** The model provider (M34). Unset: every AI task uses its rule-based fallback. */
   OPENROUTER_API_KEY: optional(z.string().min(1)),
+  /** The model for AI tasks (D25), e.g. a paid model in production; an id ending in `:free` only for local work on public text. Unset: fallbacks only. */
+  AI_MODEL: optional(z.string().min(1)),
+  /** Comma-separated Google emails that get the CEO preview (D24): a higher monthly AI cap. Unset: nobody. */
+  PREVIEW_EMAILS: optional(z.string()),
+  /** 1 = the model also runs for visitors before sign-in (preview deployment only, D24, Q-V3). Refused in production until AI_EVAL_PASSED=1. */
+  AI_ANON_ENABLED: optional(z.enum(['0', '1'])),
+  /** Set to 1 once the 30-site evaluation has passed on AI_MODEL (Q-V3). */
+  AI_EVAL_PASSED: optional(z.enum(['0', '1'])),
+  /** Caps (Q-V3). Defaults: $20 a month per workspace, $200 for preview workspaces, 3 calls per anonymous session, 20 per IP a day, $5 a day for all anonymous use. */
+  AI_WORKSPACE_MONTHLY_USD: z.coerce.number().positive().default(20),
+  AI_PREVIEW_MONTHLY_USD: z.coerce.number().positive().default(200),
+  AI_ANON_SESSION_CALLS: z.coerce.number().int().min(0).default(3),
+  AI_ANON_IP_DAILY_CALLS: z.coerce.number().int().min(0).default(20),
+  AI_ANON_DAILY_USD: z.coerce.number().min(0).default(5),
   /** Email (M24). */
   EMAIL_PROVIDER: optional(z.string().min(1)),
   MAILERSEND_API_KEY: optional(z.string().min(1)),
@@ -36,6 +50,8 @@ export function env(): Env {
   if (cached) return cached;
   const parsed = Env.safeParse(process.env);
   if (!parsed.success) throw new Error('Invalid environment: ' + parsed.error.issues.map(i => i.path.join('.') + ' ' + i.message).join('; '));
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.AI_ANON_ENABLED === '1' && parsed.data.AI_EVAL_PASSED !== '1' && process.env.VERCEL_ENV === 'production')
+    throw new Error('Invalid environment: AI_ANON_ENABLED needs AI_EVAL_PASSED=1 on the production deployment (Q-V3). Use a preview deployment.');
   cached = parsed.data;
   return cached;
 }

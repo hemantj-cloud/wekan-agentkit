@@ -103,7 +103,7 @@ describe('clients', () => {
     const d0 = (await a('GET', '/api/clients/intake')).body.draft;
     expect(d0.stage).toBe('client');
     const named = { ...d0, stage: 'reading', client: { ...d0.client, name: 'River Spa', website: 'riverspa.com' } };
-    expect((await a('PUT', '/api/clients/intake', { draft: { ...named, stage: 'economics' } })).status).toBe(409);
+    expect((await a('PUT', '/api/clients/intake', { draft: { ...named, stage: 'save' } })).status).toBe(409);
     expect((await a('PUT', '/api/clients/intake', { draft: named })).status).toBe(200);
     expect((await a('POST', '/api/clients/intake/site-read', { url: 'riverspa.com' })).body.site.status).toBe('read');
     const withSite = (await a('GET', '/api/clients/intake')).body.draft;
@@ -113,7 +113,8 @@ describe('clients', () => {
     expect((await b('GET', '/api/clients/intake')).body.draft.client.name).toBe('');
     const saved = await a('POST', '/api/clients/intake/save');
     expect(saved.status).toBe(200);
-    expect(saved.body.redirect).toMatch(/^\/solutions\/.+\/build\?welcome$/);
+    expect(saved.body.redirect).toBe('/projects/' + saved.body.projectId + '/discover/client?welcome');
+    expect(saved.body.workspace.projects.find((p: { id: string }) => p.id === saved.body.projectId).origin).toBe('workspace');
     expect(saved.body.workspace.clients.some((c: { name: string }) => c.name === 'River Spa')).toBe(true);
     expect((await a('GET', '/api/clients/intake')).body.draft.client.name).toBe('');
     expect((await a('POST', '/api/clients/intake/save')).status).toBe(409);

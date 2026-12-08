@@ -430,7 +430,8 @@ test('estimates use value assumptions implied by answers', () => {
   assert.equal(overrides.people, 250);
   for (const [key, v] of Object.entries(overrides)) assert.equal(e.value[key], v);
   assert.equal(e.volume, base.volume, 'answers never change usage silently');
-  assert.equal(k.estimateFor(tpl, c, { developers: 'no' }).builder, 'implementation');
+  // v34: paid assistance is never preselected, even without developers (was 'implementation' in v18).
+  assert.equal(k.estimateFor(tpl, c, { developers: 'no' }).builder, 'team');
 });
 
 /* Demo traces */

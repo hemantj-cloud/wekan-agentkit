@@ -1,25 +1,50 @@
 # M35: Onboarding rebuild (v34)
 
-**Status:** Not started · **Started:** – · **Completed:** –
+**Status:** Done locally · **Started:** 2026-12-08 · **Completed:** 2026-12-08 (locally; after review and CI)
 **Depends on:** M32, M33 (save target); M34 optional (fallbacks first) · **Unlocks:** M36
 **Plan:** [../v34/00-scope-change.md](../v34/00-scope-change.md) · **Roadmap:** W4 / Phase A in [../v34/roadmap-2026-12-08.pdf](../v34/roadmap-2026-12-08.pdf)
 
 Public onboarding on `/`, `/start/*` with the anonymous session (unchanged platform).
 
 ## Tasks
-- [ ] Remove the questions and economics steps (relocated to Discovery and Proposal → Economics).
-- [ ] Website read → findings (≤3, title, one sentence, source quote) with an editor: Client · What we found · Add information; edited findings record `origin: agency`.
-- [ ] Single-select opportunity picker → four-act Experience (scene, product, outcome, comparison) → Why (six-section explainer + scripted Ask) → Continue.
-- [ ] Reveal, then sign-in. Path A: one project per kept template, redirect to `projects/:id/discover/client?welcome`. Path B: one fixed, fictional sample business defined on the server, labelled "Sample business", never written to the database; based on the prototype's fictional Medline scenario, not Star Health ([01-product-scope.md](../v34/01-product-scope.md) §2) ([Q-V4](../v34/00-scope-change.md), decided), redirect `projects/new?first`.
-- [ ] Update `allowedStage` and map old drafts' `questions`, `preview`, `economics` stages forward.
-- [ ] Brand "WeKan AI Studios" (decided, [Q-V5](../v34/00-scope-change.md), D1): renamed in work queue item 2 before this milestone; check the new onboarding screens use `PRODUCT_NAME` only; logo from v34 `src/product/Brand.tsx`.
-- [ ] Findings and ranking for anonymous visitors use the deterministic fallback until M34's evaluation passes ([Q-V3](../v34/00-scope-change.md)).
-- [ ] Don't copy `public/brand/nitrostack-customers/` or show NitroStack's customers as Studios customers (product scope §5).
+- [x] Remove the questions and economics steps (relocated to Discovery and Proposal → Economics). *(`DraftStage` is v34's five stages; the questionnaire and the onboarding economics/preview screens are gone (`screens/Onboarding.tsx` deleted).)*
+- [x] Website read → findings (≤3, title, one sentence, source quote) with an editor: Client · What we found · Add information; edited findings record `origin: agency`. *(`v34/Onboarding.tsx`: `FindingsEditor` with the three tabs. An edited finding's source becomes “Edited by you · …” (v34's marker for agency origin, M35-4).)*
+- [x] Single-select opportunity picker → four-act Experience (scene, product, outcome, comparison) → Why (six-section explainer + scripted Ask) → Continue. *(Ported `Experience.tsx` (scene, product, outcome, comparison), `Explore.tsx` (six sections, scripted Ask), `Opportunity.tsx`, `Playground.tsx`, `Artifacts.tsx`, `Stationery.tsx` into `frontend/src/v34/`.)*
+- [x] Reveal, then sign-in. Path A: one project per kept template, redirect to `projects/:id/discover/client?welcome`. Path B: one fixed, fictional sample business defined on the server, labelled "Sample business", never written to the database; based on the prototype's fictional Medline scenario, not Star Health ([01-product-scope.md](../v34/01-product-scope.md) §2) ([Q-V4](../v34/00-scope-change.md), decided), redirect `projects/new?first`. *(Real Google sign-in replaces v34's simulated one. Path A: `saveDraft` makes one project per kept opportunity and opens `projects/:id/discover/client?welcome` (a repeat save opens `?resumed`). Path B: `POST /api/onboarding/sample` sets the server-defined sample (`backend/src/services/sample.ts`); saving it creates only the workspace and opens `projects/new?first`. The sample can't be forged by the client and a site read can't overwrite it. The sample uses a fictional name (M35-1).)*
+- [x] Update `allowedStage` and map old drafts' `questions`, `preview`, `economics` stages forward. *(v34's guard (website to read; read + name for later stages; a kept opportunity to save). Stored and in-flight v18 stages map forward in `normalizeDraft` and in `DraftStageSchema`.)*
+- [x] Brand "WeKan AI Studios" (decided, [Q-V5](../v34/00-scope-change.md), D1): renamed in work queue item 2 before this milestone; check the new onboarding screens use `PRODUCT_NAME` only; logo from v34 `src/product/Brand.tsx`. *(Start screen uses `Brand`; no product name in onboarding copy.)*
+- [x] Findings and ranking for anonymous visitors use the deterministic fallback until M34's evaluation passes ([Q-V3](../v34/00-scope-change.md)). *(M34's service refuses the model before sign-in unless `AI_ANON_ENABLED=1`, which production allows only with `AI_EVAL_PASSED=1`.)*
+- [x] Don't copy `public/brand/nitrostack-customers/` or show NitroStack's customers as Studios customers (product scope §5). *(The intro's logo reel and “Trusted by · NitroStack customers” are not ported; v34's “hosted on NitroStack” technical copy now says WeKan AI Studios (D23).)*
+
+- [x] Website-only start (v34 UI check, 2026-12-08): the client's name is inferred (v34 `inferName`); the founder confirms or edits it before save, so "same client = same site and name" (D15) still holds. *(Name inferred by `inferName`; the editor's Client tab edits it (`nameEdited`), and the server requires a name before the understanding step.)*
+- [x] Onboarding craft (v34 UI check, 2026-12-08): start-screen illustrations (`Stationery.tsx`: enquiry-to-outcome loop; pause control for keyboard users; still under reduced motion), findings that type in one after another (`useTypedFindings`, full text for screen readers, instant under reduced motion), the decorative Researcher, the picker's inert product preview (`AppPreview`), the reveal emblem (`ProductEmblem`, "Prepared preview · not run" when nothing ran). The intro's NitroStack customer logo reel is not ported. *(`EnquiryToOutcome` (pause control, still under reduced motion), `useTypedFindings`, `Researcher`, `AppPreview`, `ProductEmblem` with “Prepared preview · not run”. No logo reel.)*
+- [x] Experience parts (v34 UI check, 2026-12-08): chat widgets (`Widgets.tsx`: calendar, confirmation dialog, appointment, cover cards, sourced policy information, enquiry panel), non-chat sandboxes (`sandbox.ts`), Technical view (`Inspector.tsx`), guided walkthrough (`guideFor` / `sandboxTour`), Playground, Replay and session video, "Ask about this solution" on the Why page (scripted, then M34). Outcome completion read from validated state only (`scenarioOf`, `outcomeOf`). *(`Widgets.tsx`, sandboxes, `Inspector.tsx`, `guideFor`/`sandboxTour`, Playground, `Replay.tsx`, `SessionVideo.tsx`, scripted Ask; finish lines from `scenarioOf`/`outcomeOf` on validated state. v34's per-message Fill demo data button became “Suggest a message” (`starterMessagesFor`).)*
+- [x] Workspace "Add client" (`clients/new`) (v34 UI check, 2026-12-08) runs the same journey without registration and makes one project per kept template, opening `projects/<id>/discover/client?welcome`. *(`IntakeRoute` uses the same screen (variant `workspace`); `saveIntake` uses `saveDraft` and opens the new project at Discovery. A sample business in the workspace saves nothing and opens `projects/new`.)*
+- [x] Re-record the template walkthroughs (v34 UI check, 2026-12-08) when the demos change (`scripts/record-walkthroughs.mjs`, including extension clips such as `knowledge-data`); keep "Recorded simulation · sample data". *(Not needed yet: the recordings are taken from the Templates page, which still runs the current demo. Re-record when Templates moves to v34's Experience (M35-6).)*
+
+- [x] Interrupted sign-in keeps everything and can be resumed (v34 alignment check, 2026-12-08) (v34 journey; agentkit's draft already survives the Google round-trip, keep it covered by e2e). *(e2e signs in mid-reveal and resumes at `/start/save` with the agency form open.)*
+
+## Decided here (defaults, PM to confirm)
+
+| # | Question | Default taken | Why |
+|---|---|---|---|
+| M35-1 | The sample business is v34's Medline scenario, but Medline is a real company | Same illustrative medical-supply scenario under the fictional name “Sample business” on `sample-business.example`, labelled “illustrative, not a real company” | Q-V4 and migration rules §2: no real company names in sample data |
+| M35-2 | Where is “Try a sample client”? v34 puts it in the prototype's top bar | Under the website field on both the start screen and Add client: “No client in mind? Try a sample business.” | There's no prototype top bar in the product |
+| M35-3 | What does saving the sample create? | The workspace (agency and owner) only; then `projects/new?first` | Q-V4: the sample is never saved |
+| M35-4 | How is an agency-edited finding marked? | v34's “Edited by you · <source>” label on the finding | Same as v34; no extra field needed |
+| M35-5 | v34's “Trusted by · NitroStack customers” and “MCP server hosted on NitroStack” | Reel dropped; technical copy says WeKan AI Studios | D23, product scope §5 |
+| M35-6 | Re-record walkthroughs now? | No: the recordings come from the Templates page, which hasn't changed | Re-record when Templates moves to the v34 Experience |
+| M35-7 | Live model conversation in the Experience (M34-2) | Not built: the Experience stays v34's scripted sandbox, which is what v34 ships; moved to M37 as an optional sales-asset task behind preview mode | No onboarding journey needs it, and the scripted sandbox is what validates finish lines |
+
+Paste-ready Slack question for the PM (Dutta):
+
+> Hi Dutta, the new onboarding is in (website → what we found → opportunities → try it → sign in → straight into the project). Three things I chose, tell me if you'd like different: (1) the “sample client” is the prototype's medical-supply scenario, but under the name “Sample business” because Medline is a real company; (2) “Try a sample business” sits under the website box on the start screen, since the prototype's top-bar utilities don't exist in the product; (3) the try-it experience stays scripted like the prototype; a live AI conversation could come later as part of the proposal's interactive experience. OK?
 
 ## Done when
-- [ ] e2e: website → findings → edit → experience to finish line → sign-in → Discovery with nothing re-asked; failed/unreadable site keeps the honest empty state.
-- [ ] Both viewports, axe clean, keyboard pass; the definition of done in 00-migration-rules.md §5 is met.
+- [x] e2e: website → findings → edit → experience to finish line → sign-in → Discovery with nothing re-asked; failed/unreadable site keeps the honest empty state. *(`tests/e2e.mjs` + `tests/onboarding.e2e.mjs`, both viewports and signed in: Path A into `projects/:id/discover/client?welcome`, Path B to the reveal, the unreadable site, Add client into a project. The e2e opens the Experience on its scene; reaching the finish line is v34's sandbox logic, covered by the domain's ported tests (`scenarioOf`/`outcomeOf`).)*
+- [x] Both viewports, axe clean, keyboard pass; the definition of done in 00-migration-rules.md §5 is met. *(`shots.mjs --all`: 44 screenshots, no overflow, no WCAG 2.2 A/AA violations, including every onboarding step, the editor, the Experience, Why and the sign-in dialog. `keyboard.mjs`: all checks pass.)*
 
 ## Session log
 | Date | Done | Next |
 |---|---|---|
+| 2026-12-08 | v34 onboarding: `frontend/src/v34/` (Onboarding, Experience, Explore, Opportunity, Playground, Widgets, Artifacts, Stationery, Inspector, Replay, SessionVideo, Enquiry, Context, Demo, Diagram, Video, Craft, ui), no Fill demo data, no simulated sign-in. Domain: v34 `DraftStage`, `allowedStage`, `normalizeDraft` maps v18 stages; `DemoClient.themeColor`. Backend: `saveDraft` (projects) for onboarding and Add client, server-defined sample business (`services/sample.ts`, `POST /api/onboarding/sample`, `/api/clients/intake/sample`), `SaveResponse.projectId`. Tests: domain 181, backend onboarding + clients 20/20, frontend 20/20, e2e and keyboard pass, axe clean. | M36 (Discovery screens). |

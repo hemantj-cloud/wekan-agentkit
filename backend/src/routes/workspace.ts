@@ -21,6 +21,7 @@ export function workspaceRoutes(app: FastifyInstance, { db }: Deps) {
     if (body.name !== undefined) patch.name = body.name;
     if (body.owner !== undefined) patch.owner = body.owner;
     if (body.agency !== undefined) patch.agency = body.agency;
+    if (body.settings !== undefined) patch.settings = Object.fromEntries(Object.entries(body.settings).filter(([, v]) => v !== undefined && v !== ''));
     const [row] = await db.update(workspaces).set(patch).where(eq(workspaces.id, ws.id)).returning();
     const state = (await loadWorkspace(db, ws.id))!;
     return WorkspaceResponse.parse(workspaceDto(row, state));

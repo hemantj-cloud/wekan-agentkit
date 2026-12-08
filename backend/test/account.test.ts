@@ -26,6 +26,27 @@ describe('account', () => {
     expect((await b('GET', '/api/workspace')).body.workspace.name).not.toBe('Renamed Studio');
   });
 
+  test('Settings (M39): validated, saved whole, and new estimates start from the commercial defaults', async () => {
+    const C = await savedWorkspace(ctx, 'settings@test.dev');
+    const c = as(ctx, C.cookie);
+    expect((await c('PATCH', '/api/workspace', { settings: { validDays: 900 } })).status).toBe(400);
+    expect((await c('PATCH', '/api/workspace', { settings: { brandColor: 'red' } })).status).toBe(400);
+    expect((await c('PATCH', '/api/workspace', { settings: { team: [] } })).status).toBe(400);
+    const r = await c('PATCH', '/api/workspace', { settings: { logoText: 'B Studio', rate: 85, setupMargin: 40, validDays: 45, brandColor: '#123abc' } });
+    expect(r.status).toBe(200);
+    expect(r.body.workspace.settings).toEqual({ logoText: 'B Studio', rate: 85, setupMargin: 40, validDays: 45, brandColor: '#123abc' });
+    expect((await c('GET', '/api/workspace')).body.workspace.settings.rate).toBe(85);
+    expect((await a('GET', '/api/workspace')).body.workspace.settings.rate).toBeUndefined();
+    // A new solution's estimate starts from the agency's rate and margin targets.
+    const added = await c('POST', '/api/clients', { name: 'Rate Co', website: 'rateco.com', templateId: 'leads' });
+    const w = (await c('GET', '/api/workspace')).body.workspace.work.find((x: { clientId: string }) => x.clientId === added.body.clientId);
+    expect(w.estimate.rate).toBe(85);
+    expect(w.estimate.targets).toEqual({ setup: 40, monthly: 60 });
+    // Saved whole: leaving a field out clears it.
+    const cleared = await c('PATCH', '/api/workspace', { settings: { logoText: 'B Studio' } });
+    expect(cleared.body.workspace.settings).toEqual({ logoText: 'B Studio' });
+  });
+
   test('DELETE needs the exact name and removes every workspace row in one go; the other workspace is untouched', async () => {
     await a('POST', '/api/clients', { name: 'Extra Co', website: 'extraco.com', templateId: 'leads' });
     await a('POST', '/api/expenses', { clientId: A.clientId, label: 'Travel', amount: 50, kind: 'one-time' });

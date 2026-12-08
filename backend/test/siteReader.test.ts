@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isPrivateAddress, normalizeHost, parseHomepage, readSite } from '../src/services/siteReader';
+import { isPrivateAddress, normalizeHost, parseHomepage, readSite, themeColorOf } from '../src/services/siteReader';
 
 describe('site reader guards', () => {
   test('private, loopback, link-local and reserved addresses are blocked', () => {
@@ -28,5 +28,11 @@ describe('site reader guards', () => {
     expect(p.headings).toEqual(['Cuts & colour']);
     expect(p.excerpt).not.toContain('secret');
     expect(p.tech.map(t => t.name)).toContain('Shopify');
+  });
+  test('the declared theme-color is kept only as a plain hex colour (client branding, M32)', () => {
+    expect(parseHomepage('<html><head><meta name="theme-color" content="#273A89"><title>T</title></head></html>').themeColor).toBe('#273a89');
+    expect(parseHomepage('<html><head><title>T</title></head></html>').themeColor).toBeUndefined();
+    expect(themeColorOf('#abc')).toBe('#aabbcc');
+    for (const v of ['red', 'rgb(1,2,3)', '#12345', 'url(x)', '', undefined]) expect(themeColorOf(v), String(v)).toBeUndefined();
   });
 });

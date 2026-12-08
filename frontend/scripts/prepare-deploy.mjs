@@ -24,7 +24,7 @@ for (const t of templates) {
   if (!/^[a-z0-9-]+$/.test(t.id)) throw new Error('unexpected template id ' + t.id);
   const title = esc(t.name + ' · interactive demo'), description = esc(t.tagline), url = esc(SITE + '/share/' + t.id);
   const tags = [
-    `<meta property="og:type" content="website" />`, `<meta property="og:site_name" content="WeKan AI Kit" />`,
+    `<meta property="og:type" content="website" />`, `<meta property="og:site_name" content="WeKan AI Studios" />`,
     `<meta property="og:title" content="${title}" />`, `<meta property="og:description" content="${description}" />`, `<meta property="og:url" content="${url}" />`,
     `<meta name="twitter:card" content="summary" />`, `<meta name="twitter:title" content="${title}" />`, `<meta name="twitter:description" content="${description}" />`,
   ].join('\n    ');

@@ -72,8 +72,10 @@ export const templates: Template[] = [
     capabilities: [
       { id: 'search', name: 'Permission-aware search', detail: 'Searches only the sources each person is allowed to see.', core: true, on: true, hours: 10, calls: 1, needs: 'docs', tool: 'search_documents', test: 'A user without access to HR files gets no HR content.' },
       { id: 'cite', name: 'Answers with citations', detail: 'Every answer links to the passage it came from.', core: true, on: true, hours: 4, calls: 0, tool: 'cite_sources', test: 'Each answer includes at least one source excerpt.' },
-      { id: 'data', name: 'Query business data', detail: 'Answers from product, inventory and order data, read-only and filtered by role, with the source table and time shown.', on: false, hours: 10, calls: 1, needs: 'database', tool: 'query_database', test: 'A stock question returns figures with their source and timestamp, and restricted fields stay hidden.', suggest: ['supplier'],
+      { id: 'data', name: 'Query business data', detail: 'Answers from product, inventory and order data, read-only and filtered by role, with the source table and time shown.', on: false, hours: 10, calls: 1, needs: 'database', tool: 'query_database', test: 'A stock question returns figures with their source and timestamp, and restricted fields stay hidden.', suggest: ['supplier', 'furnishing'],
         framing: { noun: 'knowledge & action assistant', tagline: 'Cited answers from product, inventory and order data, with permissions respected and actions one step away', problem: 'Sales and service teams wait on colleagues, or switch between systems, to answer product, stock and order questions, then switch tools again to act on the answer.', outcome: 'Anyone can ask in plain words and get a cited answer from live product, inventory and order data, with permissions respected, then act on it without leaving the conversation.' } },
+      { id: 'policy', name: 'Policy and coverage answers', detail: 'Answers advisors’ and service teams’ questions about plans, cover, waiting periods and exclusions from the approved policy wordings, citing the clause.', on: false, hours: 6, calls: 1, needs: 'docs', tool: 'search_policy_wordings', test: 'A coverage question cites the clause from the current policy wording, and anything outside the wordings goes to a person.', suggest: ['insurance'],
+        framing: { name: 'Policy Knowledge Assistant', noun: 'policy assistant', tagline: 'Cited answers from policy wordings for advisors and service teams', problem: 'Advisors and service teams search long policy wordings while a customer waits, and answers about cover vary from person to person.', outcome: 'An advisor asks in plain words and gets the answer from the approved policy wording with the clause cited, then raises the follow-up in the same place.' } },
       { id: 'tickets', name: 'Create tickets', detail: 'Prepares a ticket and files it after approval.', on: true, hours: 6, calls: 1, needs: 'ticketing', consequential: true, tool: 'create_ticket', test: 'A ticket is filed only after the user approves it.' },
       { id: 'meetings', name: 'Book meetings', detail: 'Finds a free slot and books after approval.', on: false, hours: 6, calls: 1, needs: 'calendar', consequential: true, tool: 'book_meeting', test: 'A meeting is booked only after the user approves it.' },
       { id: 'records', name: 'Update records', detail: 'Edits an approved field in a connected system.', on: false, hours: 8, calls: 1, needs: 'records', consequential: true, tool: 'update_record', test: 'Record changes show a before-and-after for approval.' },
@@ -119,6 +121,8 @@ export const templates: Template[] = [
       { id: 'respond', name: 'Instant replies', detail: 'Answers enquiries at any hour from approved business information.', core: true, on: true, hours: 4, calls: 0, tool: 'answer_question', test: 'An after-hours enquiry gets a reply within seconds.' },
       { id: 'qualify', name: 'Qualify the lead', detail: 'Asks the client’s qualifying questions and scores the answers.', core: true, on: true, hours: 4, calls: 0, tool: 'score_lead', test: 'A lead missing required details is asked for them before booking.' },
       { id: 'book', name: 'Book appointments', detail: 'Offers real availability and books the chosen slot.', on: true, hours: 6, calls: 2, needs: 'calendar', consequential: true, tool: 'find_slots', test: 'Only free slots are offered and the customer confirms before booking.' },
+      { id: 'consult', name: 'Advisor consultations', detail: 'Captures the cover a visitor wants, matches the right advisor and books a consultation in their calendar.', on: false, hours: 5, calls: 1, needs: 'calendar', consequential: true, tool: 'book_consultation', test: 'A consultation is booked only in a free advisor slot after the visitor confirms, with the cover needs attached.', suggest: ['insurance'],
+        framing: { name: 'Lead Qualification & Consultation Desk', noun: 'consultation desk', tagline: 'Qualifies insurance enquiries and books the right advisor', problem: 'Callback requests wait in a queue, and advisors spend the first minutes of every call collecting details a form could have captured.', outcome: 'A visitor says who they want to cover; the desk qualifies the enquiry, matches the right advisor and books a consultation, so the advisor starts with a complete profile.' } },
       { id: 'route', name: 'Route to the right person', detail: 'Assigns the lead using the client’s routing rules.', on: true, hours: 3, calls: 0, tool: 'assign_owner', test: 'A lead for each service reaches its named owner.' },
       { id: 'crm', name: 'Update the CRM', detail: 'Creates or updates the contact with the conversation summary.', on: true, hours: 5, calls: 1, needs: 'crm', consequential: true, tool: 'upsert_contact', test: 'A contact record is created once, without duplicates.' },
     ],
@@ -278,7 +282,7 @@ export const templates: Template[] = [
     hue: '#d0623f',
     capabilities: [
       { id: 'intake', name: 'Structured requests', detail: 'Collects each request type with its required fields.', core: true, on: true, hours: 5, calls: 0, tool: 'request_form', test: 'A request type asks for every required field.' },
-      { id: 'quote', name: 'Quotes from the price book', detail: 'Finds products in the price book, builds line items, applies discount rules and drafts a quotation for review.', on: false, hours: 12, calls: 1, needs: 'pricebook', consequential: true, tool: 'build_quote', test: 'Line items use price-book prices, discounts follow the rules, and a draft is created only after the rep confirms.', suggest: ['supplier'],
+      { id: 'quote', name: 'Quotes from the price book', detail: 'Finds products in the price book, builds line items, applies discount rules and drafts a quotation for review.', on: false, hours: 12, calls: 1, needs: 'pricebook', consequential: true, tool: 'build_quote', test: 'Line items use price-book prices, discounts follow the rules, and a draft is created only after the rep confirms.', suggest: ['supplier', 'furnishing'],
         framing: { name: 'Quote & Proposal Desk', noun: 'quote & proposal desk', tagline: 'Builds quotes from the price book, applies discount rules and drafts the quotation for review', problem: 'Reps rebuild quotes by hand from price lists and spreadsheets, discounts are applied inconsistently, and approvals for larger discounts stall in email.', outcome: 'A rep describes what the customer needs; the desk pulls products from the price book, applies the discount rules, routes larger discounts for approval and drafts the quotation for review.' } },
       { id: 'validate', name: 'Validate information', detail: 'Checks amounts, codes and attachments before submission.', core: true, on: true, hours: 3, calls: 0, tool: 'validate_request', test: 'An invalid cost centre is caught before submission.' },
       { id: 'route', name: 'Approval routing', detail: 'Routes by amount, department and the client’s approval matrix.', core: true, on: true, hours: 5, calls: 1, needs: 'directory', tool: 'lookup_approver', test: 'A request above the threshold reaches the second approver.' },
@@ -382,3 +386,42 @@ export function framingFor(t: Template, ids: string[]) {
 /** Default capabilities plus the extensions suggested for this kind of client. */
 export const suggestedCapabilities = (t: Template, kind?: Kind) =>
   [...defaultCapabilities(t), ...t.capabilities.filter(c => kind && c.suggest?.includes(kind)).map(c => c.id)].filter((id, i, all) => all.indexOf(id) === i);
+
+/** The interaction a template's users actually have, which decides how its playground works. */
+export type PlaygroundKind = 'chat' | 'workflow' | 'document' | 'approval' | 'intelligence';
+const kinds: Record<string, PlaygroundKind> = { knowledge: 'chat', leads: 'chat', shopify: 'chat', reactivation: 'workflow', onboarding: 'document', briefing: 'intelligence', requests: 'approval' };
+export const playgroundKind = (t: Template): PlaygroundKind => kinds[t.id] ?? 'chat';
+export const isOn = (t: Template, caps: string[], id: string) => enabledCapabilities(t, caps).some(c => c.id === id);
+
+/** A business rule the client sets. Rules change what the solution does, so they are part of the tested configuration. */
+export type Rule = { id: string; label: string; detail: string; value: number; unit: '$' | '%' | 'months' | 'days'; min: number; max: number; cap?: string };
+const ruleBook: Record<string, Rule[]> = {
+  requests: [
+    { id: 'threshold', label: 'Finance also approves above', detail: 'Requests above this amount go to Finance after the manager.', value: 500, unit: '$', min: 0, max: 1_000_000 },
+    { id: 'repLimit', label: 'A rep can discount up to', detail: 'Larger discounts wait for a sales manager.', value: 10, unit: '%', min: 0, max: 90, cap: 'quote' },
+    { id: 'maxDiscount', label: 'No discount above', detail: 'Blocked even with approval.', value: 20, unit: '%', min: 0, max: 90, cap: 'quote' },
+  ],
+  reactivation: [
+    { id: 'minMonths', label: 'Contact people inactive for at least', detail: 'Anyone more recent is still an active customer.', value: 6, unit: 'months', min: 1, max: 60 },
+    { id: 'maxMonths', label: 'But for no more than', detail: 'Older contacts are unlikely to remember the business.', value: 18, unit: 'months', min: 2, max: 120 },
+  ],
+  onboarding: [
+    { id: 'expiryDays', label: 'Flag documents expiring within', detail: 'Staff review these before the person starts.', value: 30, unit: 'days', min: 0, max: 365 },
+  ],
+  briefing: [
+    { id: 'flagPct', label: 'Flag changes larger than', detail: 'Week-on-week movement that is highlighted for review.', value: 25, unit: '%', min: 1, max: 500, cap: 'anomalies' },
+  ],
+};
+export const ruleText = (r: Rule, v: number) => r.unit === '$' ? '$' + v.toLocaleString('en-US') : r.unit === '%' ? v + '%' : v + ' ' + r.unit;
+export const rulesFor = (t: Template, caps: string[]) => (ruleBook[t.id] ?? []).filter(r => !r.cap || isOn(t, caps, r.cap));
+export function ruleValues(t: Template, caps: string[], set: Record<string, number> = {}) {
+  return Object.fromEntries(rulesFor(t, caps).map(r => [r.id, typeof set[r.id] === 'number' && Number.isFinite(set[r.id]) ? Math.min(r.max, Math.max(r.min, set[r.id])) : r.value]));
+}
+
+/** Who a template faces. Templates that face the same people can share one project; the others stay separate. */
+export const facing = (t: Template): 'team' | 'public' => t.surface === 'internal' || t.surface === 'console' ? 'team' : 'public';
+export const compatible = (a: Template, b: Template) => facing(a) === facing(b);
+
+/** Integration systems named in the catalogue. Anything else needs a custom connector. */
+export const knownSystems = (i: Integration) => i.examples.replace(/\(([^)]*)\)/g, ', $1').split(/,\s*|\sor\s/).map(s => s.replace(/^(an?|the)\s/i, '').trim()).filter(s => s && !/^(a|an)$/i.test(s));
+export const customConnectorHours = 16;

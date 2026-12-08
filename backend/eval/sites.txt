@@ -1,0 +1,32 @@
+# The 30-site evaluation set for website interpretation (M34, Q-V3). Public homepages of different kinds of business,
+# used only to measure the model: nothing from them is shown in the product. One host per line.
+mayoclinic.org
+ikea.com
+patagonia.com
+airbnb.com
+nhs.uk
+hiscox.co.uk
+lemonade.com
+allbirds.com
+gymshark.com
+zocdoc.com
+opentable.com
+calendly.com
+mailchimp.com
+shopify.com
+wise.com
+monzo.com
+deliveroo.co.uk
+treehouse.co
+gov.uk
+bbc.co.uk
+wikipedia.org
+python.org
+mozilla.org
+ted.com
+etsy.com
+booking.com
+lonelyplanet.com
+khanacademy.org
+redcross.org
+who.int

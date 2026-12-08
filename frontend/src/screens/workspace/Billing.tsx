@@ -6,6 +6,7 @@ import { useWorkspace } from '../../app/WorkspaceContext';
 import { ApiError } from '../../api/client';
 import { addExpense, deleteExpense, getBilling, getClientBilling, type ClientBillingDTO } from '../../api/billing';
 import { Disclosure } from '../ui';
+import { PRODUCT_NAME } from '../../brand';
 import { NotFoundPage } from './parts';
 
 type Basis = 'projected' | 'manual' | 'simulated' | 'actual';
@@ -17,7 +18,7 @@ function BasisLegend() {
     <li><Basis b="projected"/> Your prices and the cost model for verified live solutions. Hosting and model rates are published prices checked {published.checked}; labour ({usd(illustrative.rate)}/hour) and assistance rates are illustrative.</li>
     <li><Basis b="manual"/> Expenses you recorded yourself.</li>
     <li><Basis b="simulated"/> Usage reported by a simulated deployment. None yet: simulated deployments receive no real traffic.</li>
-    <li><Basis b="actual"/> Invoiced or metered figures. Empty until real invoicing exists: WeKan AI Kit doesn’t issue invoices or take payments yet.</li>
+    <li><Basis b="actual"/> Invoiced or metered figures. Empty until real invoicing exists: {PRODUCT_NAME} doesn’t issue invoices or take payments yet.</li>
   </ul></Disclosure>;
 }
 
@@ -128,7 +129,7 @@ export function ClientBilling() {
     {l.history.length ? <div className="table-scroll"><table className="bill-table"><thead><tr><th scope="col">Period</th><th scope="col">Usage</th><th scope="col" className="r">Cost at this usage</th><th scope="col" className="r">Profit at this usage</th><th scope="col">Basis</th></tr></thead>
       <tbody>{l.history.map((h, i) => <tr key={i}><th scope="row">{h.period}<small>{h.name}</small></th><td>{num(h.units)} {h.unit}<small>{Math.round(h.units / Math.max(1, h.estimate) * 100)}% of estimate · {h.availability.toFixed(2)}% available</small></td>
         <td className="r">{usdc(h.cost)}</td><td className={'r' + (h.profit < 0 ? ' neg' : '')}>{usdc(h.profit)}</td><td><Basis b="simulated"/></td></tr>)}</tbody></table></div>
-      : <p className="muted">No usage recorded yet. <Basis b="actual"/> Invoices: none. WeKan AI Kit doesn’t issue invoices yet.</p>}
+      : <p className="muted">No usage recorded yet. <Basis b="actual"/> Invoices: none. {PRODUCT_NAME} doesn’t issue invoices yet.</p>}
     <h2 className="section-title">Recorded expenses</h2>
     {l.expenses.length > 0 && <ul className="expense-list">{l.expenses.map(e => <li key={e.id}><span className="grow"><strong>{e.label}</strong><small>{e.kind === 'monthly' ? 'Monthly' : 'One-time'} · {new Date(e.at).toLocaleDateString()}</small></span><Basis b="manual"/><span>{usdc(e.amount)}</span>
       <button className="icon-btn" aria-label={'Remove ' + e.label} onClick={() => remove(e.id)}><Trash2 size={14}/></button></li>)}</ul>}

@@ -1,35 +1,39 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, LayoutGrid, Plus } from 'lucide-react';
-import { nextStep, templateById, type Work } from '@agentkit/domain';
+import { ArrowRight, CircleAlert, Clock, PauseCircle } from 'lucide-react';
 import { useWorkspace } from '../../app/WorkspaceContext';
-import { Progress7, solutionPath } from './parts';
-import { homeLists } from './homeLists';
+import { PhaseDots, ProjectRowItem, projectHref, projectRows } from './Projects';
 
+/**
+ * v34 Home: projects in the order they need attention. Shared proposals waiting for the client's decision show under
+ * "Waiting on clients" with their follow-up date; nothing is recorded from here (M37).
+ */
 export function Home() {
   const { data } = useWorkspace();
-  const { state, matches } = data!;
-  const name = (id: string) => state.clients.find(c => c.id === id)?.name ?? 'Client';
-  if (!state.clients.length) return <section className="page empty-home">
+  const { state } = data!;
+  const rows = projectRows(state);
+  if (!rows.length) return <section className="page empty-home">
     <p className="eyebrow">{state.name}</p>
-    <h1>Find your first opportunity</h1>
-    <p className="lede">Add a client and we’ll read their homepage, suggest what you could sell them, and show you a working demo.</p>
-    <div className="actions"><Link className="btn-primary lg" to="/clients/new">Add a client <ArrowRight size={18}/></Link><Link className="btn-ghost lg" to="/templates">Browse the 7 templates</Link></div>
+    <h1>Start your first project</h1>
+    <p className="lede">Tell us about a client. You’ll scope, price, propose and deliver an AI solution for them, one step at a time.</p>
+    <div className="actions"><Link className="btn-primary lg" to="/projects/new">New project <ArrowRight size={18}/></Link></div>
   </section>;
-  const { actions, running, untapped } = homeLists(state, matches);
-  const [top, ...rest] = actions;
-  const topT = top && templateById(top.templateId)!;
-  const row = (w: Work) => { const t = templateById(w.templateId)!; return <li key={w.id}>
-    <Link to={solutionPath(w)}><span className="swatch" style={{ background: t.hue }} aria-hidden="true"/><span className="grow"><strong>{name(w.clientId)}</strong><small>{t.name}</small></span><Progress7 w={w}/><span className="muted">{nextStep(w)}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>; };
+  const alerts = rows.filter(x => x.alert || x.blocked);
+  const held = rows.filter(x => x.hold);
+  const waiting = rows.filter(x => x.waiting && !x.hold && !x.alert && !x.blocked);
+  const next = rows.filter(x => !x.running && !x.alert && !x.blocked && !x.waiting);
+  const running = rows.filter(x => x.running);
+  const top = alerts[0] ?? next[0];
+  const list = (xs: typeof rows) => <ul className="rows">{xs.map(x => <ProjectRowItem key={x.p.id} x={x}/>)}</ul>;
   return <section className="page home">
-    <h1>{top ? 'What’s next' : 'Everything is running'}</h1>
-    {top && topT && <Link className="next-card" to={solutionPath(top)}>
-      <span className="swatch" style={{ background: topT.hue }} aria-hidden="true"/>
-      <span className="grow"><small>{name(top.clientId)} · {topT.name}</small><strong>{nextStep(top)}</strong><Progress7 w={top}/></span>
+    <div className="page-head"><div><h1>{top ? 'What’s next' : waiting.length ? 'Waiting on clients' : running.length ? 'Everything is running' : 'Nothing needs you right now'}</h1></div></div>
+    {top && <Link className="next-card" to={projectHref(top)}>
+      <span className="swatch" style={{ background: top.hue }} aria-hidden="true"/>
+      <span className="grow"><small>{top.client} · {top.p.name || 'New project'}</small><strong>{top.n.label}</strong><PhaseDots phase={top.n.phase}/></span>
       <span className="btn-primary">Continue <ArrowRight size={16}/></span></Link>}
-    <div className="start-new"><Link className="btn-ghost" to="/clients/new"><Plus size={16}/> New client</Link><Link className="btn-ghost" to="/templates"><LayoutGrid size={16}/> Start from a template</Link></div>
-    {rest.length > 0 && <><h2 className="section-title">In progress</h2><ul className="rows">{rest.map(row)}</ul></>}
-    {running.length > 0 && <><h2 className="section-title">Live</h2><ul className="rows">{running.map(row)}</ul></>}
-    {untapped.length > 0 && <><h2 className="section-title">New opportunities</h2><ul className="rows">{untapped.map(({ c, t, reason }) => <li key={c.id}>
-      <Link to={'/clients/' + c.id}><span className="swatch" style={{ background: t.hue }} aria-hidden="true"/><span className="grow"><strong>{c.name}</strong><small>{t.name}</small></span><span className="muted">{reason}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>)}</ul></>}
+    {alerts.filter(x => x !== top).length > 0 && <><h2 className="section-title"><CircleAlert size={15} aria-hidden="true"/> Needs attention</h2>{list(alerts.filter(x => x !== top))}</>}
+    {waiting.length > 0 && <><h2 className="section-title"><Clock size={15} aria-hidden="true"/> Waiting on clients</h2>{list(waiting)}</>}
+    {next.filter(x => x !== top).length > 0 && <><h2 className="section-title">In progress</h2>{list(next.filter(x => x !== top))}</>}
+    {running.length > 0 && <><h2 className="section-title">Live</h2>{list(running)}</>}
+    {held.length > 0 && <><h2 className="section-title"><PauseCircle size={15} aria-hidden="true"/> On hold</h2>{list(held)}</>}
   </section>;
 }

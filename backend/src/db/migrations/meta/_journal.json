@@ -22,6 +22,27 @@
       "when": 1796644083804,
       "tag": "0002_numerous_whizzer",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796736535891,
+      "tag": "0003_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796737134375,
+      "tag": "0004_ai_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796746019153,
+      "tag": "0005_workspace_settings",
+      "breakpoints": true
     }
   ]
 }

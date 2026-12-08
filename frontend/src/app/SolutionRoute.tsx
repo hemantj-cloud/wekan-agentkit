@@ -1,38 +1,26 @@
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { stageFor, stages, templateById, type Stage } from '@agentkit/domain';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { stageAt, stages, type Stage } from '@agentkit/domain';
 import { useWorkspace } from './WorkspaceContext';
-import { useWorkEditor } from './useWorkEditor';
-import { useStatus } from './status';
-import { deleteWork } from '../api/work';
-import { Solution, stageSlug } from '../screens/Solution';
-import { laterStages } from '../screens/SolutionLater';
 import { NotFoundPage } from '../screens/workspace/parts';
 
-const fromSlug = (slug?: string): Stage | undefined => slug === 'economics' ? 'earnings' : stages.includes(slug as Stage) && slug !== 'earnings' ? slug as Stage : undefined;
+const fromSlug = (slug?: string): Stage | undefined => slug === 'economics' ? 'earnings' : stages.includes(slug as Stage) ? slug as Stage : undefined;
 
-/** `/solutions/:workId/:stage`: loads the solution from the workspace and edits it through the API. */
+/**
+ * `/solutions/:workId/:stage` from before projects (M38): opens the same step in the solution's project, e.g.
+ * `/solutions/w1/deploy` → `/projects/p1/deliver/deploy`. Links and bookmarks keep working.
+ */
 export function SolutionRoute() {
   const { workId = '', stage: slug } = useParams();
   const [query] = useSearchParams();
-  const navigate = useNavigate();
-  const status = useStatus();
   const { data } = useWorkspace();
-  const { w, change, action, error } = useWorkEditor(workId);
-  const t = w && templateById(w.templateId);
-  const client = w && data?.state.clients.find(c => c.id === w.clientId);
-  if (!w || !t || !client) return <NotFoundPage title="Solution not found" back="/clients" backLabel="Clients"/>;
+  const state = data!.state;
+  const w = state.work.find(x => x.id === workId);
+  const p = w && state.projects?.find(x => x.id === w.projectId || x.componentIds.includes(w.id));
+  if (!w || !p) return <NotFoundPage title="We couldn’t find that solution" back="/projects" backLabel="Back to projects"/>;
   const stage = fromSlug(slug);
-  if (!stage) return <Navigate to={'/solutions/' + w.id + '/' + stageSlug(stageFor(w)) + (query.toString() ? '?' + query : '')} replace/>;
-  async function remove() {
-    try {
-      const r = await action(() => deleteWork(w!.id));
-      status(t!.name + ' removed from ' + client!.name + '.');
-      navigate(r.redirect!, { replace: true });
-    } catch { /* error shown below */ }
-  }
-  return <>
-    {error && <p className="banner" role="alert">{error}</p>}
-    <Solution key={w.id} w={w} t={t} client={client} state={data!.state} stage={stage} change={change} action={action} remove={remove}
-      welcome={query.has('welcome')} focus={query.get('focus') ?? undefined} later={laterStages}/>
-  </>;
+  const at = stage ? stageAt(stage) : { phase: p.phase, step: p.step ?? '' };
+  const q = new URLSearchParams(query);
+  if (p.componentIds.length > 1) q.set('c', w.id);
+  const search = q.toString();
+  return <Navigate to={'/projects/' + p.id + '/' + at.phase + (at.step ? '/' + at.step : '') + (search ? '?' + search : '')} replace/>;
 }

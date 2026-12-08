@@ -1,8 +1,9 @@
-import { defaultCapabilities, enabledCapabilities, suggestedCapabilities, requiredIntegrations, templateById, type Template } from './catalogue';
-import { discover, rank, hostOf, kindOf, type SiteRead } from './discovery';
-import { defaultEstimate, type Builder, type Estimate, type ModelId } from './pricing';
+import { compatible, customConnectorHours, defaultCapabilities, enabledCapabilities, framingFor, knownSystems, ruleText, rulesFor, ruleValues, suggestedCapabilities, requiredIntegrations, templateById, type Integration, type Template } from './catalogue';
+import { discover, rank, hostOf, kindLabel, kindOf, type Kind, type SiteFinding, type SiteRead } from './discovery';
+import { defaultEstimate, economics, type Builder, type Estimate, type ModelId } from './pricing';
 import type { DemoClient } from './conversation';
-import { answerEvidence, valueOverrides, type Answers } from './intake';
+import { sandboxChecks } from './sandbox';
+import { answerEvidence, openQuestions, splitAnswer, valueOverrides, wantsPossibilities, type Answers } from './intake';
 import type { Trace } from './conversation';
 import { exercised, runScenarios, suiteContext } from './suite';
 
@@ -12,10 +13,17 @@ export type Agency = { focus?: AgencyFocus; developers?: Developers };
 
 export type ClientFile = { name: string; size: number; type: string; text?: string };
 export type Client = { id: string; name: string; website: string; told: string[]; note: string; site?: SiteRead; createdAt: string; origin?: 'imported'; answers?: Answers; files?: ClientFile[];
+  /** The fixed, fictional, labelled sample business (Path B, Q-V4). Defined on the server, never saved as a client. */
+  sample?: boolean;
   /** Extra context links the agency added. Stored as given; never fetched. */
-  links?: string[] };
+  links?: string[];
+  /** Findings as the agency corrected them. When set, they replace what the read found. */
+  findings?: SiteFinding[];
+  /** The agency changed the name inferred from the website. */
+  nameEdited?: boolean };
 
-export type Connection = 'none' | 'sandbox' | 'unavailable';
+/** none: not set up; requested: the agency asked the client for access and is waiting; sandbox: connected (simulated); unavailable: the client has no such system. */
+export type Connection = 'none' | 'requested' | 'sandbox' | 'unavailable';
 export type Config = {
   capabilities: string[];
   assistantName: string;
@@ -23,6 +31,10 @@ export type Config = {
   approval: boolean;
   dataAccess: boolean;
   connections: Record<string, Connection>;
+  /** Business rule values; absent rules use the template defaults. */
+  rules?: Record<string, number>;
+  /** The client's system for each integration, as named by the agency. */
+  systems?: Record<string, string>;
 };
 export type Stage = 'earnings' | 'build' | 'test' | 'preview' | 'deploy' | 'verify' | 'maintain';
 export type Env = 'development' | 'staging' | 'production';
@@ -42,8 +54,24 @@ export type Work = {
   previewed?: string;
   /** The agency’s own wording of the problem, when they refined it. */
   problem?: string;
+  /** The project this solution is a component of. */
+  projectId?: string;
+  /** Set by “Update solution”: a new draft version is being prepared while the live one keeps running. */
+  updating?: { at: string; from: number };
+  /** The last build of this configuration: a deterministic assembly and validation, never a claim that code shipped. */
+  build?: BuildRun;
+  /** Custom connectors someone has recorded as built, by integration: by the agency's developer or with implementation assistance. */
+  customBuilt?: Record<string, 'developer' | 'assistance'>;
+  /** Who approved the tested build for deployment, and when. */
+  reviewNote?: string;
 };
-export type DraftStage = 'client' | 'reading' | 'questions' | 'extra' | 'opportunities' | 'preview' | 'economics' | 'save';
+export type BuildStep = { id: string; name: string; status: 'done' | 'failed' | 'blocked'; detail: string; fix?: 'setup' | 'scope' | 'custom' };
+export type DeliveryPath = 'automated' | 'assisted' | 'custom';
+export type BuildRun = { fingerprint: string; at: string; ok: boolean; path: DeliveryPath; steps: BuildStep[] };
+/** A playground's saved state, tied to the configuration it was produced with. */
+export type Sandbox = { key: string; data: unknown };
+/** v34's onboarding: client → reading → extra (understanding) → opportunities → save. Stored v18 stages map forward (`legacyStages`). */
+export type DraftStage = 'client' | 'reading' | 'extra' | 'opportunities' | 'save';
 export type Section = 'problem' | 'how' | 'try' | 'understand' | 'ask';
 export type Progress = { viewed: Section[]; done: Section[]; opened?: string[]; interactions?: number };
 export type Draft = {
@@ -57,15 +85,82 @@ export type Draft = {
   problems?: Record<string, string>;
   /** The opportunities assembling transition has played. */
   assembled?: boolean;
+  /** Opportunities chosen to keep. The one on screen is `templateId`. */
+  selected?: string[];
+  /** Playground work per opportunity, so switching and coming back keeps it. */
+  playground?: Record<string, Sandbox>;
+  /** The playground's first successful sandbox run, measured from the start of onboarding. */
+  firstRunMs?: number;
+};
+
+export type Phase = 'discover' | 'sell' | 'deliver' | 'live';
+export type Requirement = { id: string; text: string; kind: 'requirement' | 'constraint'; source: 'agency' | 'answer' | 'note' | 'file'; confirmed: boolean };
+export type Agreement = { at: string; scope: string; components: { templateId: string; name: string; capabilities: string[] }[]; setup: number; monthly: number; carried?: boolean;
+  /** The proposal version the client approved. Absent for records carried from before proposals. */
+  proposal?: number };
+export type Decision = 'awaiting' | 'changes' | 'approved' | 'partial' | 'declined' | 'postponed';
+export type AssetId = 'video' | 'demo' | 'brief' | 'estimate';
+export type ProposalItem = { workId: string; templateId: string; name: string; capabilities: string[]; setup: number; monthly: number };
+/** One version of what the client is asked to approve. Every version is kept; the four sales assets are generated from it. */
+export type Proposal = {
+  version: number; at: string; scope: string; items: ProposalItem[]; setup: number; monthly: number; validDays: number;
+  /** The client-facing opening paragraph, written or edited by the agency. */
+  intro: string;
+  /** The solution brief exactly as generated for this version. */
+  brief: string;
+  /** What each asset was generated from, so a revision regenerates only the assets whose inputs changed. */
+  keys: Record<AssetId, string>;
+  sharedAt?: string;
+  decision?: { status: Decision; at: string; note?: string; evidence?: string; followUp?: string; approvedItems?: string[] };
+  /** Set when this version records a partial approval of an earlier one. */
+  basis?: number;
+};
+export type ChangeEntry = { id: string; at: string; workId: string; text: string; before: Config; undone?: boolean };
+/** A body of work for one client: one or more compatible templates, taken from discovery to operation. */
+export type Project = {
+  id: string; clientId: string; name: string; createdAt: string; updatedAt: string;
+  componentIds: string[];
+  phase: Phase; step?: string; component?: string;
+  /** A1: the client details were confirmed for this project. */
+  clientConfirmed?: string;
+  /** A2: questions the agency chose to leave for later; they carry forward as open assumptions. */
+  skipped?: string[];
+  /** A3 is confirmed by `problemConfirmed`; A4 by `solutionsConfirmed`; A5 by `designed`. */
+  problem?: string; problemConfirmed?: string;
+  solutionsConfirmed?: string;
+  proposals?: Proposal[];
+  /** The client-facing introduction being drafted for the next proposal version. */
+  intro?: string;
+  validDays?: number;
+  archived?: string;
+  handover?: { to: string; at: string; note?: string };
+  process?: string; requirements?: Requirement[]; answers?: Answers;
+  designed?: { at: string; scope: string };
+  agreement?: Agreement;
+  playground?: Record<string, Sandbox>;
+  changes?: ChangeEntry[];
+  /** The client's requested changes being described, and the revisions already applied (see revision.ts). */
+  revision?: import('./revision').RevisionDraft;
+  revisions?: import('./revision').RevisionRecord[];
+  /** After Confirm changes: the affected sections the agency reviews, in order, before the revised proposal is shared. */
+  revisionReview?: RevisionReview;
+  origin?: 'onboarding' | 'workspace' | 'template' | 'earlier';
 };
 export type Account = { method: 'google'; name: string; email?: string; owner?: string; at: string };
-export type Expense = { id: string; clientId: string; workId?: string; label: string; amount: number; kind: 'one-time' | 'monthly'; at: string };
-export type Workspace = { version: 1; name: string; agency: Agency; clients: Client[]; work: Work[]; draft?: Draft;
+export type Expense = { id: string; clientId: string; workId?: string; projectId?: string; label: string; amount: number; kind: 'one-time' | 'monthly'; at: string };
+/** Agency settings. Commercial defaults seed new estimates and proposals. The team list stays empty until members and roles exist (Q-V6). */
+export type Settings = {
+  website?: string; brandColor?: string; logoText?: string;
+  rate?: number; setupMargin?: number; monthlyMargin?: number; validDays?: number;
+  notify?: { approvals: boolean; failures: boolean; incidents: boolean; weekly: boolean };
+  team?: { id: string; name: string; email: string; role: 'owner' | 'admin' | 'member' | 'viewer' }[];
+};
+export type Workspace = { version: 1; name: string; agency: Agency; clients: Client[]; work: Work[]; projects?: Project[]; draft?: Draft; settings?: Settings;
   /** A client being added from the workspace, using the onboarding journey without registration. */
   intake?: Draft; ready?: boolean; account?: Account; expenses?: Expense[] };
 
 export const stages: Stage[] = ['earnings', 'build', 'test', 'preview', 'deploy', 'verify', 'maintain'];
-export const stageLabel: Record<Stage, string> = { earnings: 'Economics', build: 'Build', test: 'Test', preview: 'Preview', deploy: 'Deploy', verify: 'Verify', maintain: 'Maintain' };
+export const stageLabel: Record<Stage, string> = { earnings: 'Economics', build: 'Build', test: 'Test', preview: 'Review', deploy: 'Deploy', verify: 'Verify', maintain: 'Manage' };
 export const envs: Env[] = ['development', 'staging', 'production'];
 export const envLabel: Record<Env, string> = { development: 'Development', staging: 'Staging', production: 'Production' };
 export const envOf = (r: Release): Env => r.env ?? 'production';
@@ -79,14 +174,27 @@ const id = () => crypto.randomUUID();
 export const blankClient = (): Client => ({ id: '', name: '', website: '', told: [], note: '', createdAt: now() });
 export const blankDraft = (): Draft => ({ stage: 'client', client: blankClient(), templateId: '', startedAt: now(), updatedAt: now(), qStep: 0, estimates: {}, caps: {}, progress: {}, activeMs: 0 });
 
-export const draftStages: DraftStage[] = ['client', 'reading', 'questions', 'extra', 'opportunities', 'preview', 'economics', 'save'];
-/** Fills any missing fields of a stored draft with blank defaults. */
-export function normalizeDraft(d: Partial<Draft>): Draft {
-  const out: Draft = { ...blankDraft(), ...d, client: { ...blankClient(), ...d.client } };
-  if (!draftStages.includes(out.stage)) out.stage = 'client';
+/** v34's onboarding stages (M35). */
+export const draftStages: DraftStage[] = ['client', 'reading', 'extra', 'opportunities', 'save'];
+export const v34DraftStages = draftStages;
+/** Where v18 stages land in v34's onboarding: stored drafts are mapped forward on read. */
+export const legacyStages: Record<string, DraftStage> = { questions: 'opportunities', opportunity: 'opportunities', demo: 'opportunities', try: 'opportunities', preview: 'opportunities', earnings: 'save', economics: 'save' };
+/**
+ * Fills any missing fields of a stored draft with blank defaults, maps v18 stages forward and keeps only the one onboarding answer (`effort`);
+ * the confirmations are asked later, in Discovery.
+ */
+export function normalizeDraft(d: Partial<Omit<Draft, 'stage'>> & { stage?: string; estimate?: Estimate }): Draft {
+  const out = { ...blankDraft(), ...d, client: { ...blankClient(), ...d.client } } as Draft;
+  out.stage = legacyStages[out.stage] ?? out.stage;
+  if (!v34DraftStages.includes(out.stage)) out.stage = 'client';
+  if (d.estimate && d.templateId && !out.estimates[d.templateId]) out.estimates = { ...out.estimates, [d.templateId]: d.estimate };
+  delete (out as { estimate?: Estimate }).estimate;
+  const effort = out.client.answers?.effort;
+  if (out.client.answers && Object.keys(out.client.answers).some(k => k !== 'effort')) out.client = { ...out.client, answers: effort ? { effort } : undefined };
   return out;
 }
-export const emptyWorkspace = (): Workspace => ({ version: 1, name: 'My agency', agency: {}, clients: [], work: [] });
+export const normalizeDraftV34 = normalizeDraft;
+export const emptyWorkspace = (): Workspace => ({ version: 1, name: 'My agency', agency: {}, clients: [], work: [], projects: [] });
 
 export const builderFor = (agency: Agency): Builder => agency.developers === 'no' ? 'implementation' : agency.developers === 'some' ? 'consultation' : 'team';
 
@@ -103,9 +211,10 @@ export function clientFacts(c: Client) {
 export const baseFacts = (c: Client) => ({ ...clientFacts(c), extra: [] });
 
 /** Starting estimate for a client, using value assumptions their answers imply. */
-export function estimateFor(t: Template, c: Client, agency: Agency): Estimate {
-  const e = defaultEstimate(t, builderFor(agency));
-  return { ...e, value: { ...e.value, ...valueOverrides(c.answers, t.id) } };
+export function estimateFor(t: Template, c: Client, agency: Agency, settings?: Settings): Estimate {
+  const e = defaultEstimate(t);
+  const targets = settings?.setupMargin !== undefined || settings?.monthlyMargin !== undefined ? { setup: settings?.setupMargin ?? 50, monthly: settings?.monthlyMargin ?? 60 } : undefined;
+  return { ...e, ...(settings?.rate ? { rate: settings.rate } : {}), ...(targets ? { targets } : {}), value: { ...e.value, ...valueOverrides(c.answers, t.id) } };
 }
 export const matchesFor = (c: Client) => discover(clientFacts(c));
 export const clientKind = (c: Client) => kindOf(clientFacts(c));
@@ -114,7 +223,10 @@ export const capabilitiesFor = (t: Template, c: Client) => suggestedCapabilities
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** The same client is the same website (host) and the same name, case-insensitive. Branches on one website are separate clients (D15). */
+/**
+ * The same client is the same website (host) and the same name, case-insensitive. Branches on one website are separate
+ * clients (D15). Deliberate difference from v34, which matches by website alone (v34 plan §3b).
+ */
 export function findClient(state: Pick<Workspace, 'clients'>, input: { name: string; website: string }) {
   const host = hostOf(input.website);
   return state.clients.find(c => hostOf(c.website) === host && sameName(c.name, input.name));
@@ -141,46 +253,442 @@ export function startWork(state: Workspace, clientId: string, t: Template, estim
   const client = state.clients.find(c => c.id === clientId);
   const work: Work = {
     id: id(), clientId, templateId: t.id, createdAt: now(), updatedAt: now(), stage: 'earnings',
-    config: defaultConfig(t, client), estimate: estimate ?? defaultEstimate(t, builderFor(state.agency)), releases: [],
+    config: defaultConfig(t, client), estimate: estimate ?? defaultEstimate(t), releases: [],
   };
   state.work = [...state.work, work];
   return work;
 }
 
-/** Saves a finished draft: the client, and the chosen solution with everything configured on the way. Returns the path to open next. */
-export function saveDraft(state: Workspace, d: Draft) {
-  const client = upsertClient(state, { ...d.client, id: '' });
-  const t = templateById(d.templateId);
-  if (!t) return 'clients/' + client.id;
-  const work = startWork(state, client.id, t, d.estimates[t.id] ?? estimateFor(t, d.client, state.agency));
-  work.config.capabilities = d.caps[t.id] ?? capabilitiesFor(t, d.client);
-  if (d.progress[t.id]) work.progress = d.progress[t.id];
-  if (d.problems?.[t.id]) work.problem = d.problems[t.id];
-  work.stage = 'build';
-  return 'solutions/' + work.id + '/build?welcome';
+/** The templates a draft keeps: the ones selected, or the one on screen when nothing is selected. */
+export const keptTemplates = (d: Draft) => [...new Set([...(d.selected ?? []), ...(d.selected?.length ? [] : [d.templateId])])].filter(id => templateById(id));
+
+/** Splits templates into projects: ones facing the same people share a project; the rest stay separate. */
+export function groupCompatible(ids: string[]) {
+  const groups: string[][] = [];
+  for (const id of ids) {
+    const t = templateById(id)!;
+    const group = groups.find(g => compatible(templateById(g[0])!, t));
+    if (group) group.push(id); else groups.push([id]);
+  }
+  return groups;
 }
 
+/** The labelled sample business behind “Try a sample client” (Path B). Its data is a demonstration and never becomes a real client record. */
+export const isSampleDraft = (d: Draft) => Boolean(d.client.sample);
+
+/** Saves a finished draft: the client, and one project per kept opportunity, with the playground work carried over. Returns the path to open next. */
+export function saveDraft(state: Workspace, d: Draft, origin: Project['origin'] = 'onboarding') {
+  const client = upsertClient(state, { ...d.client, id: '' });
+  const kept = keptTemplates(d);
+  if (!kept.length) return 'clients/' + client.id;
+  // One solution per project: each kept opportunity becomes its own project for the client, the one on screen first. Scopes, economics and proposals never merge.
+  const groups = kept.map(id => [id]).sort((a, b) => Number(b.includes(d.templateId)) - Number(a.includes(d.templateId)));
+  const existed = new Set((state.projects ?? []).map(p => p.id));
+  const made = groups.map(ids => {
+    const p = createProject(state, client.id, ids, origin, id => ({ caps: d.caps[id], estimate: d.estimates[id], problem: d.problems?.[id], progress: d.progress[id] }));
+    for (const id of ids) if (d.playground?.[id]) p.playground = { ...p.playground, [id]: d.playground[id] };
+    const lead = ids.find(id => d.problems?.[id]);
+    if (lead && !p.problem) p.problem = d.problems![lead];
+    if (!existed.has(p.id)) p.step = 'client';
+    return p;
+  });
+  // A client and solution that already have a project reopen it where it was left, never dressed as a new project.
+  return existed.has(made[0].id) ? 'projects/' + made[0].id + '?resumed' : 'projects/' + made[0].id + '/discover/client?welcome';
+}
+
+type Seed = { caps?: string[]; estimate?: Estimate; problem?: string; progress?: Progress };
+
+/** A project for a client and zero or more templates. A template already in another project for this client opens that project instead of duplicating it. */
+export function createProject(state: Workspace, clientId: string, templateIds: string[], origin: Project['origin'] = 'workspace', seed: (id: string) => Seed = () => ({})) {
+  state.projects ??= [];
+  const client = state.clients.find(c => c.id === clientId)!;
+  const existing = templateIds.map(id => state.work.find(w => w.clientId === clientId && w.templateId === id)?.projectId).find(Boolean);
+  const found = existing ? state.projects.find(p => p.id === existing) : undefined;
+  const p: Project = found ?? { id: id(), clientId, name: '', createdAt: now(), updatedAt: now(), componentIds: [], phase: 'discover', step: 'client', origin };
+  if (!found) state.projects.push(p);
+  for (const tid of templateIds) {
+    const t = templateById(tid);
+    if (!t) continue;
+    const s = seed(tid);
+    const work = startWork(state, clientId, t, s.estimate ?? estimateFor(t, client, state.agency, state.settings));
+    if (work.projectId && work.projectId !== p.id) continue;
+    if (!work.projectId) {
+      if (s.caps) work.config.capabilities = s.caps;
+      if (s.problem) work.problem = s.problem;
+      if (s.progress) work.progress = s.progress;
+      work.stage = 'build';
+      work.projectId = p.id;
+    }
+    if (!p.componentIds.includes(work.id)) p.componentIds.push(work.id);
+  }
+  p.name = projectName(state, p);
+  p.updatedAt = now();
+  return p;
+}
+
+/** Adds a template to an existing project. A template already in another project for this client isn't moved. */
+export function addComponent(state: Workspace, p: Project, templateId: string) {
+  const t = templateById(templateId);
+  const client = state.clients.find(c => c.id === p.clientId);
+  if (!t || !client) return undefined;
+  const w = startWork(state, p.clientId, t, estimateFor(t, client, state.agency, state.settings));
+  if (w.projectId && w.projectId !== p.id) return undefined;
+  if (!w.projectId) { w.stage = 'build'; w.projectId = p.id; }
+  if (!p.componentIds.includes(w.id)) p.componentIds.push(w.id);
+  p.name = projectName(state, p);
+  p.updatedAt = now();
+  return w;
+}
+
+export const components = (state: Workspace, p: Project) => p.componentIds.map(id => state.work.find(w => w.id === id)).filter((w): w is Work => Boolean(w && templateById(w.templateId)));
+export const projectOf = (state: Workspace, w: Work) => state.projects?.find(p => p.componentIds.includes(w.id));
+
+/** A project's name: its components' names, reframed by their extensions. */
+export function projectName(state: Workspace, p: Project) {
+  const names = components(state, p).map(w => framingName(w));
+  return names.length ? names.join(' + ') : 'New project';
+}
+/** A solution's name as the client sees it: the template's name, reframed by its extensions (v34's `nameOf` in `Project.tsx`). */
+export const nameOf = (w: Work) => { const t = templateById(w.templateId)!; return framingFor(t, w.config.capabilities).name; };
+const framingName = (w: Work) => { const t = templateById(w.templateId)!; return enabledCapabilities(t, w.config.capabilities).reduce((n, c) => c.framing?.name ?? n, t.name); };
+
+/** What a client agrees to: each component's template, capabilities, approval, rules and systems. Prices are not part of it. */
+export function scopeFingerprint(state: Workspace, p: Project) {
+  return JSON.stringify(components(state, p).map(w => {
+    const t = templateById(w.templateId)!;
+    const c = w.config;
+    return [w.templateId, enabledCapabilities(t, c.capabilities).map(x => x.id).sort(), c.approval, ruleValues(t, c.capabilities, c.rules), Object.entries(c.systems ?? {}).sort()];
+  }).sort());
+}
+
+export const phases: Phase[] = ['discover', 'sell', 'deliver', 'live'];
+export const phaseLabel: Record<Phase, string> = { discover: 'Discovery', sell: 'Proposal', deliver: 'Implementation', live: 'Operations' };
+/** What each stage produces, in one line. */
+export const phaseOutcome: Record<Phase, string> = {
+  discover: 'A clearly scoped solution you can confidently offer',
+  sell: 'A proposal the client approves',
+  deliver: 'The approved solution built, tested, deployed and verified',
+  live: 'A reliable solution that keeps delivering value',
+};
+export const phaseSteps: Record<Phase, { id: string; label: string }[]> = {
+  discover: [{ id: 'client', label: 'Client details' }, { id: 'questions', label: 'Questions' }, { id: 'understanding', label: 'Client understanding' }, { id: 'solutions', label: 'Solutions' }, { id: 'scope', label: 'Scope of work' }],
+  sell: [{ id: 'economics', label: 'Economics' }, { id: 'proposal', label: 'Resources' }, { id: 'approval', label: 'Client approval' }],
+  deliver: [{ id: 'setup', label: 'Setup & access' }, { id: 'build', label: 'Build' }, { id: 'test', label: 'Test' }, { id: 'review', label: 'Review' }, { id: 'deploy', label: 'Deploy' }, { id: 'verify', label: 'Verify' }],
+  live: [{ id: 'overview', label: 'Overview' }, { id: 'analytics', label: 'Analytics' }, { id: 'versions', label: 'Deployments & versions' }, { id: 'monitoring', label: 'Monitoring' },
+    { id: 'configuration', label: 'Configuration' }, { id: 'access', label: 'Access & permissions' }, { id: 'usage', label: 'Usage & billing' }, { id: 'history', label: 'Project history' }],
+};
+/** Steps that work on one solution at a time when a project has several. */
+export const perComponent = ['scope', 'setup', 'build', 'test', 'review', 'deploy', 'verify', 'overview', 'analytics', 'versions', 'monitoring', 'configuration', 'access'];
+
+/** Where a component's delivery stage is shown, and back. */
+export function stageAt(s: Stage): { phase: Phase; step: string } {
+  if (s === 'earnings') return { phase: 'sell', step: 'economics' };
+  if (s === 'maintain') return { phase: 'live', step: 'overview' };
+  return { phase: 'deliver', step: s === 'preview' ? 'review' : s };
+}
+export const stepStage = (step: string): Stage | undefined => step === 'review' ? 'preview' : (['build', 'test', 'deploy', 'verify'] as string[]).includes(step) ? step as Stage : undefined;
+export const firstStep = (ph: Phase) => phaseSteps[ph][0]?.id ?? '';
+
+const manageMap: Record<string, string> = { overview: 'overview', health: 'overview', usage: 'usage', tools: 'configuration', releases: 'versions', logs: 'monitoring', config: 'configuration', billing: 'usage' };
+const discoverMap: Record<string, string> = { context: 'client', problem: 'understanding', architecture: 'scope', integrations: 'scope', confirm: 'solutions' };
+/** Locations from earlier builds: eight phases, Design, Deliver-by-stage, Manage and the sales kit all map forward. */
+export function legacyPhase(phase: string, step?: string): { phase: Phase; step: string } | undefined {
+  if (phase === 'design') return { phase: 'discover', step: step === 'preview' || step === 'confirm' ? 'solutions' : 'scope' };
+  if (['build', 'test', 'review', 'deploy', 'verify'].includes(phase)) return { phase: 'deliver', step: phase };
+  if (phase === 'manage') return { phase: 'live', step: manageMap[step ?? ''] ?? 'overview' };
+  if (phase === 'discover' && step && discoverMap[step]) return { phase: 'discover', step: discoverMap[step] };
+  if (phase === 'sell' && (step === 'kit' || step === 'agree')) return { phase: 'sell', step: 'proposal' };
+  if (phase === 'deliver' && step === 'preview') return { phase: 'deliver', step: 'review' };
+  if (phase === 'deliver' && step === 'earnings') return { phase: 'sell', step: 'economics' };
+  if (phase === 'deliver' && step === 'maintain') return { phase: 'live', step: 'overview' };
+  return undefined;
+}
+
+export const runningInProduction = (w: Work) => verified(liveRelease(w));
+
+/** The project's prices now, summed over its solutions. */
+export function projectTotals(state: Workspace, p: Project) {
+  const rows = components(state, p).map(w => economics(templateById(w.templateId)!, w.config.capabilities, w.estimate));
+  return { setup: rows.reduce((s, r) => s + r.setupPrice, 0), monthly: rows.reduce((s, r) => s + r.monthlyPrice, 0) };
+}
+export const latestProposal = (p: Project) => p.proposals?.at(-1);
+export const decisionOf = (x?: Proposal): Decision => x?.decision?.status ?? 'awaiting';
+/** A proposal still describes the project: the same scope and the same prices. */
+export function proposalCurrent(state: Workspace, p: Project, x = latestProposal(p)) {
+  if (!x) return false;
+  const t = projectTotals(state, p);
+  return x.scope === scopeFingerprint(state, p) && Math.round(x.setup) === Math.round(t.setup) && Math.round(x.monthly) === Math.round(t.monthly);
+}
+/** The recorded approval no longer matches: the scope or the prices changed after the client approved. */
+export function agreementStale(state: Workspace, p: Project) {
+  if (!p.agreement) return false;
+  const t = projectTotals(state, p);
+  return p.agreement.scope !== scopeFingerprint(state, p) || Math.round(p.agreement.setup) !== Math.round(t.setup) || Math.round(p.agreement.monthly) !== Math.round(t.monthly);
+}
+export const approved = (state: Workspace, p: Project) => Boolean(p.agreement) && !agreementStale(state, p);
+
+/** Access is ready when every needed system is connected or deliberately unavailable, and the client approved data access. */
+export function accessReady(t: Template, w: Work) {
+  const c = w.config;
+  return c.dataAccess && requiredIntegrations(t, c.capabilities).every(i => c.connections[i.id] === 'sandbox' || c.connections[i.id] === 'unavailable');
+}
+
+/** Which stages are complete. Discover and Sell go stale when the scope or prices change after they were confirmed. */
+export function phaseDone(state: Workspace, p: Project): Record<Phase, boolean> {
+  const works = components(state, p);
+  return {
+    discover: works.length > 0 && p.designed?.scope === scopeFingerprint(state, p),
+    sell: works.length > 0 && approved(state, p),
+    deliver: works.length > 0 && works.every(runningInProduction),
+    live: false,
+  };
+}
+
+/** Whether a step is complete, for the project navigation. Questions are judged by the caller, which knows what is still open. */
+export function stepDone(state: Workspace, p: Project, phase: Phase, step: string): boolean {
+  const works = components(state, p);
+  const done = phaseDone(state, p);
+  const every = (f: (w: Work, t: Template) => boolean) => works.length > 0 && works.every(w => f(w, templateById(w.templateId)!));
+  const x = latestProposal(p);
+  if (phase === 'discover') return step === 'client' ? Boolean(p.clientConfirmed) : step === 'understanding' ? Boolean(p.problemConfirmed)
+    : step === 'solutions' ? Boolean(p.solutionsConfirmed) && works.length > 0 : step === 'scope' ? done.discover : false;
+  if (phase === 'sell') return step === 'economics' ? Boolean(x) && proposalCurrent(state, p) || done.sell : step === 'proposal' ? Boolean(x?.sharedAt) && proposalCurrent(state, p) || done.sell : done.sell;
+  if (phase === 'deliver') {
+    if (step === 'setup') return every((w, t) => accessReady(t, w) || runningInProduction(w));
+    if (step === 'build') return every(w => built(w) || runningInProduction(w));
+    if (step === 'test') return every(w => deployable(w) || runningInProduction(w));
+    if (step === 'review') return every(w => previewed(w) || runningInProduction(w));
+    if (step === 'deploy') return every(w => Boolean(liveRelease(w)));
+    return done.deliver;
+  }
+  return false;
+}
+
+export type ReviewStep = 'solutions' | 'scope' | 'economics' | 'proposal';
+/** `priced` is when the agency generated the proposal from Economics during this review. */
+export type RevisionReview = { at: string; version: number; steps: ReviewStep[]; kinds: string[]; priced?: string };
+export const reviewLabel: Record<ReviewStep, string> = { solutions: 'Solution', scope: 'Scope', economics: 'Economics', proposal: 'Proposal' };
+const reviewNext: Record<ReviewStep, string> = { solutions: 'Review the revised solution', scope: 'Confirm the revised scope', economics: 'Review the revised economics', proposal: 'Share the revised proposal' };
+export const reviewPhase = (s: ReviewStep): Phase => s === 'solutions' || s === 'scope' ? 'discover' : 'sell';
+
 /**
- * Starts a solution for a client and opens it at Build, carrying what the founder chose on the opportunity page.
- * Reopens the existing one for the same client and template unchanged. Connections and approvals start empty: nothing is pre-filled.
+ * Where the agency is in reviewing a confirmed revision. Steps complete in order only: a step done out of turn doesn't count.
+ * The solution and scope must be confirmed again after the revision; economics once the proposal is regenerated from them.
  */
-export function startBuilding(state: Workspace, clientId: string, t: Template, chosen: { estimate?: Estimate; capabilities?: string[]; progress?: Progress; problem?: string } = {}) {
-  const existing = state.work.find(w => w.clientId === clientId && w.templateId === t.id);
-  if (existing) return { work: existing, created: false };
-  const client = state.clients.find(c => c.id === clientId);
-  if (!client) return undefined;
-  const work = startWork(state, clientId, t, chosen.estimate ?? estimateFor(t, client, state.agency));
-  work.config.capabilities = chosen.capabilities ?? capabilitiesFor(t, client);
-  if (chosen.progress) work.progress = chosen.progress;
-  if (chosen.problem?.trim()) work.problem = chosen.problem.trim();
-  work.stage = 'build';
-  return { work, created: true };
+export function reviewOf(state: Workspace, p: Project) {
+  const r = p.revisionReview;
+  if (!r) return undefined;
+  const x = latestProposal(p);
+  const raw: Record<ReviewStep, boolean> = {
+    solutions: Boolean(p.solutionsConfirmed && p.solutionsConfirmed >= r.at),
+    scope: Boolean(p.designed && p.designed.at >= r.at && p.designed.scope === scopeFingerprint(state, p)),
+    economics: Boolean(r.priced && x && proposalCurrent(state, p, x)),
+    proposal: Boolean(x?.sharedAt && x.sharedAt >= r.at && proposalCurrent(state, p, x)),
+  };
+  let ok = true;
+  const steps = r.steps.map(id => { ok = ok && raw[id]; return { id, done: ok }; });
+  const next = steps.find(y => !y.done)?.id;
+  return { ...r, steps, next, label: next ? reviewNext[next] : undefined };
+}
+/** The earlier review step still open when the agency acts on `step`, if any. */
+export function reviewBlocks(state: Workspace, p: Project, step: ReviewStep) {
+  const rv = reviewOf(state, p);
+  if (!rv?.next || !rv.steps.some(y => y.id === step)) return undefined;
+  const order = rv.steps.map(y => y.id);
+  return order.indexOf(rv.next) < order.indexOf(step) ? rv.next : undefined;
+}
+
+/** The phase and step to resume, and the action waiting there. `open` is the number of discovery questions still unanswered. */
+export function projectNext(state: Workspace, p: Project): { phase: Phase; step: string; label: string } {
+  const done = phaseDone(state, p);
+  const works = components(state, p);
+  const client = state.clients.find(c => c.id === p.clientId);
+  const attention = works.find(w => ['attention', 'usage'].includes(health(w).state) || (liveRelease(w) && !verified(liveRelease(w))));
+  if (attention) return { phase: 'live', step: 'overview', label: nextStep(attention) };
+  if (works.length && works.every(runningInProduction)) {
+    const drafting = works.find(w => w.updating || fingerprint(w) !== liveRelease(w)?.fingerprint);
+    if (!drafting) return { phase: 'live', step: 'overview', label: 'Running smoothly' };
+    if (!done.discover) return { phase: 'discover', step: 'scope', label: 'Confirm the updated scope' };
+  }
+  if (!p.clientConfirmed && !done.discover) return { phase: 'discover', step: 'client', label: 'Confirm the client details' };
+  if (!p.problemConfirmed && !done.discover) {
+    const open = client ? openQuestions(baseFacts(client), { ...client.answers, ...p.answers }, works.map(w => ({ templateId: w.templateId, caps: w.config.capabilities, systems: w.config.systems })), p.skipped) : [];
+    return open.length ? { phase: 'discover', step: 'questions', label: 'Answer a few questions' } : { phase: 'discover', step: 'understanding', label: 'Check what we learned' };
+  }
+  const rv = works.length ? reviewOf(state, p) : undefined;
+  if (rv?.next && !done.sell) return { phase: reviewPhase(rv.next), step: rv.next, label: rv.label! };
+  if (!works.length || !p.solutionsConfirmed) return { phase: 'discover', step: 'solutions', label: 'Choose the solution' };
+  if (!done.discover) return { phase: 'discover', step: 'scope', label: p.designed ? 'Confirm the changed scope' : 'Confirm the scope' };
+  if (!done.sell) {
+    const x = latestProposal(p);
+    if (!x || !proposalCurrent(state, p)) return { phase: 'sell', step: 'economics', label: x ? 'Update the proposal' : 'Price it and generate the proposal' };
+    if (!x.sharedAt) return { phase: 'sell', step: 'proposal', label: 'Finalize and share the proposal' };
+    const d = decisionOf(x);
+    const name = client?.name ?? 'the client';
+    return { phase: 'sell', step: 'approval', label: d === 'changes' ? 'Revise the proposal' : d === 'declined' ? name + ' declined' : d === 'postponed' ? name + ' postponed' : 'Waiting for ' + name + '’s decision' };
+  }
+  const pending = works.find(w => !runningInProduction(w) || w.updating || fingerprint(w) !== liveRelease(w)?.fingerprint) ?? works[0];
+  const t = templateById(pending.templateId)!;
+  if (!runningInProduction(pending) || pending.updating) {
+    if (!accessReady(t, pending) && !liveRelease(pending)) return { phase: 'deliver', step: 'setup', label: 'Finish setup & access' };
+    if (!built(pending)) return { phase: 'deliver', step: 'build', label: 'Build the solution' };
+  }
+  return { ...stageAt(stageFor(pending)), label: nextStep(pending) };
+}
+
+/** The delivery stage a component is at. */
+export function stageFor(w: Work): Stage {
+  const h = health(w).state;
+  if (h !== 'none') return verified(liveRelease(w)) || h !== 'ok' ? (w.updating || fingerprint(w) !== liveRelease(w)?.fingerprint ? deliveryStage(w) : 'maintain') : 'verify';
+  const l = latestRelease(w);
+  if (l && (l.status === 'failed' || l.status === 'deploying')) return 'deploy';
+  return deliveryStage(w);
+}
+const deliveryStage = (w: Work): Stage => {
+  if (!built(w)) return 'build';
+  if (!deployable(w)) return 'test';
+  if (!previewed(w)) return 'preview';
+  const s = stageOf(w);
+  return s === 'verify' && liveRelease(w)?.fingerprint === fingerprint(w) ? 'verify' : 'deploy';
+};
+
+/* ---------- Build ---------- */
+
+/** How a component gets built: straight from the template, with supported extensions and rules, or with custom engineering. */
+export function deliveryPath(t: Template, w: Work): DeliveryPath {
+  if (customConnectors(t, w.config).length) return 'custom';
+  const defaults = defaultCapabilities(t);
+  const extended = enabledCapabilities(t, w.config.capabilities).some(c => !c.core && !defaults.includes(c.id));
+  const rulesChanged = Object.keys(w.config.rules ?? {}).length > 0;
+  return extended || rulesChanged ? 'assisted' : 'automated';
+}
+export const pathLabel: Record<DeliveryPath, string> = { automated: 'Automated template configuration', assisted: 'Configured with supported extensions', custom: 'Includes custom engineering' };
+
+/** Assembles and validates the configuration. Deterministic: every step reports what it actually checked, and nothing is published. */
+export function runBuild(w: Work, t: Template, client: Client): BuildRun {
+  const c = w.config;
+  const caps = enabledCapabilities(t, c.capabilities);
+  const layers = layersFor(t, client, c.capabilities);
+  const steps: BuildStep[] = [];
+  steps.push({ id: 'engine', name: 'Core engine', status: 'done', detail: t.name + ': ' + layers.core.map(x => x.name).join(', ') });
+  steps.push({ id: 'pack', name: 'Industry pack', status: 'done', detail: layers.pack.extensions.length ? layers.pack.label + ': ' + layers.pack.extensions.map(x => x.name).join(', ') : 'No industry extensions; the core applies as is' });
+  const rules = rulesFor(t, c.capabilities);
+  const v = ruleValues(t, c.capabilities, c.rules);
+  steps.push(c.assistantName.trim()
+    ? { id: 'config', name: client.name + '’s configuration', status: 'done', detail: [c.assistantName.trim(), ...layers.own.map(x => x.name), ...rules.map(r => r.label + ' ' + ruleText(r, v[r.id]))].join(' · ') }
+    : { id: 'config', name: client.name + '’s configuration', status: 'failed', detail: 'The assistant has no name.', fix: 'setup' });
+  for (const i of requiredIntegrations(t, c.capabilities)) {
+    const state = c.connections[i.id] ?? 'none';
+    const users = caps.filter(x => x.needs === i.id).map(x => x.name).join(', ');
+    const system = c.systems?.[i.id];
+    if (state === 'unavailable') steps.push({ id: 'conn-' + i.id, name: i.name, status: 'failed', detail: `${client.name} has no ${i.name.toLowerCase()}, but ${users} needs one.`, fix: 'scope' });
+    else if (isCustomSystem(i, system) && !w.customBuilt?.[i.id]) steps.push({ id: 'conn-' + i.id, name: i.name + ' · ' + system, status: 'failed', detail: `There’s no documented connector for ${system}. Someone has to build it against its API.`, fix: 'custom' });
+    else if (state !== 'sandbox') steps.push({ id: 'conn-' + i.id, name: i.name, status: 'blocked', detail: state === 'requested' ? `Waiting for ${client.name} to grant access.` : 'Not connected yet.', fix: 'setup' });
+    else steps.push({ id: 'conn-' + i.id, name: i.name + (system && system !== 'none' ? ' · ' + system : ''), status: 'done', detail: (w.customBuilt?.[i.id] ? 'Custom connector recorded as built · ' : '') + 'Connected to a sandbox with: ' + i.scope.toLowerCase() });
+  }
+  const ok = steps.every(s => s.status === 'done');
+  const tools = caps.filter(x => x.tool).length, resources = requiredIntegrations(t, c.capabilities).length;
+  steps.push({ id: 'assemble', name: 'MCP server', status: ok ? 'done' : 'blocked', detail: ok ? `${tools} tools and ${resources} resources assembled, each with its declared access` : 'Waits for the steps above.' });
+  return { fingerprint: fingerprint(w), at: now(), ok, path: deliveryPath(t, w), steps };
+}
+export const currentBuild = (w: Work) => w.build && w.build.fingerprint === fingerprint(w) ? w.build : undefined;
+export const built = (w: Work) => Boolean(currentBuild(w)?.ok);
+export function recordBuild(w: Work, t: Template, client: Client) {
+  w.build = runBuild(w, t, client);
+  const failed = w.build.steps.filter(s => s.status !== 'done' && s.id !== 'assemble');
+  log(w, w.build.ok ? 'Built the configuration: every step passed.' : 'Build stopped: ' + failed.map(s => s.name).join(', ') + '.');
+  return w.build;
+}
+
+/** The industry layer between the core engine and the client's own configuration. */
+export function layersFor(t: Template, client: Client, caps: string[]) {
+  const kind = clientKind(client);
+  const core = t.capabilities.filter(c => c.core);
+  const pack = t.capabilities.filter(c => !c.core && c.suggest?.includes(kind));
+  const own = enabledCapabilities(t, caps).filter(c => !c.core && !pack.some(x => x.id === c.id));
+  return { kind, core, pack: { label: kindLabel[kind as Kind], extensions: pack }, own };
+}
+
+/** A system the client named that the catalogue has no documented connector for. */
+export const isCustomSystem = (i: Integration, name?: string) => Boolean(name && name !== 'none' && !knownSystems(i).some(s => s.toLowerCase() === name.toLowerCase()));
+export function customConnectors(t: Template, c: Config) {
+  return requiredIntegrations(t, c.capabilities).filter(i => isCustomSystem(i, c.systems?.[i.id]));
+}
+/** Keeps estimated build hours in step with custom connectors. */
+export function syncEffort(w: Work) {
+  const t = templateById(w.templateId);
+  if (!t) return;
+  w.estimate = { ...w.estimate, extraHours: customConnectors(t, w.config).length * customConnectorHours };
+}
+
+/** Records a configuration change with what it replaced, so it can be undone. */
+export function recordChange(p: Project, w: Work, text: string, before: Config) {
+  p.changes = [...(p.changes ?? []), { id: id(), at: now(), workId: w.id, text, before }].slice(-30);
+  p.updatedAt = now();
+}
+
+/** Applies answers to Discover's system questions: named systems, “none” makes the connection unavailable. */
+export function applySystemAnswer(w: Work, integrationId: string, value: string) {
+  const picks = splitAnswer(value).filter(v => v !== 'unsure');
+  const named = picks.filter(v => v !== 'none').map(v => v.startsWith('custom:') ? v.slice(7) : v);
+  w.config.systems = { ...w.config.systems };
+  if (picks.includes('none')) { w.config.systems[integrationId] = 'none'; w.config.connections[integrationId] = 'unavailable'; }
+  else if (named.length) { w.config.systems[integrationId] = named[0]; if (w.config.connections[integrationId] === 'unavailable') w.config.connections[integrationId] = 'sandbox'; }
+  else delete w.config.systems[integrationId];
+  syncEffort(w);
+}
+
+/** Every work record belongs to a project. Records from before projects get one each, at the phase their progress implies. */
+export function normalizeWorkspace(state: Workspace) {
+  state.projects ??= [];
+  for (const p of state.projects) { const l = legacyPhase(p.phase, p.step); if (l) { p.phase = l.phase; p.step = l.step; } else if (!phases.includes(p.phase)) { p.phase = 'discover'; p.step = 'client'; } }
+  for (const w of state.work) {
+    if (w.projectId && state.projects.some(p => p.id === w.projectId && p.componentIds.includes(w.id))) continue;
+    const t = templateById(w.templateId);
+    if (!t) continue;
+    const live = w.releases.some(r => r.status === 'live');
+    const p: Project = { id: 'p-' + w.id, clientId: w.clientId, name: '', createdAt: w.createdAt, updatedAt: w.updatedAt, componentIds: [w.id], phase: 'sell', step: 'economics', origin: 'earlier', problem: w.problem };
+    w.projectId = p.id;
+    state.projects.push(p);
+    p.name = projectName(state, p);
+    const scope = scopeFingerprint(state, p);
+    p.clientConfirmed = p.problemConfirmed = p.solutionsConfirmed = w.createdAt;
+    p.designed = { at: w.createdAt, scope };
+    if (stageOf(w) !== 'earnings' || live) {
+      p.agreement = agreementFor(state, p, true);
+      const at = live && runningInProduction(w) ? { phase: 'live' as Phase, step: 'overview' } : stageAt(stageFor(w));
+      p.phase = at.phase; p.step = at.step;
+    }
+  }
+  for (const p of state.projects) {
+    // Projects from before the four-stage lifecycle had already passed the steps that now come first.
+    if (p.problemConfirmed && !p.clientConfirmed) p.clientConfirmed = p.problemConfirmed;
+    if (p.designed && !p.solutionsConfirmed) p.solutionsConfirmed = p.designed.at;
+  }
+  return state;
+}
+
+/** The agreement as it stands now: scope plus the prices shown in Sell. */
+export function agreementFor(state: Workspace, p: Project, carried = false): Agreement {
+  const works = components(state, p);
+  const prices = works.map(w => economics(templateById(w.templateId)!, w.config.capabilities, w.estimate));
+  return {
+    at: now(), scope: scopeFingerprint(state, p), carried: carried || undefined,
+    components: works.map(w => ({ templateId: w.templateId, name: framingName(w), capabilities: enabledCapabilities(templateById(w.templateId)!, w.config.capabilities).map(c => c.id) })),
+    setup: prices.reduce((s, x) => s + x.setupPrice, 0), monthly: prices.reduce((s, x) => s + x.monthlyPrice, 0),
+  };
 }
 
 export function removeWork(state: Workspace, workId: string) {
   const w = state.work.find(item => item.id === workId);
   if (!w || liveRelease(w)) return false;
   state.work = state.work.filter(item => item.id !== workId);
+  for (const p of state.projects ?? []) {
+    if (!p.componentIds.includes(workId)) continue;
+    p.componentIds = p.componentIds.filter(x => x !== workId);
+    p.name = projectName(state, p);
+  }
+  state.projects = (state.projects ?? []).filter(p => p.componentIds.length);
   return true;
 }
 
@@ -189,7 +697,9 @@ export function fingerprint(w: Work) {
   const t = templateById(w.templateId);
   const caps = t ? enabledCapabilities(t, c.capabilities).map(x => x.id).sort() : [...c.capabilities].sort();
   const needed = t ? requiredIntegrations(t, c.capabilities).map(i => [i.id, c.connections[i.id] ?? 'none']) : [];
-  return JSON.stringify([w.templateId, caps, c.assistantName.trim(), c.contact.trim().toLowerCase(), c.approval, c.dataAccess, needed, w.estimate.model]);
+  const defaults = t ? ruleValues(t, c.capabilities) : {};
+  const rules = Object.entries(t ? ruleValues(t, c.capabilities, c.rules) : {}).filter(([k, v]) => defaults[k] !== v);
+  return JSON.stringify([w.templateId, caps, c.assistantName.trim(), c.contact.trim().toLowerCase(), c.approval, c.dataAccess, needed, w.estimate.model, ...(rules.length ? [rules] : [])]);
 }
 
 const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
@@ -218,6 +728,7 @@ export function runTests(w: Work, t: Template): TestResult[] {
     });
   });
   for (const x of scenarios.filter(x => x.id !== 'scenario-journey')) results.push({ id: x.id, group: 'Edge cases', name: x.name, expected: x.expected, actual: x.actual, passed: x.passed, critical: true, trace: x.trace, why: 'Real customers send unclear messages, change their minds and hit outages.' });
+  for (const x of sandboxChecks({ t, client: ctx.client, caps: c.capabilities, approval: c.approval, rules: c.rules })) results.push({ ...x, group: 'Business rules', critical: true, why: 'These are the rules the client agreed to; the sandbox runs them on sample data.' });
   for (const i of requiredIntegrations(t, c.capabilities)) {
     const state = conn(i.id);
     results.push({
@@ -262,6 +773,20 @@ export const liveRelease = (w: Work, env: Env = 'production') => [...w.releases]
 export const latestRelease = (w: Work, env?: Env) => [...w.releases].reverse().find(r => !env || envOf(r) === env);
 export const verified = (r?: Release) => Boolean(r?.verification && r.verification.results.every(x => x.passed));
 export const previewed = (w: Work) => w.previewed === fingerprint(w);
+
+/**
+ * Abandons an update in progress (M39): the draft goes back to the configuration live in Production and the update ends.
+ * The live release, its history and the client's agreement are untouched. Returns false when nothing is live.
+ */
+export function discardUpdate(w: Work) {
+  const live = liveRelease(w);
+  if (!live) return false;
+  w.config = structuredClone(live.config);
+  w.estimate = { ...w.estimate, model: live.model };
+  delete w.updating;
+  log(w, `Discarded the update; the draft is live v${live.version} again.`);
+  return true;
+}
 
 export function recordTests(w: Work, t: Template) {
   w.tests = { fingerprint: fingerprint(w), at: now(), results: runTests(w, t) };
@@ -348,10 +873,10 @@ export function nextStep(w: Work) {
   if (h.state === 'ok') return fingerprint(w) !== live?.fingerprint ? 'Deploy your draft changes' : 'Running smoothly';
   const latest = latestRelease(w);
   if (latest?.status === 'failed' || latest?.status === 'deploying') return 'Resume the deployment';
-  if (deployable(w)) return previewed(w) ? 'Deploy the solution' : 'Preview the solution';
-  if (w.tests) return 'Fix failing tests';
-  if (stageOf(w) === 'build' || stageOf(w) === 'test') return 'Finish configuration and run tests';
-  return 'Confirm pricing and start building';
+  if (!built(w)) return currentBuild(w) ? 'Fix the build' : 'Build the solution';
+  if (deployable(w)) return previewed(w) ? 'Deploy the solution' : 'Review the solution';
+  if (currentTests(w)) return 'Fix failing tests';
+  return 'Run the tests';
 }
 
 export const clientName = (state: Workspace, clientId: string) => state.clients.find(c => c.id === clientId)?.name ?? 'Client';
@@ -359,7 +884,7 @@ export const isDraftEmpty = (d?: Draft) => !d || (d.stage === 'client' && !d.cli
 export const capabilityList = (t: Template, ids: string[]) => enabledCapabilities(t, ids);
 
 export function demoClientFor(c: Client): DemoClient {
-  return { name: c.name || 'Your client', host: hostOf(c.website), kind: clientKind(c), products: c.site?.products, productSource: c.site?.productSource };
+  return { name: c.name || 'Your client', host: hostOf(c.website), kind: clientKind(c), products: c.site?.products, productSource: c.site?.productSource, themeColor: c.site?.themeColor, url: c.site?.url };
 }
 
 /** All seven templates ranked for a client; only those with enough evidence count as recommended. */
@@ -368,10 +893,20 @@ export function rankedFor(c: Client) {
   return { all, recommended: all.filter(m => m.score >= 3 || (m.score >= 2 && m.reasons.length > 0)) };
 }
 
-/** The options shown for a client: the recommended ones, or the three closest fits when nothing is recommended. */
+/** The options shown for a client: the recommended ones, or the three closest fits when nothing is recommended. Asking to see the possibilities widens the list to five. */
 export function optionsFor(c: Client) {
   const { all, recommended } = rankedFor(c);
-  return { options: recommended.length ? recommended : all.slice(0, 3), strong: recommended.length > 0 };
+  const wide = wantsPossibilities(c.answers ?? {});
+  const options = recommended.length ? recommended : all.slice(0, 3);
+  return { options: wide && options.length < 5 ? all.slice(0, Math.max(5, options.length)) : options, strong: recommended.length > 0, wide };
+}
+
+/** How much the evidence supports the leading option, for framing copy only: strong (at least one specific signal),
+ *  thin (recommended on weak signals alone, such as a passing mention of documentation) or none. Ranking is unchanged. */
+export function evidenceStrength(c: Client): 'strong' | 'thin' | 'none' {
+  const top = rankedFor(c).recommended[0];
+  if (!top) return 'none';
+  return top.score >= 3 ? 'strong' : 'thin';
 }
 
 /** A measured duration in words, e.g. “2 minutes 14 seconds”. */
@@ -382,24 +917,3 @@ export function formatDuration(ms: number) {
   if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return h + ' hour' + (h === 1 ? '' : 's') + (mm ? ' ' + mm + ' minute' + (mm === 1 ? '' : 's') : ''); }
   return m + ' minute' + (m === 1 ? '' : 's') + (r ? ' ' + r + ' second' + (r === 1 ? '' : 's') : '');
 }
-
-/** Ordering for Home: incidents first, then usage, failed deploys, and work furthest from live. 9 means running smoothly. */
-export const priority = (w: Work) => {
-  const h = health(w).state;
-  if (h === 'attention') return 0;
-  if (h === 'usage') return 1;
-  const l = latestRelease(w);
-  if (l && (l.status === 'failed' || l.status === 'deploying')) return 2;
-  if (h === 'ok') return verified(liveRelease(w)) ? 9 : 3;
-  // Not deployed: 4 ≤ priority < 5, closer to live first. (The prototype's 4 + (7 − index) reached 9 and above, which hid build/economics work from Home.)
-  return 4 + (stages.length - 1 - stages.indexOf(stageOf(w))) / stages.length;
-};
-/** The stage a solution link should open. */
-export const stageFor = (w: Work): Stage => {
-  const h = health(w).state;
-  if (h !== 'none') return verified(liveRelease(w)) || h !== 'ok' ? 'maintain' : 'verify';
-  const l = latestRelease(w);
-  if (l && (l.status === 'failed' || l.status === 'deploying')) return 'deploy';
-  const s = stageOf(w);
-  return s === 'maintain' || s === 'verify' ? 'deploy' : s;
-};

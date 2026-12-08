@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   AdvanceRequest, DeployRequest, DeployResponse, IncidentPatch, MutationResponse, PatchWorkRequest, TestRunResponse,
+  approved, envOf, previewed, recordBuild, verified, type Env,
   advanceDeploy, beginDeploy, deploySteps, deployable, fingerprint, latestRelease, liveRelease, log, recordTests, removeWork, templateById, verifyRelease,
   type Config, type Template, type Work, type Workspace,
 } from '@agentkit/domain';
@@ -11,6 +12,17 @@ import { loadWorkspace, mutate, requireWorkspace, workspaceDto, type WorkspaceRo
 const respond = (ws: WorkspaceRow, state: Workspace, extra: Record<string, unknown> = {}) => MutationResponse.parse({ ...workspaceDto(ws, state), ...extra });
 
 /** Finds a solution inside the (already workspace-scoped) state. */
+/**
+ * Production needs the client's approval of the current proposal (the agreement still matches scope and prices) and a
+ * reviewed build (M38). Development and Staging stay open for rehearsal. Solutions outside a project have nothing approved.
+ */
+function productionGate(s: Workspace, w: Work, env: Env) {
+  if (env !== 'production') return;
+  const p = s.projects?.find(x => x.id === w.projectId || x.componentIds.includes(w.id));
+  if (!p || !approved(s, p)) throw conflict('NOT_APPROVED', 'Production needs the client’s approval of the current proposal. Development and Staging stay open.');
+  if (!previewed(w)) throw conflict('NOT_REVIEWED', 'Review and approve the tested build before deploying to Production.');
+}
+
 export function workIn(s: Workspace, id: string): { w: Work; t: Template } {
   const w = s.work.find(x => x.id === id);
   const t = w && templateById(w.templateId);
@@ -91,6 +103,7 @@ export function workRoutes(app: FastifyInstance, { db }: Deps) {
     const { result, state } = await mutate(db, ws.id, s => {
       const { w } = workIn(s, idOf(req));
       if (!deployable(w)) throw conflict('NOT_DEPLOYABLE', 'Every blocking test must pass for this configuration before it can be deployed.');
+      productionGate(s, w, env);
       const latest = latestRelease(w, env);
       if (latest && latest.status === 'live' && latest.fingerprint === fingerprint(w)) return { version: latest.version, noop: true };
       const release = beginDeploy(w, env)!;
@@ -98,6 +111,18 @@ export function workRoutes(app: FastifyInstance, { db }: Deps) {
       return { version: release.version, noop: false };
     });
     return DeployResponse.parse({ ...workspaceDto(ws, state), workId: idOf(req), ...result });
+  });
+
+  /** Builds the current configuration (deterministic; names the failing step and its fix) and stores it on the solution. */
+  app.post('/api/work/:id/build', async req => {
+    const { ws } = await requireWorkspace(db, req);
+    const { state } = await mutate(db, ws.id, s => {
+      const { w, t } = workIn(s, idOf(req));
+      const client = s.clients.find(c => c.id === w.clientId);
+      if (!client) throw notFound('Client not found.');
+      recordBuild(w, t, client);
+    });
+    return respond(ws, state, { workId: idOf(req) });
   });
 
   /** Runs the next deployment step. The server owns the sequence; the client only paces it. */
@@ -111,7 +136,8 @@ export function workRoutes(app: FastifyInstance, { db }: Deps) {
       if (!release) throw notFound('Release not found.');
       if (release.status !== 'deploying') throw conflict('NOT_DEPLOYING', 'This release isn’t deploying.');
       // A newer configuration can't ride on an older deployment. The stop is committed before the 409 is returned.
-      if (release.fingerprint !== fingerprint(w) || !deployable(w)) {
+      const gate = (() => { try { productionGate(s, w, envOf(release)); return true; } catch { return false; } })();
+      if (release.fingerprint !== fingerprint(w) || !deployable(w) || !gate) {
         release.status = 'failed'; release.failedStep = release.step;
         log(w, 'Version ' + version + ' stopped: the configuration changed during deployment.');
         return true;
@@ -134,6 +160,8 @@ export function workRoutes(app: FastifyInstance, { db }: Deps) {
       if (!release) throw notFound('Release not found.');
       if (release.status !== 'live') throw conflict('NOT_LIVE', 'Only a live release can be verified.');
       verifyRelease(w, t, release);
+      // As v34: a verified Production release of the current configuration ends the update in progress.
+      if (verified(release) && envOf(release) === 'production' && release.fingerprint === fingerprint(w)) delete w.updating;
     });
     return DeployResponse.parse({ ...workspaceDto(ws, state), workId: idOf(req), version });
   });

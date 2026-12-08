@@ -28,11 +28,26 @@
 | `PATCH /api/onboarding` | session | `DraftPatch` (stage, client fields, answers, qStep, templateId, caps, estimates, progress, agency, activeMsDelta) | `{ draft }`. 409 `STAGE_NOT_ALLOWED` if the guard fails | M04 |
 | `POST /api/onboarding/site-read` | session | `{ url }` | `{ site: SiteRead }`. Rate limited (10/min/session). SSRF-guarded | M04 |
 | `POST /api/onboarding/restart` | session | – | `{ draft }` (blank) | M04 |
-| `POST /api/onboarding/save` | **signed in** | `{ agencyName, ownerName }` | `{ workspaceId, clientId, workId, redirect }`. 401 if anonymous | M04 |
+| `POST /api/onboarding/sample` | session | – | `{ draft }` with the labelled sample business (Path B) and its prepared read, set only here (`backend/src/services/sample.ts`); the client can't set `client.sample` itself and site reads don't overwrite it. Workspace twin: `POST /api/clients/intake/sample` | M35 |
+| `POST /api/onboarding/save` | **signed in** | `{ agencyName, ownerName }` | `{ workspaceId, clientId, workId, projectId, redirect }`. v34 (M35): one project per kept opportunity, `redirect` = `/projects/:id/discover/client?welcome` (a repeat save: `?resumed`). The sample business saves only the workspace: `clientId`/`workId`/`projectId` null, `redirect` = `/projects/new?first`. 401 if anonymous | M04, M35 |
 
 ## Phase 2 endpoints (shape only; detailed in each milestone)
 
-`/api/workspace` (GET, PATCH name/agency) · `/api/clients` (GET, POST, import) · `/api/clients/:id` (GET, PATCH, DELETE, POST site-read) · `/api/clients/:id/intake` (the onboarding draft scoped to the workspace) · `/api/work` (POST start) · `/api/work/:id` (GET, PATCH config/estimate/stage, DELETE) · `/api/work/:id/tests` (POST run) · `/api/work/:id/releases` (POST deploy, POST advance, POST verify) · `/api/billing` · `/api/billing/:clientId` · `/api/expenses` (POST, DELETE).
+`/api/workspace` (GET, PATCH name/owner/agency/settings; `settings` (M39, `SettingsSchema`) is sent whole: website, logoText, brandColor, rate, setupMargin, monthlyMargin, validDays) · `/api/clients` (GET, POST, import) · `/api/clients/:id` (GET, PATCH, DELETE, POST site-read) · `/api/clients/:id/intake` (the onboarding draft scoped to the workspace) · `/api/work` (POST start) · `/api/work/:id` (GET, PATCH config/estimate/stage, DELETE) · `/api/work/:id/build` (POST, M38: deterministic build stored on the solution) · `/api/work/:id/tests` (POST run) · `/api/work/:id/releases` (POST deploy, POST advance, POST verify; Production returns 409 `NOT_APPROVED` without the client's current approval and 409 `NOT_REVIEWED` without a reviewed build, M38) · `/api/billing` · `/api/billing/:clientId` · `/api/expenses` (POST, DELETE).
+
+## v34 project endpoints (M33)
+
+Every route goes through `requireWorkspace` and `mutate()`; another workspace's ids answer 404. Responses are `MutationResponse` (the whole workspace, now with `projects`, plus `projectId`/`redirect`).
+
+| Endpoint | Body | Response / errors |
+|---|---|---|
+| `GET /api/projects/:id` | – | `{ project, client, next }` (`next` = `projectNext`) |
+| `POST /api/projects` | `{ clientId }` or `{ client: { name, website } }`, optional `templateId`, optional `seed: { capabilities, estimate, progress, problem }` (M39, needs `templateId`; from the client page's opportunity panel) | Creates the client if new (same website **and** name = same client, D15), then the project; client details count as confirmed, so `redirect` = `/projects/:id/discover/questions`. A template already in a project for that client reopens it (`?resumed`). 400 bad template or website |
+| `POST /api/projects/:id/sync` | `{ projects, client?, work }`: the records a project page changed, all for the project's client (M36) | Applies v34's edit functions on the server (`services/projectSync.ts`): other clients' or workspaces' records are refused (400/404); server-owned fields keep their stored values (client `site`; work `tests`, `releases`, `build`, `usage`, `incidents`; project `agreement`, `createdAt`, `origin`); a project holds one solution (409 `ONE_SOLUTION`) and a solution sits in one project (409 `IN_ANOTHER_PROJECT`); renaming to an existing client is 409 `DUPLICATE` (D15); shared proposals, decisions and revisions are immutable (409). Returns `MutationResponse` |
+| `PATCH /api/projects/:id` | `{ phase?, step?, component? }` | Remembers the position only; 400 when the step isn't in the stage or the solution isn't in the project |
+| `DELETE /api/projects/:id` | – | Removes the project and its solution; 409 `PROJECT_LIVE` |
+
+Storage (`backend/src/db/schema.ts`): `projects` (text id; carried projects are `p-<work id>`), `proposals` (one row per version; a shared version is refused any change, by the server with 409 `PROPOSAL_FROZEN` and by a database trigger), `proposal_decisions` and `revisions` (append-only; 409 `REVISION_RECORDED`; triggers refuse updates), `rates` (versioned, with status and the date checked; empty until Studios' prices exist, D27). `work` keeps each solution; its unique (client, template) index is gone. Solutions saved before projects get their project on read (`normalizeWorkspace`) and it is stored on the next write, or by `scripts/backfill-projects.ts`.
 
 ## Frontend mapping
 

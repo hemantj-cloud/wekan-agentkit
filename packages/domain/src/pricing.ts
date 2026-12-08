@@ -43,9 +43,13 @@ export type Estimate = {
   implRate: number;
   oneTimeExtras: number;
   monthlyExtras: number;
+  /** Build hours beyond the template's, such as custom connectors chosen in Discover. */
+  extraHours?: number;
   maintenanceHours: number;
   setupPrice?: number;
   monthlyPrice?: number;
+  /** The agency's target margins for suggested prices, from Settings. Absent means the illustrative 50% and 60%. */
+  targets?: { setup: number; monthly: number };
   value: Record<string, number>;
 };
 
@@ -101,7 +105,8 @@ export type Economics = ReturnType<typeof economics>;
 export function economics(t: Template, capabilities: string[], e: Estimate, volumeOverride?: number) {
   const volume = safe(volumeOverride ?? e.volume);
   const rate = safe(e.rate, 1e5);
-  const hours = buildHours(t, capabilities);
+  const customHours = safe(e.extraHours, 1e4);
+  const hours = buildHours(t, capabilities) + customHours;
   const help = helpOf(e);
   const share = help.implementation ? safe(e.implShare, 100) / 100 : 0;
   const agencyHours = hours * (1 - share);
@@ -120,8 +125,9 @@ export function economics(t: Template, capabilities: string[], e: Estimate, volu
   const monthlyExtras = safe(e.monthlyExtras);
   const monthlyCost = host.cost + model + maintenance + monthlyExtras;
 
-  const suggestedSetup = roundUp(oneTimeCost / (1 - illustrative.setupMargin / 100), 100);
-  const suggestedMonthly = roundUp(monthlyCost / (1 - illustrative.monthlyMargin / 100), 50);
+  const target = (n: number | undefined, fallback: number) => Math.min(95, Math.max(0, Number.isFinite(n) ? n! : fallback));
+  const suggestedSetup = roundUp(oneTimeCost / (1 - target(e.targets?.setup, illustrative.setupMargin) / 100), 100);
+  const suggestedMonthly = roundUp(monthlyCost / (1 - target(e.targets?.monthly, illustrative.monthlyMargin) / 100), 50);
   const setupPrice = e.setupPrice === undefined ? suggestedSetup : safe(e.setupPrice);
   const monthlyPrice = e.monthlyPrice === undefined ? suggestedMonthly : safe(e.monthlyPrice);
   const setupProfit = setupPrice - oneTimeCost;
@@ -131,7 +137,7 @@ export function economics(t: Template, capabilities: string[], e: Estimate, volu
   const clientValue = Math.max(0, t.value.monthly({ ...defaultValue(t), ...e.value }) || 0);
   const net = clientValue - monthlyPrice;
   return {
-    volume, hours, agencyHours, labour, consultFee, implFee, assistanceFee, extras, oneTimeCost,
+    volume, hours, customHours, agencyHours, labour, consultFee, implFee, assistanceFee, extras, oneTimeCost,
     calls, requests, hosting: host, model, maintenance, monthlyExtras, monthlyCost,
     setupPrice, monthlyPrice, suggestedSetup, suggestedMonthly,
     setupProfit, setupMargin: margin(setupProfit, setupPrice),

@@ -5,10 +5,22 @@ import type { Match } from './discovery';
  * A scripted helper for the opportunity page. It answers only from the template specification and
  * what was found about the client; it is not a language model and says so when it can't help.
  */
-export type AdvisorReply = { text: string; points?: string[]; actions?: { label: string; capability: string; on: boolean }[]; link?: 'economics' | 'alternative'; alternative?: string };
+export type AdvisorReply = { text: string; points?: string[]; actions?: { label: string; capability: string; on: boolean }[];
+  /** A change the person asked for; it is proposed with its consequences and applied only when they confirm. */
+  apply?: { capability: string; on: boolean }; link?: 'economics' | 'alternative'; alternative?: string };
 export type AdvisorContext = { t: Template; caps: string[]; clientName: string; alternatives: Match[]; value: string };
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const filler = new Set(['with', 'from', 'into', 'their', 'each', 'information', 'answers', 'answer']);
+const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !filler.has(w)).map(w => w.replace(/s$/, ''));
+
+/** The capability a request names, by its name or tool, e.g. “remove the request form” → Structured requests. */
+export function namedCapability(t: Template, q: string) {
+  const said = new Set(words(q));
+  const scored = t.capabilities.map(c => ({ c, n: [...new Set([...words(c.name), ...words(c.tool.replace(/_/g, ' '))])].filter(w => said.has(w)).length }));
+  const best = scored.sort((a, b) => b.n - a.n)[0];
+  return best && best.n > 0 ? best.c : undefined;
+}
 
 export function advise(ctx: AdvisorContext, question: string): AdvisorReply {
   const { t, caps, clientName } = ctx;
@@ -17,6 +29,29 @@ export function advise(ctx: AdvisorContext, question: string): AdvisorReply {
   const optional = t.capabilities.filter(c => !c.core);
   const mentioned = t.integrations.find(i => [i.name, ...i.examples.split(/,\s*/)].some(n => q.includes(n.toLowerCase().split(' ')[0])) || q.includes(i.id));
 
+  const remove = /\b(remove|drop|turn off|switch off|disable|take out|get rid of|don.?t need|no longer need)\b/.test(q);
+  const add = !remove && /\b(add|include|turn on|switch on|enable|bring back)\b/.test(q);
+  const named = (remove || add) ? namedCapability(t, q) : undefined;
+  if (named) {
+    const on = enabled.some(c => c.id === named.id);
+    if (named.core) return { text: `${named.name} is the core of the ${framingFor(t, caps).noun}, so it can’t be removed. Without it there’s nothing for the rest to work on.`, points: optional.length ? ['You can switch these off instead: ' + optional.map(c => lower(c.name)).join(', ') + '.'] : undefined };
+    if (remove && !on) return { text: `${named.name} is already off in this configuration.` };
+    if (add && on) return { text: `${named.name} is already part of this configuration.` };
+    const next = add ? [...caps, named.id] : caps.filter(c => c !== named.id);
+    const hours = buildHours(t, next) - buildHours(t, caps);
+    const system = named.needs ? t.integrations.find(i => i.id === named.needs) : undefined;
+    const stillNeeded = system && requiredIntegrations(t, next).some(i => i.id === system.id);
+    return {
+      text: `I can ${remove ? 'remove' : 'add'} ${lower(named.name)}. Nothing changes until you apply it.`,
+      points: [
+        `${hours > 0 ? 'Adds' : 'Saves'} about ${Math.abs(hours)} build hours.`,
+        ...(system ? [add ? `Needs a connection to ${lower(system.name)} (${system.examples}).` : stillNeeded ? `${system.name} is still needed by other parts.` : `${system.name} is no longer needed.`] : []),
+        ...(named.consequential ? [add ? 'It takes actions, so a person confirms each one.' : 'One fewer action that needs confirmation.'] : []),
+        'The preview, architecture, tests and economics update when you apply.',
+      ],
+      apply: { capability: named.id, on: add },
+    };
+  }
   if (/(don.?t|doesn.?t|do not|without|no) (use|have)|what if they (don|do not)/.test(q) || (mentioned && /without|no |don/.test(q))) {
     const integration = mentioned ?? requiredIntegrations(t, caps)[0];
     if (!integration) return { text: `This configuration doesn’t depend on any outside system, so ${clientName} doesn’t need one.` };
@@ -57,7 +92,7 @@ export function advise(ctx: AdvisorContext, question: string): AdvisorReply {
     return { text: 'The economics step works this out from usage, hosting, AI consumption and your time, and everything there is editable.', link: 'economics' };
   }
   if (/worth|value|roi|why would|convince|benefit|pay for/.test(q)) {
-    return { text: `${framingFor(t, caps).outcome} On the starting assumptions that’s ${ctx.value}. Confirm those numbers with ${clientName}; they’re estimates, not promises.` };
+    return { text: ctx.value ? `${framingFor(t, caps).outcome} On the starting assumptions that’s ${ctx.value}. Confirm those numbers with ${clientName}; they’re estimates, not promises.` : `${framingFor(t, caps).outcome} What that is worth depends on ${clientName}’s own volumes, so it’s worked out with them after you sign in, not assumed here.` };
   }
   if (/chatgpt|openai/.test(q)) {
     const note = t.limitations.find(l => /chatgpt/i.test(l));

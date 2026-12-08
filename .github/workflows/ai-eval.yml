@@ -1,0 +1,23 @@
+# Nightly website-interpretation evaluation (M34, Q-V3). Runs only when the OPENROUTER_API_KEY secret and the AI_MODEL
+# variable are set; it reads 30 public homepages and costs about a cent on the paid model. Results are kept as an artifact.
+name: ai-eval
+on:
+  schedule: [{ cron: '30 2 * * *' }]
+  workflow_dispatch: {}
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    if: ${{ vars.AI_MODEL != '' }}
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      AI_MODEL: ${{ vars.AI_MODEL }}
+      PUBLIC_APP_URL: https://wekan-agentkit.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: cd backend && npx tsx scripts/ai-eval.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ai-eval, path: backend/eval/results/ }

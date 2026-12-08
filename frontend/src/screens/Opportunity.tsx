@@ -6,7 +6,7 @@ import { startersFor } from '@agentkit/domain';
 import { Demo } from './Demo';
 import { SolutionDiagram, type View } from './Diagram';
 import { isObserved, sourceLabel, type Evidence, type Match } from '@agentkit/domain';
-import { demoClientFor, optionsFor, rankedFor, type Client, type Progress, type Section } from '@agentkit/domain';
+import { demoClientForV18, optionsFor, rankedFor, type Client, type Progress, type Section } from '@agentkit/domain';
 import type { Estimate } from '@agentkit/domain';
 import { suggestedQuestionsFor } from '@agentkit/domain';
 import { WalkthroughVideo } from './Video';
@@ -85,7 +85,7 @@ export function OpportunityDetail({ client, t, caps, onCaps, estimate, progress,
 
     <section className="sec sec-try" id="sec-try" data-section="try" ref={register('try')}>
       <Head s="try" lede={<>Ask it anything, or pick a prompt. Simulated with sample data.</>}/>
-      <div data-avoid-dock><Demo key={t.id} variant="immersive" t={t} client={demoClientFor(client)} caps={caps} assistantName={client.name + ' assistant'} approval
+      <div data-avoid-dock><Demo key={t.id} variant="immersive" t={t} client={demoClientForV18(client)} caps={caps} assistantName={client.name + ' assistant'} approval
         view={view} onView={setView} memoryKey={(client.id || client.website) + ':' + t.id} onInteract={interact} onTourDone={() => markDone('try')}/></div>
     </section>
 
@@ -162,11 +162,11 @@ function Understand({ client, t, caps, toggleCap, opened, onOpen }: { client: Cl
   const needed = requiredIntegrations(t, caps);
   const hours = buildHours(t, caps);
   const level = hours <= 26 ? 1 : hours <= 40 ? 2 : 3;
-  const starter = startersFor({ t, client: demoClientFor(client), caps, assistantName: client.name + ' assistant', approval: true })[0]?.label;
+  const starter = startersFor({ t, client: demoClientForV18(client), caps, assistantName: client.name + ' assistant', approval: true })[0]?.label;
   const items: QA[] = [
     { id: 'does', q: 'What does it do?', a: <><p>{frame.outcome}</p><div className="use-flow"><span className="uf"><User size={15}/>{t.users}</span><ArrowRight size={14}/><span className="uf"><Bot size={15}/>{t.surfaceLabel.split(' · ')[0]}</span>{starter && <><ArrowRight size={14}/><span className="uf quote">“{starter}”</span></>}</div><ul className="pill-list">{enabled.map(c => <li key={c.id}>{c.name}</li>)}</ul></> },
     { id: 'systems', q: `What does ${client.name} need to provide?`, a: <><ul className="sys-grid">{needed.map(i => <li key={i.id} className="on"><Database size={15}/><div><strong>{i.name}</strong><small>{i.examples}</small><small className="scope">Access: {i.scope}</small></div></li>)}</ul><ul className="plain">{t.prerequisites.map(x => <li key={x}>{x}</li>)}</ul></> },
-    { id: 'mcp', q: 'What does it depend on?', a: <><div className="mcp-mini"><span><Bot size={15}/>AI assistant</span><i/><span className="mid"><Server size={15}/>MCP server<small>lists the allowed tools</small></span><i/><span><Database size={15}/>{client.name}’s systems</span></div><p>The assistant reaches {client.name}’s systems only through the tools listed on an MCP server hosted on NitroStack, with the inputs and permissions defined there. It also depends on a model provider and on each connected system being available.</p></> },
+    { id: 'mcp', q: 'What does it depend on?', a: <><div className="mcp-mini"><span><Bot size={15}/>AI assistant</span><i/><span className="mid"><Server size={15}/>MCP server<small>lists the allowed tools</small></span><i/><span><Database size={15}/>{client.name}’s systems</span></div><p>The assistant reaches {client.name}’s systems only through the tools listed on its hosted MCP server, with the inputs and permissions defined there. It also depends on a model provider and on each connected system being available.</p></> },
     { id: 'custom', q: 'What can be customised?', a: <><ul className="cap-toggles">{t.capabilities.filter(c => !c.core).map(c => { const on = enabled.some(e => e.id === c.id); return <li key={c.id}><button type="button" role="switch" aria-checked={on} className={'cap-switch' + (on ? ' on' : '')} onClick={() => toggleCap(c.id, !on)}><span className="knob" aria-hidden="true"/>{c.name}</button><small>{c.detail}</small></li>; })}</ul><p className="muted">Name, tone and approved answers are set during the build. Changes here update the demo, diagram and economics.</p></> },
     { id: 'limits', q: 'What are the limitations?', a: <ul className="plain">{t.limitations.map(x => <li key={x}>{x}</li>)}</ul> },
     { id: 'effort', q: 'How much work is it to build?', a: <><div className="difficulty" aria-label={['', 'Light', 'Moderate', 'Substantial'][level] + ' effort'}>{[1, 2, 3].map(n => <i key={n} className={n <= level ? 'on' : ''}/>)}<strong>{['', 'Light', 'Moderate', 'Substantial'][level]}</strong><span>about {hours} hours · {needed.length} connection{needed.length === 1 ? '' : 's'}</span></div><ol className="steps-list">{t.build.map(x => <li key={x}>{x}</li>)}</ol></> },

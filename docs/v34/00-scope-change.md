@@ -7,7 +7,7 @@
 
 ## 1. What changed, in one paragraph
 
-We ported prototype **v18**. The product is now **v34**, which adds 16 product modules (`Discover`, `Sell`, `Deliver`, `Live`, `Project`, `RevisionPage`, `Experience`, `Explore`, `scope`, `proposal`, `revision`, `scenarios`, `story`, `sandbox`, `brief`, `insurance`). The platform we built (M00–M04, M08, M16, M17) stays. The product layer is rebuilt on top of it. The unit of work becomes a **project** (one solution, one client). The seven-stage solution stepper becomes four stages: **Discovery → Proposal (Sell) → Implementation (Deliver) → Operations (Live)**. A recorded, versioned **proposal approval** replaces "Client said yes: start building". An **LLM layer** is added. It proposes and the domain decides: no model output ever sets a price, authorises an action or moves a state machine.
+We ported prototype **v18**. The product is now **v34**, which adds 19 screen files (among them `Discover`, `Sell`, `Deliver`, `Live`, `Project`, `RevisionPage`, `Experience`, `Explore`, `Artifacts`, `Craft`, `Playground`, `Stationery`, `Widgets`), 9 logic modules (`scope`, `proposal`, `revision`, `scenarios`, `story`, `sandbox`, `brief`, `insurance`, `clientBrand`) and 6 CSS layers (corrected 2026-12-08). The platform we built (M00–M04, M08, M16, M17) stays. The product layer is rebuilt on top of it. The unit of work becomes a **project** (one solution, one client). The seven-stage solution stepper becomes four stages: **Discovery → Proposal (Sell) → Implementation (Deliver) → Operations (Live)**. A recorded, versioned **proposal approval** replaces "Client said yes: start building". An **LLM layer** is added. It proposes and the domain decides: no model output ever sets a price, authorises an action or moves a state machine.
 
 ## 2. Keep, adapt, relocate, build new
 
@@ -37,6 +37,23 @@ We ported prototype **v18**. The product is now **v34**, which adds 16 product m
 | Billing, test suite, fingerprints, release resume | M12–M14 | Unchanged rules (keyed to projects) | **Keep** | – |
 
 Nothing in today's scope is removed outright. "Relocated" means the logic is kept and moves to another stage.
+
+## 3b. Deliberate differences from v34 (2026-12-08)
+
+v34's `PRODUCT.md` says its structure, journeys, features and business logic are final. We follow it except where listed here; each difference is a decision, and the PM should see them together.
+
+| v34 | Studios (agentkit) | Why | Decision |
+|---|---|---|---|
+| Simulated Google sign-in; data in the browser | Real Google sign-in, server sessions, Neon Postgres; rules re-checked on the server | Production app | D3–D5 |
+| Prepared Star Health scenario; insurance desk grounded on it | Left out; the insurance capability keeps labelled fictional sandbox data | Star Health is a real company | Q-V4, migration rules §2 |
+| Demo workspace, Prototype menu with three storage states, Fill demo data | Left out | Prototype tools; no sample data in production | D9 |
+| Medline sample via "Try a sample client" | Kept, as a fixed fictional "Sample business", never saved | | Q-V4 |
+| NitroStack named in technical and pricing contexts; "Trusted by · NitroStack customers" logo line | NitroStack and NitroCloud never named; no customer logos; one Studios bill | PM answer | D23 |
+| Seven templates | The Agency Templates PDF's 10 (Phase 2b, after M32) | PM answer | D22 |
+| Team & permissions tab | Left out for now (single owner) | Changes access checks everywhere | Q-V6 |
+| No AI | AI layer that only suggests, with rule-based fallbacks and caps | Roadmap | D19, Q-V3 |
+| – | CEO preview mode for Pablo | Approval demo | D24 |
+| Clients matched by website | Same website **and** name = same client | Branches are separate clients | D15 |
 
 ## 3. Conflicts with our current docs and decisions
 
@@ -92,10 +109,10 @@ No effort estimates, as in the roadmap: the v34 source hasn't been seen, so M32 
 | Q-V4 | Path B (sample client) in production | **Yes: one fixed, fictional, labelled sample** ("Sample business"), defined on the server, never written to the database; no real company names. Use the prototype's fictional **Medline** scenario for it (the product scope requires prepared scenarios to be labelled; Star Health is real and stays out). | Gives agencies without a client a way in while keeping "no invented facts" and the honesty labels. | M35 | Decided (owner, 2026-12-08) |
 | Q-V5 | Brand name | **"WeKan AI Studios".** The wordmark is in the v34 repo: `src/product/Brand.tsx` (the official WeKan logo from `public/brand/wekan.svg`, lettering in the current text colour, with "AI Studios" set in type beside it; `aria-label="WeKan AI Studios"`). Port that component. | One constant (`frontend/src/brand.ts`) plus the page title; cheap to change. | M35 (D1 stays until answered) | Resolved |
 | Q-V6 | Team members and roles | **Not now.** Single-owner workspaces; the Settings team tab is left out (or shown as "Coming soon"). Its own milestone after M40. | Memberships and role checks change `requireWorkspace` and the security of every route. | M39 | Decided (owner, 2026-12-08) |
-| Q-V7 | NitroCloud deploy API, environments, app cap | persona-ai already deploys through NitroCloud's **Studio API** (`persona-ai/backend/src/adapters/nitrocloud.adapter.ts`, used by `deploy.service.ts`): Bearer API key; `GET /api/v1/studio/organizations`, `GET|POST /api/v1/studio/apps`, `POST /api/v1/studio/apps/deployments/presign` (returns a deployment id and an S3 presigned URL; env vars passed here), `PUT` the ZIP to S3, `POST /api/v1/studio/deployments/:id/upload-complete`, `POST …/:id/confirm`, `GET …/:id/status` (polled until live), `POST …/:id/reject`, `GET /api/v1/studio/deployments/current`. Only one pending deployment per account at a time. It isn't publicly documented, and persona's env points at a local NitroCloud (`http://localhost:4000`); agentkit's `NITROCLOUD_API_URL` is empty. **Decided:** M19 uses this Studio API; one app per Production solution, one shared app for Dev, Staging and demos; deploy stays simulated and labelled until we have a production URL. **Ask NitroStack:** (a) the production base URL, and whether the prod key works there; (b) is the Studio API supported for programmatic deploys from another product; (c) can the 10-app cap be raised per organisation? | The roadmap found no documented API; persona-ai's adapter targets an undocumented `localhost:4000`. | M19 | Decided; production URL and app cap needed from NitroStack before M19 |
+| Q-V7 | NitroCloud deploy API, environments, app cap | persona-ai already deploys through NitroCloud's **Studio API** (`persona-ai/backend/src/adapters/nitrocloud.adapter.ts`, used by `deploy.service.ts`): Bearer API key; `GET /api/v1/studio/organizations`, `GET|POST /api/v1/studio/apps`, `POST /api/v1/studio/apps/deployments/presign` (returns a deployment id and an S3 presigned URL; env vars passed here), `PUT` the ZIP to S3, `POST /api/v1/studio/deployments/:id/upload-complete`, `POST …/:id/confirm`, `GET …/:id/status` (polled until live), `POST …/:id/reject`, `GET /api/v1/studio/deployments/current`. Only one pending deployment per account at a time. It isn't publicly documented, and persona's env points at a local NitroCloud (`http://localhost:4000`); agentkit's `NITROCLOUD_API_URL` is empty. **Decided:** M19 uses this Studio API; one app per Production solution, one shared app for Dev, Staging and demos; deploy stays simulated and labelled until we have a production URL. **Ask NitroStack:** (a) the production base URL, and whether the prod key works there; (b) is the Studio API supported for programmatic deploys from another product; (c) can the 10-app cap be raised per organisation? | The roadmap found no documented API; persona-ai's adapter targets an undocumented `localhost:4000`. | M19 | Decided; production URL and app cap needed from NitroStack before M19 | **Found 2026-12-08 (D30):** prod API `https://api.nitrostack.ai/api/v1`; Studio API covers persona-ai’s deploy flow; JWT via `nsk_live_` key; cap 3 apps per organisation unless an admin raises it.
 | Q-V8 | Who pays hosting and model usage | **Answered 2026-12-07 (D17):** the agency pays, with spending limits and threshold alerts. The roadmap's §9 #5 is closed. | – | M21, M22, M34 | Answered (PM, 2026-12-07) |
 | Q-V9 | Proposal asset rendering | **Markdown plus a browser-made PDF** (print stylesheet on the same template) first; the walkthrough stays a recorded video; each version's assets are frozen once shared. Server-side PDF/video later, only if clients need identical files or email attachments. | Headless Chrome on Vercel hits function size and time limits; browser output is enough for sharing. | M37 | Decided (owner, 2026-12-08) |
-| Q-V10–Q-V13 | From the product scope: seven or eleven templates; per-app or per-organisation hosting price; who prices custom work; Dev/Staging environments | See [01-product-scope.md](01-product-scope.md) §3 | – | Phase 2b, M36, M37, M19 | Q-V10 and Q-V11 open; Q-V12 decided; Q-V13 folded into Q-V7 |
+| Q-V10–Q-V13 | From the product scope: seven or eleven templates; per-app or per-organisation hosting price; who prices custom work; Dev/Staging environments | See [01-product-scope.md](01-product-scope.md) §3. **2026-12-08, PM:** Q-V10 = the PDF's 10 templates (D22); Q-V11 = no NitroStack/NitroCloud in the app, one Studios bill (D23) | – | Phase 2b, M36, M37, M19 | Q-V10, Q-V11 answered (follow-ups below); Q-V12 decided; Q-V13 folded into Q-V7 | **Answered 2026-12-08:** templates = Templates_Agency_Kit.pdf only (D26); prices not built, token usage recorded per agency (D27).
 
 **Earlier open items (M17 A4 / Q3.4), decided the same day:**
 
@@ -123,6 +140,25 @@ No effort estimates, as in the roadmap: the v34 source hasn't been seen, so M32 
 > 8. Phase 3 order stays as proposed; live client connections only after the proposal is approved (sandbox before); we'll start Google Drive verification now since it takes weeks.
 > 9. NitroCloud: one app per production solution, one shared app for dev/staging/demos.
 > 10. Who pays hosting and AI usage is already settled (your answer on 12-07: the agency, with limits and alerts), so §9 #5 in the roadmap is closed.
+
+### Follow-up Slack message (2026-12-08, after the PM's answers on templates and billing)
+
+> Hi Dutta, thanks for the answers on templates and billing. We've recorded them: the app will use the 10 templates from the Agency Templates PDF, and it won't mention NitroStack or NitroCloud anywhere; agencies get one WeKan AI Studios bill. Two follow-ups so we build the right thing (we'll use the defaults in brackets until you say otherwise):
+>
+> 1. **Which templates exactly?** Today's seven are Knowledge & Action, Lead Qualification & Booking, Reactivation, Client Onboarding, Briefing, Requests and Shopify. The PDF's 10 overlap with five of them, add four new ones (Self-Service & Resolution, Sales & CRM, Collections, Document Review) and #10 "AI-Native SaaS Integration". Should we (a) keep the seven and add the four new ones, so all ten PDF use cases are covered (11 templates), or (b) ship exactly the PDF's ten, dropping Reactivation and Client Onboarding and adding #10? *(Default: (a), with #10 left out because it reads as our own pitch rather than something an agency sells to a client.)*
+> 2. **What does Studios charge?** With one Studios bill, the hosting and AI-usage prices are Studios' prices, not NitroStack's. Are they the same figures as NitroStack's per-app plans and token rates, or a markup? Per app or per workspace, and in USD? *(Default: today's figures, shown as Studios rates labelled "illustrative" until you confirm.)*
+
+### From the v34 UI check (2026-12-08)
+
+| Id | Question | Default until answered | Applies to |
+|---|---|---|---|
+| Q-V14 | v34's Branding tab puts the agency's name (and colour) on proposals; D16 says client-facing demos carry only the client's branding. Where may the agency's name appear? | On the proposal brief only, never on demos or the share page | M37, M39 | **Answered 2026-12-08 (D28): yes, the agency’s name is on proposals.**
+| Q-V15 | v34's Notifications tab saves four preferences but sends nothing. Do agencies need real notifications at launch? | Preferences only; real agency alerts (spending, failures) with M24 | M39, M24 | **Answered 2026-12-08 (D29): not at launch.**
+
+### Slack paragraph: preview for Pablo (D24, 2026-12-08)
+
+> *Preview for Pablo*
+> We'd like Pablo to see the full product without the cost limits. His Google account gets a preview mode: AI on from the first screen, the demo chat on the live model, and a higher spending cap, on a separate preview link so production isn't affected. The product's rules stay on, because they're what he's approving: AI suggests, but prices, approvals, tests and deploys always come from fixed rules. Deploys stay simulated and labelled until NitroStack confirms its production API. Best demo: Pablo enters the website of one of WeKan's real clients and watches it go from findings to a proposal. We'd aim for this once Discovery and Proposal are built (M37). Does that timing work, and which client would he like to use?
 
 ## 8. Risks
 

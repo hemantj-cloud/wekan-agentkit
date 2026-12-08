@@ -1,11 +1,4 @@
-@font-face {
-  font-family: 'Geist';
-  src: url('/fonts/geist-latin.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-body { font-family: Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+/* v34 DESIGN.md: the system UI stack, no web fonts (Geist was v18's). The stack itself is set in product.css. */
 button, input, textarea, select { font-family: inherit; }
 
 /* App-level states added in the production build. */
@@ -49,3 +42,29 @@ button, input, textarea, select { font-family: inherit; }
 .account-user .facts{flex:1;min-width:200px;margin:0}
 .danger-title{color:var(--bad, #b42318)}
 .standalone{padding:clamp(32px,8vw,96px) clamp(20px,5vw,48px)}
+
+.hint.same-site:empty{margin:0}
+/* agentkit's top bar: the bare mark stands in for the logo only on small screens while a flow's progress fills the bar. */
+.wordmark > svg.mark { display: none; }
+@media (max-width: 600px) {
+  .wordmark .brand { --bh: 26px; }
+  .topbar:has(.topbar-slot:not(:empty)) .wordmark > .brand { display: none; }
+  .topbar:has(.topbar-slot:not(:empty)) .wordmark > svg.mark { display: block; }
+}
+/* Keyboard focus on inputs inside selectable cards and note boxes (agentkit, WCAG 2.4.7): shown on the field itself,
+   because the card ring means “selected”. v34's layers set `outline: none` on these. */
+.q-option.custom input:focus-visible, .link-box input:focus-visible { outline: 2px solid var(--cta); outline-offset: 4px; border-radius: 4px; }
+.big-note textarea:focus-visible { border-color: var(--cta); box-shadow: 0 0 0 4px var(--cta-ring); outline: none; }
+
+/* v34 dims completed project steps to 62% opacity, which fails WCAG 1.4.3 on the muted text; the check mark already says done (M36). */
+.phase-nav ul li.done a { opacity: 1; }
+/* M39 icon rail: sign-out sits under the rail toggle as an icon with a tooltip. */
+@media (min-width: 881px) {
+  .shell.rail .sidebar-signout { width: 44px; height: 40px; justify-content: center; margin: 8px 0 0; padding: 0; gap: 0; position: relative; }
+}
+/* Rail tooltips are out of the accessibility tree until shown: opacity alone leaves them "visible" to checkers and readers. */
+@media (min-width: 881px) {
+  /* Hidden at once (also when the sidebar switches to the rail mid-navigation); they still fade in on hover and focus. */
+  .shell.rail .side-label { visibility: hidden; transition: none; }
+  .shell.rail a:hover > .side-label, .shell.rail a:focus-visible > .side-label, .shell.rail button:hover > .side-label, .shell.rail button:focus-visible > .side-label { visibility: visible; transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+}
