@@ -23,23 +23,23 @@ The owner wants most screens to use AI to present data, switchable in `.env` bet
 ## How AI output reaches the screens (D32)
 
 - **Display-only output is applied and labelled "AI":** opportunity order, the areas a revision touches.
-- **Anything that changes the scope or the proposal is an "AI suggestion" the agency accepts or dismisses one at a time:** requirements from notes, capabilities, scope wording, the proposal intro. Nothing is saved until accepted; an accepted item is the agency's (label "Accepted AI suggestion" in the change log, not on the client page).
+- **Anything that changes the scope or the proposal is an "AI suggestion" the agency accepts or dismisses one at a time:** requirements from notes, capabilities, scope wording, the proposal intro, and the revision areas (offered as suggestions rather than pre-selected, so they work like the others). Nothing is saved until accepted; an accepted item is the agency's own, like anything they type (requirements from notes are stored with `source: 'note'`).
 - Suggestions are fetched when the screen opens (one call per screen visit and input fingerprint, cached in the page), never on every keystroke.
 
 ## Tasks
 
 | # | Task | Server | Screen | Check |
 |---|---|---|---|---|
-| A1 | `AI_MODE` switch | `env.ts`, `ai/service.ts` (`enabledTasks`), `interpret.ts`, `GET /api/ai/mode` | – | Tests: `rules` makes no provider call for any task; `partial` allows findings only; `full` allows all; default is `partial` |
-| A2 | Endpoint for project AI features | `POST /api/projects/:id/ai/:feature` (`ranking`, `requirements`, `configuration`, `scope-wording`, `intro`, `revision`). The server builds each input from the stored project, client and work, never from the browser (except the revision request text). Per-workspace caps; `projectId` in the ledger | – | Tests per feature: model answer, rule-check refusal → fallback, mode off → fallback, other workspace → 404 |
-| A3 | Opportunity ranking | `ranking` | Discovery → solutions order; onboarding picker (signed in) | Order labelled "Ordered by AI from the evidence"; only evidence-backed matches (no evidence, no recommendation) |
-| A4 | Requirements from notes | `requirements` | Discovery → scope: "AI suggestions from your notes", accept → custom requirement | Each shows its quote from the notes |
-| A5 | Capabilities | `configuration` | Discovery → solutions/scope: suggested capabilities as chips | Core stays on; only template capabilities |
-| A6 | Scope wording | `scope-wording` | Discovery → scope: "Suggest clearer wording" per line, accept replaces the line's wording | Numbers unchanged (rule check) |
-| A7 | Proposal intro | `intro` | Proposal → brief: suggested opening paragraph, accept puts it in the brief | No numbers or prices (rule check) |
-| A8 | Revision analysis | `revision` | Revision → clarify: areas pre-selected, labelled "Suggested by AI", agency can untick | Only the ten areas |
-| A9 | Tests and checks | – | – | Backend tests (fake provider), component tests per screen (AI on, off, fallback), e2e signed in with the fake provider, both viewports, axe, keyboard |
-| A10 | Docs | `CLAUDE.md` (Commands, Layout), `02-api-contract.md`, `M34`, `PM-REVIEW.md` §3/§6 Q6/§7, `.env.example` | – | Read through |
+| A1 ✅ | `AI_MODE` switch | `env.ts`, `ai/service.ts` (`enabledTasks`), `interpret.ts`, `GET /api/ai/mode` | – | Tests: `rules` makes no provider call for any task; `partial` allows findings only; `full` allows all; default is `partial` |
+| A2 ✅ | Endpoint for project AI features | `POST /api/projects/:id/ai/:feature` (`ranking`, `requirements`, `configuration`, `scope-wording`, `intro`, `revision`). The server builds each input from the stored project, client and work, never from the browser (except the revision request text). Per-workspace caps; `projectId` in the ledger | – | Tests per feature: model answer, rule-check refusal → fallback, mode off → fallback, other workspace → 404 |
+| A3 ✅ | Opportunity ranking | `ranking` | Discovery → solutions order (the onboarding picker has no project yet: left out, see below) | Order labelled "Ordered by AI from the evidence"; only evidence-backed matches (no evidence, no recommendation) |
+| A4 ✅ | Requirements from notes | `requirements` | Discovery → scope: "AI suggestions from your notes", accept → custom requirement | Each shows its quote from the notes |
+| A5 ✅ | Capabilities | `configuration` | Discovery → solutions/scope: suggested capabilities as chips | Core stays on; only template capabilities |
+| A6 ✅ | Scope wording | `scope-wording` | Discovery → scope: "Suggest clearer wording" per line, accept replaces the line's wording | Numbers unchanged (rule check) |
+| A7 ✅ | Proposal intro | `intro` | Proposal → brief: suggested opening paragraph, accept puts it in the brief | No numbers or prices (rule check) |
+| A8 ✅ | Revision analysis | `revision` | Revision → clarify: "The request may also affect" suggestions, each added on accept | Only the ten areas |
+| A9 (partly) | Tests and checks | – | – | Backend tests (fake provider), component tests per screen (AI on, off, fallback), e2e signed in with the fake provider, both viewports, axe, keyboard |
+| A10 ✅ | Docs | `CLAUDE.md` (Commands, Layout), `02-api-contract.md`, `M34`, `PM-REVIEW.md` §3/§6 Q6/§7, `.env.example` | – | Read through |
 
 ## Decided here (defaults)
 
@@ -63,3 +63,4 @@ Paste-ready Slack note for the PM (Dutta):
 | Date | Done | Next |
 |---|---|---|
 | 2026-12-09 | Plan written from the owner's answers (tiers, labelled suggestions, the existing six plus new summaries in M43). | A1 switch. |
+| 2026-12-09 | A1–A8, A10 on branch `m42-ai-modes`. Backend: `ai/modes.ts`, `GET /api/ai/mode`, `POST /api/projects/:id/ai/:feature` (`test/aiModes.test.ts` 5, `test/projectAi.test.ts` 4). Frontend: `v34/Ai.tsx`, suggestions on scope, solutions, proposal and revision (`aiSuggestions.test.tsx` 6). Browser check with the real model in `full` at 1440×900 and 390×844: requirements from notes, clearer wording, solution order, proposal intro shown; axe clean, no overflow; keyboard accept adds the requirement. Not browser-checked: revision areas (needs a shared proposal with a "changes" decision; backend-tested), capabilities (the model suggested none on the test client; component-tested). Left out: AI ordering in the onboarding picker (no project yet; would need an onboarding endpoint and the anonymous caps). Model quality note: one requirement suggestion restated the problem ("Calls may go unanswered…"); the agency dismisses it. | Full backend suite, e2e, PR. Then M43. |
