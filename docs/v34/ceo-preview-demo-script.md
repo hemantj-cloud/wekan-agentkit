@@ -1,5 +1,7 @@
 # CEO preview: 15-minute demo script (D24)
 
+> **Dropped on 2026-12-08 (D31).** Kept for reference only; the walk-through still matches the product if a demo is wanted later.
+
 For the session with Pablo once the preview deployment exists (owner action, see below). It walks all four stages from a
 real WeKan client's website. Times are targets; skip a step rather than run over.
 

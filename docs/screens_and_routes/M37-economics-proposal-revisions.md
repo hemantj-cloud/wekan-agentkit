@@ -16,7 +16,7 @@
 - [x] Asset rendering ([Q-V9](../v34/00-scope-change.md), decided): brief as Markdown plus a browser-made PDF (print stylesheet on the same template); walkthrough stays a recorded video; each version's assets frozen once shared. Server-side PDF/video only if clients need it later. *(As v34: Markdown + print-to-PDF brief, recorded walkthrough, frozen once shared (`persistProjects`).)*
 - [x] Out of scope (product scope §5): Studios never emails or messages the client, no contracts, e-signature, CRM, payments, client portal or client-side approval. Assets are shared by link or download. *(Nothing is sent from the app; the page says so.)*
 - [x] Rates (D23, answers [Q-V11](../v34/01-product-scope.md)): one WeKan AI Studios bill for hosting and AI usage; never name NitroStack or NitroCloud. Until the PM gives Studios' prices, today's figures are Studios rates labelled illustrative (not "published"), with their "checked on" date. Remove Earnings' three NitroStack mentions (TD-D5). *(Earnings and Sell say “WeKan AI Studios rates, illustrative … checked <date>”; the three NitroStack mentions in Earnings and three in Sell removed (TD-D5).)*
-- [ ] CEO preview for Pablo (D24) *(script written: [../v34/ceo-preview-demo-script.md](../v34/ceo-preview-demo-script.md). The preview deployment, dry run and session are owner actions, listed in the README.)*
+- [x] ~~CEO preview for Pablo (D24)~~ **Dropped (D31, 2026-12-08).** *(script written: [../v34/ceo-preview-demo-script.md](../v34/ceo-preview-demo-script.md). The preview deployment, dry run and session are owner actions, listed in the README.)*
   - original task: CEO preview for Pablo (D24), once Discovery and Proposal work end to end: a separate preview deployment (own env: `PREVIEW_EMAILS`, `AI_ANON_ENABLED=1`, its own database, not production), a written 15-minute demo script through all four stages starting from a real WeKan client's website (one or two backup sites ready), a dry run, then the session with Pablo. State up front that deploy is simulated and labelled (Q-V7). Record his decision in the README.
 
 - [x] Commercial defaults from Settings (v34 UI check, 2026-12-08): hourly rate, target setup and monthly margins, proposal validity (days); new estimates start from them, existing projects keep their own figures; blank = illustrative defaults. *(The domain already seeds new estimates from `settings` (`model.ts`); the Settings form that edits them comes with Settings in M39 (M37-4).)*
@@ -24,7 +24,7 @@
 - [x] A shared proposal waiting for a decision shows on Home with its follow-up date; closing that question records nothing (v34 alignment check, 2026-12-08). *(Home now uses v34's project rows: Needs attention, Waiting on clients (“Proposal v2 · shared Dec 8 · follow up …”), In progress, Live, On hold.)*
 - [x] Cancelling a requested change discards the revision draft and changes nothing (v34 alignment check, 2026-12-08). *(Cancel deletes the draft; the sync now replaces records instead of merging, so a deleted field is deleted on the server too (test).)*
 
-- [ ] Optional (M35-7, from M34-2) *(not started; deferred to after the CEO preview, M37-5)*
+- [ ] Optional (M35-7, from M34-2) *(not started; was deferred to after the CEO preview, M37-5; the preview is dropped (D31), so this waits for a product decision)*
   - original task: Optional (M35-7, from M34-2): a live model conversation in the interactive experience, behind preview mode (D24) and the M34 caps, with the scripted sandbox as fallback.
 
 ## Decided here (defaults, PM to confirm)
@@ -35,7 +35,7 @@
 | M37-2 | Where does the interactive-experience link point? | The public share page on `PUBLIC_APP_URL`, with the agency's name in its header (D28) | The prototype's link only works where the prototype runs |
 | M37-3 | Published `rates` table vs v34's `published` constants | Keep v34's figures, labelled illustrative with their checked date, until Studios publishes prices (D23) | Same numbers either way today; the table is ready for real prices |
 | M37-4 | Settings → commercial defaults | Domain support now; the form with Settings (M39) | Settings is one v34 page; split it and it ships twice |
-| M37-5 | Live model conversation in the interactive experience | Deferred until after the CEO preview | Optional; the scripted sandbox is deterministic for the demo |
+| M37-5 | Live model conversation in the interactive experience | Deferred until after the CEO preview; preview dropped (D31), now waits for a product decision | Optional; the scripted sandbox is deterministic for the demo |
 
 Paste-ready Slack question for the PM (Dutta):
 
