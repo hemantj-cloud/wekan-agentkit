@@ -56,16 +56,23 @@ function useRouteFocus(pathname: string) {
     if (first.current) { first.current = false; return; }
     // Pages that load data render their heading late (seconds on a slow connection), so keep looking for up to 5 s.
     // If the user moves focus themselves in the meantime, leave it where they put it.
+    // The previous page's heading can still be in the DOM (hidden by Suspense) on the first frames, where focus() silently
+    // fails, so keep going until focus really sits on a connected heading and the page has stopped loading.
     const until = performance.now() + 5000;
     const start = document.activeElement;
+    let placed: HTMLElement | null = null;
     let frame = 0;
     const go = () => {
-      if (document.activeElement !== start && document.activeElement !== document.body) return;
+      const active = document.activeElement;
+      if (active !== start && active !== document.body && !(placed && placed.contains(active))) return;
       const target = document.querySelector<HTMLElement>('.sol-main h2') ?? document.querySelector<HTMLElement>('main h1');
-      if (!target) { if (performance.now() < until) frame = requestAnimationFrame(go); return; }
-      if (target.contains(document.activeElement)) return;
-      if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
-      target.focus({ preventScroll: true });
+      if (target && !target.contains(active)) {
+        if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
+      if (target && target.contains(document.activeElement)) placed = target;
+      const settled = placed?.isConnected && placed.contains(document.activeElement) && !document.querySelector('main [aria-busy="true"]');
+      if (!settled && performance.now() < until) frame = requestAnimationFrame(go);
     };
     frame = requestAnimationFrame(go);
     return () => cancelAnimationFrame(frame);

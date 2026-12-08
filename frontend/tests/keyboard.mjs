@@ -16,7 +16,12 @@ const focused = page => page.evaluate(() => {
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const s = getComputedStyle(el);
-  const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
+  const shows = st => (st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0) || (st.boxShadow && st.boxShadow !== 'none');
+  // A borderless field inside a styled box (e.g. “$ [   ]”) shows focus on the box via :focus-within; count that, and only that.
+  const p = el.parentElement;
+  const boxRing = el.matches('input, textarea, select') && p && p.matches(':focus-within') && shows(getComputedStyle(p))
+    && (() => { const was = getComputedStyle(p).boxShadow + getComputedStyle(p).outlineStyle; el.blur(); const now = getComputedStyle(p).boxShadow + getComputedStyle(p).outlineStyle; el.focus(); return was !== now; })();
+  const ring = shows(s) || boxRing;
   const name = (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent || el.getAttribute('placeholder') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 60);
   // tabindex=-1 targets (headings that route focus lands on) aren't controls; WCAG 2.4.7 covers operable components.
   return { name, tag: el.tagName.toLowerCase(), cls: el.className?.toString?.() ?? '', ring: ring || el.getAttribute('tabindex') === '-1', primary: el.classList.contains('btn-primary'), disabled: el.disabled === true };
@@ -35,6 +40,12 @@ async function tabTo(page, match, max = 120, where = '') {
   return null;
 }
 const byName = re => f => re.test(f.name);
+/** Waits until the page has loaded its data (no aria-busy left in main), instead of a fixed pause: API latency varies. */
+const settle = async page => {
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => document.querySelector('main') && !document.querySelector('main[aria-busy=true], main [aria-busy=true], .page-loading'), null, { timeout: 30_000 }).catch(() => {});
+  await page.waitForTimeout(300);
+};
 const primary = f => f.primary && !f.disabled;
 
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -46,8 +57,12 @@ const viewport = { width: 1440, height: 900 };
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   await page.goto(BASE + '/');
-  await page.waitForTimeout(800);
-  check(Boolean(await tabTo(page, byName(/Skip to content/), 3, 'client')), 'skip link is the first Tab stop');
+  await page.getByLabel('Client name').waitFor({ timeout: 30_000 });
+  await settle(page);
+  // On load the page moves focus to its heading (for screen readers), so the skip link sits just before it: Shift+Tab reaches it.
+  let skip = null;
+  for (let i = 0; i < 4 && !skip; i++) { await page.keyboard.press('Shift+Tab'); const f = await focused(page); if (f && /Skip to content/.test(f.name)) skip = f; }
+  check(Boolean(skip), 'skip link comes before the page content (Shift+Tab from the focused heading)');
   await page.keyboard.press('Enter');
   check(await page.evaluate(() => document.activeElement?.id === 'main'), 'skip link moves focus to main');
   check(Boolean(await tabTo(page, f => f.tag === 'input' && /Client name/i.test(f.name), 20, 'client')), 'client name field reachable');
@@ -77,11 +92,13 @@ const viewport = { width: 1440, height: 900 };
   for (let i = 0; i < 8 && !/\/start\/save/.test(page.url()); i++) {
     const at = page.url();
     const step = at.replace(BASE, '');
+    // Steps like opportunities assemble their content first; wait for the primary action instead of tabbing past it.
+    await page.locator('.btn-primary:visible:not([disabled])').first().waitFor({ timeout: 30_000 }).catch(() => {});
     const f = await tabTo(page, primary, 200, step);
     if (!f) { check(false, 'primary action reachable on ' + step); break; }
     await page.keyboard.press('Enter');
     await page.waitForFunction(u => location.href !== u, at, { timeout: 10_000 }).catch(() => {});
-    await page.waitForTimeout(800);
+    await settle(page);
   }
   check(/\/start\/save/.test(page.url()), 'onboarding reaches the save step by keyboard');
   const cont = await tabTo(page, byName(/Continue building and selling/), 80, 'save');
@@ -111,12 +128,12 @@ if (process.env.SID) {
   const work = workspace.work.find(w => passing(w) && w.releases.length) ?? workspace.work.find(passing) ?? workspace.work[0];
   console.log('solution: ' + work.templateId + ' (' + (passing(work) ? 'tests passing' : 'tests not passing') + ', ' + work.releases.length + ' release(s))');
   await page.goto(BASE + '/solutions/' + work.id + '/test');
-  await page.waitForTimeout(1500);
+  await settle(page);
   // Make the current configuration tested (e2e may have left it stale), then follow the primary actions.
   const run = await tabTo(page, f => /^Run tests$|^Run again$|Re-run/.test(f.name) && !f.disabled, 200, 'test');
   if (run) { await page.keyboard.press('Enter'); await page.waitForFunction(() => /checks passed|blocking/.test(document.querySelector('.run-bar')?.textContent ?? ''), null, { timeout: 60_000 }).catch(() => {}); }
   await page.goto(BASE + '/solutions/' + work.id + '/deploy');
-  await page.waitForTimeout(1500);
+  await settle(page);
   const deploy = await tabTo(page, f => /Deploy to|Resume deployment|Retry from|Verify deployment/.test(f.name) && !f.disabled, 200, 'deploy');
   check(Boolean(deploy), 'deploy: the deploy action is reachable (' + (deploy?.name ?? 'none') + ')');
   if (deploy && !/Verify deployment/.test(deploy.name)) {
@@ -128,7 +145,7 @@ if (process.env.SID) {
   if (verify) {
     await page.keyboard.press('Enter');
     await page.waitForURL(/verify/);
-    await page.waitForTimeout(1000);
+    await settle(page);
     const runV = await tabTo(page, f => /Run verification|Verify again|Start monitoring|Promote/.test(f.name) && !f.disabled, 200, 'verify');
     check(Boolean(runV), 'verify: the verification action is reachable');
     if (runV && /Run verification|Verify again/.test(runV.name)) {
@@ -139,11 +156,11 @@ if (process.env.SID) {
   await page.screenshot({ path: `${OUT}/verify.png` });
   // Billing from the sidebar, by keyboard.
   await page.goto(BASE + '/home');
-  await page.waitForTimeout(1200);
+  await settle(page);
   check(Boolean(await tabTo(page, f => f.tag === 'a' && /^Billing$/.test(f.name), 40, 'home')), 'sidebar: Billing reachable');
   await page.keyboard.press('Enter');
   await page.waitForURL(/\/billing/);
-  await page.waitForTimeout(1200);
+  await settle(page);
   check(await page.evaluate(() => document.activeElement?.tagName === 'H1' || Boolean(document.activeElement?.closest('main'))), 'billing: focus moves into the page after navigation');
   // Tab through the whole page once, forwards then back: no trap, every stop has an indicator.
   let stops = 0, last = '';

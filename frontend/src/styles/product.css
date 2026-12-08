@@ -107,7 +107,7 @@ a.eyebrow:hover { color: var(--text); }
 .mini-field.inline select { width: auto; }
 .mini-field .num-input { display: flex; }
 .num-input { display: inline-flex; align-items: center; gap: 2px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 9px; }
-.num-input:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px rgba(27,27,24,.08); }
+.num-input:focus-within { border-color: var(--cta); box-shadow: 0 0 0 4px var(--cta-ring); }
 .num-input input { border: 0 !important; padding: 7px 2px !important; width: 92px; min-width: 0; flex: 1; outline: none; box-shadow: none; background: transparent; font-variant-numeric: tabular-nums; }
 .affix { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .error, .field-error { color: var(--bad); font-size: 13.5px; margin: 8px 0 0; }
@@ -313,7 +313,8 @@ main.onboarding, .share-page { overflow-x: clip; }
 .chips button:hover { background: color-mix(in srgb, var(--hue) 14%, white); }
 .composer { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 .composer input { flex: 1; min-width: 0; border: 1px solid var(--line-strong); border-radius: 999px; padding: 8px 14px; font-size: 14px; outline: none; }
-.composer input:focus { border-color: var(--text); }
+.composer input:focus { border-color: var(--cta); }
+.composer input:focus-visible { box-shadow: 0 0 0 4px var(--cta-ring); }
 .composer button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--text); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .composer button:disabled { background: var(--line-strong); cursor: default; }
 .w { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; background: var(--surface); font-size: 13px; }

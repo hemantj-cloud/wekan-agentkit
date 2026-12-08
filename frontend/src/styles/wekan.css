@@ -194,7 +194,7 @@ svg.mark { width: auto; height: auto; background: none; box-shadow: none; border
 /* Extra */
 .extra-stage .lede { margin-bottom: 18px; }
 .big-note textarea { width: 100%; border: 2px solid var(--line); border-radius: var(--r-xl); padding: 16px 18px; font-size: 16px; resize: vertical; background: #fff; outline: none; }
-.big-note textarea:focus { border-color: var(--coral); }
+.big-note textarea:focus { border-color: var(--cta); box-shadow: 0 0 0 4px var(--cta-ring); }
 .dropzone { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 16px 18px; border: 2px dashed var(--line-strong); border-radius: var(--r-xl); color: var(--muted); font-size: 14.5px; transition: all .12s; }
 .dropzone.over { border-color: var(--coral); background: #fff4ef; }
 .dropzone small { flex-basis: 100%; font-size: 12.5px; color: var(--faint); }
@@ -751,6 +751,7 @@ p.hit { padding: 6px 10px; margin-left: -10px; }
 .chat.immersive .chips button { padding: 8px 14px; font-size: 14px; }
 .chat.immersive .composer { border: 0; padding: 8px max(24px, calc((100% - 760px) / 2)) 22px; }
 .chat.immersive .composer input { padding: 15px 22px; font-size: 15.5px; border-radius: 999px; box-shadow: 0 10px 30px -18px rgba(80, 30, 10, .35); }
+.chat.immersive .composer input:focus-visible { box-shadow: 0 0 0 4px var(--cta-ring), 0 10px 30px -18px rgba(80, 30, 10, .35); }
 .chat.immersive .composer button { width: 46px; height: 46px; align-self: center; }
 .imm-hello { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; padding: 20px 24px; overflow-y: auto; }
 .avatar.lg { width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 750; color: #fff; background: var(--grad); box-shadow: 0 16px 36px -16px rgba(240, 80, 60, .7); animation: rise .2s ease-out both; }
@@ -1464,6 +1465,7 @@ html { scroll-padding-bottom: 110px; }
 .link-box input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14.5px; color: var(--text); }
 .link-box small { flex-basis: 100%; font-size: 12.5px; color: var(--faint); }
 .link-box:focus-within { border-color: var(--cta); }
+.link-box input:focus-visible { outline: 2px solid var(--cta); outline-offset: 4px; border-radius: 4px; }
 
 /* Opportunities: a short assembly, then two options and one story at a time. */
 .assembling { min-height: 56vh; display: grid; place-content: center; gap: var(--s-6); text-align: center; }
