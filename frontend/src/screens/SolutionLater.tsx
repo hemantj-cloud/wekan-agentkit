@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, CircleAlert, CircleDashed, ExternalLink, Link2, Loader2, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
-  currentTests, demoClientFor, deploySteps, deployable, economics, enabledCapabilities, envLabel, envOf, envs, fingerprint, health, latestRelease,
-  liveRelease, needsAppReview, nextStep, num, pct, previewed, requiredIntegrations, usdc, verified,
+  currentTests, demoClientForV18, deploySteps, deployable, economics, enabledCapabilities, envLabel, envOf, envs, fingerprint, health, latestRelease,
+  liveRelease, needsAppReview, workNextStep, num, pct, previewed, requiredIntegrations, usdc, verified,
   type Env, type Release, type Stage, type Work,
 } from '@agentkit/domain';
 import { Demo, shareLink } from './Demo';
@@ -26,13 +26,13 @@ function Preview({ w, t, client, action, go }: StageProps) {
     action(() => patchWork(w.id, { previewed: true })).catch(() => undefined).finally(() => { marking.current = false; });
   };
   async function copy() {
-    const url = shareLink(t, demoClientFor(client), w.config.capabilities, w.config.approval);
+    const url = shareLink(t, demoClientForV18(client), w.config.capabilities, w.config.approval);
     try { await navigator.clipboard.writeText(url); setCopied('Demo link copied. It opens the simulated demo, with no economics.'); }
     catch { setCopied('Copy this link: ' + url); }
   }
   return <section className="preview-stage">
     <StageHead stage="preview"><span className="env-tag draft">Pre-deployment preview · draft · simulated</span></StageHead>
-    <div className="preview-frame"><Demo t={t} client={demoClientFor(client)} caps={w.config.capabilities} assistantName={w.config.assistantName} approval={w.config.approval} variant="immersive" onInteract={mark}/></div>
+    <div className="preview-frame"><Demo t={t} client={demoClientForV18(client)} caps={w.config.capabilities} assistantName={w.config.assistantName} approval={w.config.approval} variant="immersive" onInteract={mark}/></div>
     <Dock note={!ready && <span className="warning"><CircleAlert size={15}/> {currentTests(w) ? 'Some checks are failing.' : 'Run the tests for this configuration first.'}</span>}>
       <button className="btn-ghost lg" onClick={copy}><Link2 size={16}/> Share with {client.name}</button>
       {ready ? <button className="btn-primary lg" onClick={() => { mark(); go('deploy'); }}>Deploy solution <ArrowRight size={18}/></button>
@@ -141,7 +141,7 @@ function Verify({ w, t, client, action, go, focus }: StageProps) {
   if (!release) return <section><StageHead stage="verify"/><p className="lede">Nothing is deployed yet. Deploy a tested version, then confirm it here.</p><Dock><button className="btn-primary lg" onClick={() => go('deploy')}>Go to deployment</button></Dock></section>;
   const v = release.verification;
   const ok = verified(release);
-  const url = shareLink(t, demoClientFor(client), release.config.capabilities, release.config.approval);
+  const url = shareLink(t, demoClientForV18(client), release.config.capabilities, release.config.approval);
   const run = async () => { if (busy) return; setBusy(true); try { await action(() => verifyRelease(w.id, release.version)); } catch { /* shown by the route */ } finally { setBusy(false); } };
   return <section className="verify">
     <StageHead stage="verify">{lives.length > 1 && <Segmented label="Deployed environment" value={env!} onChange={setEnv} options={lives.map(r => ({ value: envOf(r), label: envLabel[envOf(r)] }))}/>}</StageHead>
@@ -149,7 +149,7 @@ function Verify({ w, t, client, action, go, focus }: StageProps) {
       <div className="deployed-frame">
         <div className="deployed-bar"><span className="live-dot" aria-hidden="true"/><strong>Deployed · {envLabel[envOf(release)]} · v{release.version} · simulated</strong><span className="spacer"/>
           <a className="btn-link sm" href={url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Open demo link</a></div>
-        <Demo t={t} client={demoClientFor(client)} caps={release.config.capabilities} assistantName={release.config.assistantName} approval={release.config.approval} site={client.site}/>
+        <Demo t={t} client={demoClientForV18(client)} caps={release.config.capabilities} assistantName={release.config.assistantName} approval={release.config.approval} site={client.site}/>
         <p className="fine">Runs the deployed configuration, not your draft. The link opens the public simulated demo; a real deployment has its own URL.</p>
       </div>
       <div className="checks">
@@ -200,7 +200,7 @@ function Maintain({ w, t, client, action, go }: StageProps) {
     h.state === 'usage' && recorded && <p key="u" className="notice">Usage is {ratio.toFixed(1)}× the estimate. At this volume your monthly profit is {usdc(recorded.monthlyProfit)} ({pct(recorded.monthlyMargin)}). <Link className="btn-link sm" to={'/solutions/' + w.id + '/economics'}>Review pricing</Link></p>,
   ].filter(Boolean);
   return <section className="maintain">
-    <div className={'health health-' + h.state}><Status tone={h.state === 'ok' ? 'ok' : 'warn'}>{h.label}</Status><h2>{h.state === 'ok' ? client.name + '’s ' + surfaceNoun(t) + ' is running' : nextStep(w)}</h2>
+    <div className={'health health-' + h.state}><Status tone={h.state === 'ok' ? 'ok' : 'warn'}>{h.label}</Status><h2>{h.state === 'ok' ? client.name + '’s ' + surfaceNoun(t) + ' is running' : workNextStep(w)}</h2>
       <p className="muted">Production v{live.version} since {fmtDate(live.finishedAt ?? live.startedAt)} · simulated deployment</p></div>
     <Flash message={flash}/>
     {open.map(i => <div key={i.id} className="incident" role="alert"><strong><CircleAlert size={16}/> {i.title}</strong><p>{i.detail}</p>

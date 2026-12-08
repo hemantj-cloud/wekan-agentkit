@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
-import { allowedStage, blankDraft, hostOf, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead } from '@agentkit/domain';
+import { allowedStage, blankDraft, hostOf, normalizeDraft, saveDraftToWork, DraftSchema, type Draft, type SiteRead } from '@agentkit/domain';
 import type { Db } from '../db/client';
 import { onboardingDrafts, workspaces } from '../db/schema';
 import { conflict, notFound, unauthorized } from '../errors';
@@ -89,7 +89,7 @@ export async function saveOnboarding(db: Db, session: Session, user: SessionUser
     if (existingWs) await tx.update(workspaces).set({ name: details.agencyName, owner: details.ownerName || existingWs.owner, updatedAt: new Date() }).where(eq(workspaces.id, ws.id));
     const before = (await loadWorkspace(tx, ws.id))!;
     const after = structuredClone(before);
-    const dest = saveDraft(after, draft);
+    const dest = saveDraftToWork(after, draft);
     await persistChanges(tx, ws.id, before, after);
     const workId = dest.startsWith('solutions/') ? dest.split('/')[1].split('?')[0] : null;
     const clientId = workId ? after.work.find(w => w.id === workId)!.clientId : dest.split('/')[1];
@@ -106,7 +106,7 @@ export async function saveIntake(db: Db, workspaceId: string, userId: string) {
   const draft = toDraft(row);
   if (!allowedStage(draft, 'save') || !draft.client.name.trim()) throw conflict('STAGE_NOT_ALLOWED', 'Finish the earlier steps first.');
   const { result, state } = await mutate(db, workspaceId, async (s, tx) => {
-    const dest = saveDraft(s, draft);
+    const dest = saveDraftToWork(s, draft);
     const workId = dest.startsWith('solutions/') ? dest.split('/')[1].split('?')[0] : null;
     const clientId = workId ? s.work.find(w => w.id === workId)!.clientId : dest.split('/')[1];
     await tx.update(onboardingDrafts).set({ closedAt: new Date(), savedClientId: clientId, savedWorkId: workId, updatedAt: new Date() }).where(eq(onboardingDrafts.id, row.id));

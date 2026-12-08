@@ -5,7 +5,7 @@ import { hostOf, isObserved, kindLabel, kindOf, rank, siteSource, type SiteRead 
 import { readSite } from '../api/onboarding';
 import { Earnings } from './Earnings';
 import { answerAt, questionAt, type Option } from '@agentkit/domain';
-import { baseFacts, blankClient, builderFor, capabilitiesFor, demoClientFor, estimateFor, formatDuration, optionsFor, type Agency, type Client, type ClientFile, type Draft, type DraftStage } from '@agentkit/domain';
+import { baseFacts, blankClient, builderFor, capabilitiesFor, demoClientForV18, estimateFor, formatDuration, optionsFor, type Agency, type Client, type ClientFile, type Draft, type DraftStage } from '@agentkit/domain';
 import { emptyProgress, Opportunities } from './Opportunity';
 import { Demo } from './Demo';
 import { economics, pct, usd } from '@agentkit/domain';
@@ -348,7 +348,7 @@ function PreviewStep({ draft, next }: { draft: Draft; next: () => void }) {
   const frame = framingFor(t, capsOf(draft, t));
   return <section className="preview-stage" style={{ ['--hue' as string]: t.hue }}>
     <header className="preview-head"><h1>{c.name}’s {frame.noun}</h1><span className="fine">Simulated with sample data · reflects every change you made</span></header>
-    <Demo key={t.id} variant="immersive" t={t} client={demoClientFor(c)} caps={capsOf(draft, t)} assistantName={c.name + ' assistant'} approval memoryKey={(c.id || c.website) + ':' + t.id}/>
+    <Demo key={t.id} variant="immersive" t={t} client={demoClientForV18(c)} caps={capsOf(draft, t)} assistantName={c.name + ' assistant'} approval memoryKey={(c.id || c.website) + ':' + t.id}/>
     <Dock><button className="btn-primary xl" onClick={next}>See the economics <ArrowRight size={20}/></button></Dock>
   </section>;
 }
@@ -398,7 +398,7 @@ function SaveStep({ draft, agency, pending, save, account, variant }: { draft: D
     <p className="measured">Measured while this tab was open and in use.</p></> : <h1>Look what you’ve created.</h1>}
     {t && frame ? <>
       <div className="reveal">
-        <Demo key={t.id + ':' + replay} variant="immersive" t={t} client={demoClientFor(c)} caps={caps} assistantName={c.name + ' assistant'} approval autoplay/>
+        <Demo key={t.id + ':' + replay} variant="immersive" t={t} client={demoClientForV18(c)} caps={caps} assistantName={c.name + ' assistant'} approval autoplay/>
         <button type="button" className="btn-link sm reveal-replay" onClick={() => setReplay(n => n + 1)}>Replay the walkthrough</button>
       </div>
       <dl className="summary">

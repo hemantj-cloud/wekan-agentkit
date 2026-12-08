@@ -15,6 +15,7 @@ export const SiteReadSchema = z.object({
   headings: z.array(str(300)).max(60).optional(), links: z.array(str(2000)).max(200).optional(), excerpt: str(20000).optional(),
   tech: z.array(TechSchema).max(30).optional(), products: z.array(ProductSchema).max(60).optional(), productSource: str(300).optional(),
   error: str(500).optional(), at: iso,
+  themeColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
 });
 
 const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative(), type: str(120), text: str(200_000).optional() });
@@ -78,10 +79,12 @@ export type ApiError = z.infer<typeof ApiErrorSchema>;
 /* ---------------- Phase 2: workspace ---------------- */
 
 const num = (max: number) => z.number().finite().min(0).max(max);
-export const ConnectionSchema = z.enum(['none', 'sandbox', 'unavailable']);
+export const ConnectionSchema = z.enum(['none', 'requested', 'sandbox', 'unavailable']);
 export const ConfigSchema = z.object({
   capabilities: z.array(str(60)).max(40), assistantName: str(60), contact: str(200), approval: z.boolean(), dataAccess: z.boolean(),
   connections: z.record(str(40), ConnectionSchema),
+  rules: z.record(str(40), z.number().finite()).optional(),
+  systems: z.record(str(40), str(120)).optional(),
 });
 export const EstimateSchema = z.object({
   volume: num(1e8), inputTokens: num(1e7), outputTokens: num(1e7),
@@ -90,6 +93,8 @@ export const EstimateSchema = z.object({
   help: z.object({ consultation: z.boolean().optional(), implementation: z.boolean().optional() }).optional(),
   consultHours: num(1e4), consultRate: num(1e5), implShare: num(100), implRate: num(1e5), oneTimeExtras: num(1e8), monthlyExtras: num(1e8), maintenanceHours: num(1e4),
   setupPrice: num(1e8).optional(), monthlyPrice: num(1e8).optional(),
+  extraHours: num(1e4).optional(),
+  targets: z.object({ setup: z.number().finite().min(0).max(99), monthly: z.number().finite().min(0).max(99) }).optional(),
   value: z.record(str(60), z.number().finite()),
 });
 export const StageSchema = z.enum(['earnings', 'build', 'test', 'preview', 'deploy', 'verify', 'maintain']);
@@ -162,3 +167,79 @@ export const PatchWorkspaceRequest = z.object({
 });
 /** Deleting needs the workspace name typed back, so a stray click can't do it. */
 export const DeleteWorkspaceRequest = z.object({ confirm: str(120) });
+
+/* ---------------- v34 records (M32): projects, scope, proposals, decisions, revisions ----------------
+ * The shapes M33 stores in the projects, proposals, proposal_decisions and revisions tables and the v34 routes return.
+ * They validate structure only; every rule (staleness, approval, gates) stays in the domain functions.
+ */
+
+export const PhaseSchema = z.enum(['discover', 'sell', 'deliver', 'live']);
+export const DecisionSchema = z.enum(['awaiting', 'changes', 'approved', 'partial', 'declined', 'postponed']);
+export const AssetIdSchema = z.enum(['video', 'demo', 'brief', 'estimate']);
+const money = num(1e9);
+
+/** A requirement or constraint in the scope of work. */
+export const RequirementSchema = z.object({
+  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), confirmed: z.boolean(),
+});
+/** The confirmed scope: when it was confirmed, and the scope fingerprint (`scopeFingerprint`) it was confirmed for. */
+export const ScopeConfirmationSchema = z.object({ at: iso, scope: str(20_000) });
+
+/** One decision the agency records on a shared proposal version (append-only in M33). */
+export const ProposalDecisionSchema = z.object({
+  status: DecisionSchema, at: iso, note: str(2000).optional(), evidence: str(1000).optional(), followUp: str(10).optional(),
+  approvedItems: z.array(str(64)).max(20).optional(),
+});
+/** Input to record a decision: what the agency enters. The server adds the time and applies `recordDecision`. */
+export const RecordDecisionRequest = z.object({
+  status: DecisionSchema.exclude(['awaiting']),
+  note: str(2000).trim().optional(), evidence: str(1000).trim().optional(),
+  followUp: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  approvedItems: z.array(str(64)).max(20).optional(),
+});
+
+export const ProposalItemSchema = z.object({ workId: str(64), templateId: str(40), name: str(120), capabilities: z.array(str(60)).max(40), setup: money, monthly: money });
+/** One version of a proposal: frozen once shared (a later change is a new version). */
+export const ProposalVersionSchema = z.object({
+  version: z.number().int().min(1), at: iso, scope: str(20_000), items: z.array(ProposalItemSchema).max(20),
+  setup: money, monthly: money, validDays: z.number().int().min(1).max(365),
+  intro: str(4000), brief: str(100_000), keys: z.record(AssetIdSchema, str(64)),
+  sharedAt: iso.optional(), decision: ProposalDecisionSchema.optional(), basis: z.number().int().min(1).optional(),
+});
+
+/** The approval in force: the version, scope fingerprint and totals it was given for (`approved`, `agreementStale`). */
+export const AgreementSchema = z.object({
+  at: iso, scope: str(20_000), setup: money, monthly: money, carried: z.boolean().optional(), proposal: z.number().int().min(1).optional(),
+  components: z.array(z.object({ templateId: str(40), name: str(120), capabilities: z.array(str(60)).max(40) })).max(20),
+});
+
+const RevisionAnswerSchema = z.union([str(4000), z.array(str(200)).max(40), z.number().finite(), z.object({ setup: money, monthly: money })]);
+export const RevisionAreaSchema = z.enum(['capabilities', 'rules', 'systems', 'approval', 'pricing', 'volume', 'delivery', 'assistance', 'proposal', 'deliverables']);
+/** A client's requested changes being described (describe → clarify → review). Files are names only; their text stays in the browser. */
+export const RevisionDraftSchema = z.object({
+  startedAt: iso, fromVersion: z.number().int().min(1), stage: z.enum(['capture', 'clarify', 'review']),
+  request: str(10_000), links: z.array(str(300)).max(10), files: z.array(z.object({ name: str(260), size: z.number().nonnegative(), type: str(120) })).max(10), extra: str(10_000),
+  answers: z.record(str(120), RevisionAnswerSchema), areas: z.array(RevisionAreaSchema).max(10).optional(),
+});
+/** A revision applied in one write, kept as history. */
+export const RevisionRecordSchema = z.object({
+  at: iso, fromVersion: z.number().int().min(1), toVersion: z.number().int().min(1), request: str(10_000), changes: z.array(str(1000)).max(100), unsupported: z.array(str(1000)).max(100),
+});
+export const RevisionReviewSchema = z.object({
+  at: iso, version: z.number().int().min(1), steps: z.array(z.enum(['solutions', 'scope', 'economics', 'proposal'])).max(4), kinds: z.array(str(40)).max(20), priced: iso.optional(),
+});
+
+/** A project: one client, one solution (v34). `componentIds` are the work records it holds (one for new projects). */
+export const ProjectSchema = z.object({
+  id: str(64), clientId: str(64), name: str(200), createdAt: iso, updatedAt: iso,
+  componentIds: z.array(str(64)).max(10), phase: PhaseSchema, step: str(40).optional(), component: str(64).optional(),
+  clientConfirmed: iso.optional(), skipped: z.array(str(120)).max(50).optional(),
+  problem: str(2000).optional(), problemConfirmed: iso.optional(), solutionsConfirmed: iso.optional(),
+  proposals: z.array(ProposalVersionSchema).max(100).optional(), intro: str(4000).optional(), validDays: z.number().int().min(1).max(365).optional(),
+  archived: iso.optional(), handover: z.object({ to: str(200), at: iso, note: str(2000).optional() }).optional(),
+  process: str(4000).optional(), requirements: z.array(RequirementSchema).max(100).optional(), answers: z.record(str(120), str(2000)).optional(),
+  designed: ScopeConfirmationSchema.optional(), agreement: AgreementSchema.optional(),
+  revision: RevisionDraftSchema.optional(), revisions: z.array(RevisionRecordSchema).max(100).optional(), revisionReview: RevisionReviewSchema.optional(),
+  origin: z.enum(['onboarding', 'workspace', 'template', 'earlier']).optional(),
+}).passthrough();
+export type ProjectDTO = z.infer<typeof ProjectSchema>;

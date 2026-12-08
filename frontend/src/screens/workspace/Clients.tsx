@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Download, ExternalLink, FileUp, Globe, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
-  capabilitiesFor, csvParse, estimateFor, health, hostOf, liveRelease, needs, nextStep, siteSource, stageFor, stageLabel, templateById, xlsxRows,
+  capabilitiesFor, csvParse, estimateFor, health, hostOf, liveRelease, needs, workNextStep, siteSource, workStageFor, workStageLabel, templateById, xlsxRows,
   type Estimate, type ImportDTO, type Progress, type SiteRead, type Template,
 } from '@agentkit/domain';
 import { useWorkspace } from '../../app/WorkspaceContext';
@@ -192,7 +192,7 @@ export function ClientDetail() {
       {work.some(w => liveRelease(w)) && <Link className="btn-ghost sm" to={'/billing/' + c.id}>Billing for {c.name}</Link>}</div>
     {error && <p className="field-error" role="alert">{error}</p>}
     {work.length > 0 && <><h2 className="section-title">Solutions</h2><ul className="rows">{work.map(w => { const t = templateById(w.templateId); if (!t) return null; const live = liveRelease(w); return <li key={w.id}>
-      <Link to={solutionPath(w)}><span className="swatch" style={{ background: t.hue }} aria-hidden="true"/><span className="grow"><strong>{t.name}</strong><small>{live ? 'Live v' + live.version : stageLabel[stageFor(w)]}</small></span><Progress7 w={w}/><span className="muted">{nextStep(w)}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>; })}</ul></>}
+      <Link to={solutionPath(w)}><span className="swatch" style={{ background: t.hue }} aria-hidden="true"/><span className="grow"><strong>{t.name}</strong><small>{live ? 'Live v' + live.version : workStageLabel[workStageFor(w)]}</small></span><Progress7 w={w}/><span className="muted">{workNextStep(w)}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>; })}</ul></>}
     <details className="client-facts-panel">
       <summary>What we know about {c.name}</summary>
       <div className="client-facts">

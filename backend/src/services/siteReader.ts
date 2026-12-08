@@ -150,6 +150,13 @@ const techRules: [string, TechKind, RegExp, string][] = [
   ['Mailchimp', 'email', /chimpstatic\.com|list-manage\.com/i, 'Page loads Mailchimp sign-up forms'],
 ];
 
+/** A declared `theme-color` as #rrggbb, or undefined. Only plain hex colours are taken; names, rgb() and media variants are ignored. */
+export function themeColorOf(value?: string) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value?.trim() ?? '');
+  if (!m) return undefined;
+  return ('#' + (m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1])).toLowerCase();
+}
+
 export function parseHomepage(html: string, headers?: { get(name: string): string | null }) {
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(m => attributes(m[0]));
   const meta = (key: string) => metas.find(m => (m.name ?? m.property ?? '').toLowerCase() === key)?.content?.trim();
@@ -166,6 +173,7 @@ export function parseHomepage(html: string, headers?: { get(name: string): strin
     title: (clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '') || meta('og:title'))?.slice(0, 500),
     description: (meta('description') || meta('og:description'))?.slice(0, 2000),
     siteName: meta('og:site_name')?.slice(0, 300),
+    themeColor: themeColorOf(meta('theme-color')),
     headings, links, tech, currency,
     excerpt: clean(body).slice(0, 2500),
   };

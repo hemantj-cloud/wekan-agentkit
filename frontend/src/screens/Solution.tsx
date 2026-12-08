@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, ChevronRight, CircleAlert, CircleDashed, Loader2, Plug, ShieldCheck, Trash2, Wrench } from 'lucide-react';
 import {
-  assistance, blocking, builderFor, currentTests, demoClientFor, deployable, enabledCapabilities, health, helpOf, liveRelease, num, previewed,
-  requiredIntegrations, stageLabel, stages, verified, withHelp,
+  assistance, blocking, builderFor, currentTests, demoClientForV18, deployable, enabledCapabilities, health, helpOf, liveRelease, num, previewed,
+  requiredIntegrations, workStageLabel, stages, verified, withHelp,
   type Client, type Connection, type MutationDTO, type Stage, type Template, type TestResult, type Trace, type Work, type Workspace,
 } from '@agentkit/domain';
 import { Demo } from './Demo';
@@ -30,7 +30,7 @@ const objective: Record<Stage, string> = {
 };
 
 export function StageHead({ stage, children }: { stage: Stage; children?: ReactNode }) {
-  return <header className="stage-head"><div><h2>{stageLabel[stage]}</h2><p className="lede">{objective[stage]}</p></div>{children}</header>;
+  return <header className="stage-head"><div><h2>{workStageLabel[stage]}</h2><p className="lede">{objective[stage]}</p></div>{children}</header>;
 }
 
 type Props = Omit<StageProps, 'go' | 'focus'> & { stage: Stage; welcome?: boolean; focus?: string; remove: () => Promise<void>; later: Partial<Record<Stage, (p: StageProps) => ReactNode>> };
@@ -60,7 +60,7 @@ export function Solution({ w, t, client, state, stage, change, action, remove, w
     </header>
     <nav className="lifecycle" aria-label="Solution lifecycle"><ol>{delivery.map((s, i) => <li key={s}>
       <Link to={'/solutions/' + w.id + '/' + s} aria-current={s === stage ? 'step' : undefined} className={(done[s] ? 'done' : '') + (s === next && s !== stage ? ' next' : '')} onClick={() => change(x => { x.stage = s; }, true)}>
-        <span className="n" aria-hidden="true">{done[s] ? <Check size={12}/> : i + 1}</span>{stageLabel[s]}{s === next && s !== stage && <span className="sr-only"> (next)</span>}</Link></li>)}</ol></nav>
+        <span className="n" aria-hidden="true">{done[s] ? <Check size={12}/> : i + 1}</span>{workStageLabel[s]}{s === next && s !== stage && <span className="sr-only"> (next)</span>}</Link></li>)}</ol></nav>
     {welcome && <p className="welcome-banner" role="status"><Check size={16}/> Saved to your workspace. When {client.name} agrees, configure it here.</p>}
     <div className="sol-main" key={stage}>
       {stage === 'earnings' && <Economics {...props} remove={remove}/>}
@@ -166,7 +166,7 @@ function Build({ w, t, client, change, go, focus }: StageProps) {
         </div>
       </div>
       <aside className="studio-preview" aria-label="Live preview"><div className="preview-label"><span className="live-dot" aria-hidden="true"/>Live preview <small>draft · simulated</small></div>
-        <Demo t={t} client={demoClientFor(client)} caps={c.capabilities} assistantName={c.assistantName} approval={c.approval} variant="compact"/></aside>
+        <Demo t={t} client={demoClientForV18(client)} caps={c.capabilities} assistantName={c.assistantName} approval={c.approval} variant="compact"/></aside>
     </div>
     <Dock><button className="btn-primary lg" onClick={() => go('test')}>Run tests <ArrowRight size={18}/></button></Dock>
   </section>;
@@ -250,7 +250,7 @@ function Test({ w, t, client, action, go }: StageProps) {
     <Tabs tabs={[{ id: 'cases' as TestTab, label: 'Test cases' }, { id: 'chat' as TestTab, label: 'Simulation chat' }]} value={tab} onChange={setTab} label="Test views"/>
     {tab === 'chat' ? <div className="tab-panel" role="tabpanel" aria-labelledby="tab-chat">
       <p className="muted">Talk to the draft configuration. Open “How this worked” on any reply to see the tool calls. Scripted simulation with sample data, not a live model.</p>
-      <Demo t={t} client={demoClientFor(client)} caps={w.config.capabilities} assistantName={w.config.assistantName} approval={w.config.approval} canvas memoryKey={'test-' + w.id}/>
+      <Demo t={t} client={demoClientForV18(client)} caps={w.config.capabilities} assistantName={w.config.assistantName} approval={w.config.approval} canvas memoryKey={'test-' + w.id}/>
     </div> : <div className="tab-panel" role="tabpanel" aria-labelledby="tab-cases">
       {stale && <p className="warning" role="status"><CircleAlert size={15}/> The configuration changed since the last run. Run the tests again before deploying.</p>}
       {!tests ? <div className="test-empty"><ShieldCheck size={28} aria-hidden="true"/><h3>Ready to test {w.config.assistantName || 'the assistant'}</h3>

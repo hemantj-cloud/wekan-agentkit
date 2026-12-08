@@ -1,12 +1,15 @@
 import { templateById } from './catalogue';
-import { liveRelease, stageFor, stageLabel, verified, type Workspace } from './model';
+import { liveRelease, verified, type Expense, type Workspace } from './model';
+import { workStageFor, workStageLabel } from './v18';
 import { economics } from './pricing';
 
+/** Every solution's economics. Actual means a verified live Production release; everything else is projected. */
 export function portfolio(state: Workspace) {
   const rows = state.work.flatMap(w => {
     const t = templateById(w.templateId);
     if (!t) return [];
-    const live = liveRelease(w);
+    const release = liveRelease(w);
+    const live = verified(release) ? release : undefined;
     const r = economics(t, (live?.config ?? w.config).capabilities, live ? { ...w.estimate, model: live.model } : w.estimate);
     return [{ w, t, live, r }];
   });
@@ -17,16 +20,14 @@ export function portfolio(state: Workspace) {
   return {
     rows, live, pipeline,
     mrr: sum(live, x => x.r.monthlyPrice), cost: sum(live, x => x.r.monthlyCost), profit: sum(live, x => x.r.monthlyProfit),
-    pipelineYear: sum(pipeline, x => x.r.yearOne),
+    pipelineYear: sum(pipeline, x => x.r.yearOne), pipelineSetup: sum(pipeline, x => x.r.setupPrice), pipelineMonthly: sum(pipeline, x => x.r.monthlyPrice),
   };
 }
 
-/** Client-level profitability. Only verified live releases count; manual expenses are added on top. */
-export function clientLedger(state: Workspace, clientId: string) {
-  const p = portfolio(state);
-  const rows = p.live.filter(x => x.w.clientId === clientId);
-  const expenses = (state.expenses ?? []).filter(e => e.clientId === clientId);
-  const sum = (f: (x: typeof rows[number]) => number) => rows.reduce((s, x) => s + f(x), 0);
+type Row = ReturnType<typeof portfolio>['rows'][number];
+
+function ledger(rows: Row[], expenses: Expense[]) {
+  const sum = (f: (x: Row) => number) => rows.reduce((s, x) => s + f(x), 0);
   const manualOnce = expenses.filter(e => e.kind === 'one-time').reduce((s, e) => s + e.amount, 0);
   const manualMonthly = expenses.filter(e => e.kind === 'monthly').reduce((s, e) => s + e.amount, 0);
   const setupRevenue = sum(x => x.r.setupPrice), monthlyRevenue = sum(x => x.r.monthlyPrice);
@@ -41,11 +42,29 @@ export function clientLedger(state: Workspace, clientId: string) {
   };
 }
 
+/** Client-level profitability. Only verified live releases count; manual expenses are added on top. */
+export function clientLedger(state: Workspace, clientId: string) {
+  const p = portfolio(state);
+  return ledger(p.live.filter(x => x.w.clientId === clientId), (state.expenses ?? []).filter(e => e.clientId === clientId));
+}
+
+/** Project-level actuals and projections, kept apart. */
+export function projectLedger(state: Workspace, projectId: string) {
+  const p = portfolio(state);
+  const project = state.projects?.find(x => x.id === projectId);
+  const ids = new Set(project?.componentIds ?? []);
+  const expenses = (state.expenses ?? []).filter(e => e.projectId === projectId || (e.workId && ids.has(e.workId)));
+  const projected = p.rows.filter(x => ids.has(x.w.id));
+  return {
+    actual: ledger(p.live.filter(x => ids.has(x.w.id)), expenses),
+    projected: { setup: projected.reduce((s, x) => s + x.r.setupPrice, 0), monthly: projected.reduce((s, x) => s + x.r.monthlyPrice, 0), monthlyProfit: projected.reduce((s, x) => s + x.r.monthlyProfit, 0), rows: projected },
+  };
+}
 
 /* ---------------- Plain views for the API ---------------- */
 
 /** Why a solution isn't counted yet. */
-const notCounted = (x: ReturnType<typeof portfolio>['pipeline'][number]) => x.live ? 'Live v' + x.live.version + ', not verified' : stageLabel[stageFor(x.w)];
+const notCounted = (x: ReturnType<typeof portfolio>['pipeline'][number]) => { const l = liveRelease(x.w); return l ? 'Live v' + l.version + ', not verified' : workStageLabel[workStageFor(x.w)]; };
 
 /** One client's ledger as plain data (no records), for `GET /api/billing/:clientId`. */
 export function ledgerView(state: Workspace, clientId: string) {
@@ -85,7 +104,7 @@ export function billingView(state: Workspace) {
     })),
     pipeline: p.pipeline.map(x => ({
       workId: x.w.id, clientId: x.w.clientId, clientName: state.clients.find(c => c.id === x.w.clientId)?.name ?? 'Client', name: x.t.name,
-      setupPrice: x.r.setupPrice, monthlyPrice: x.r.monthlyPrice, stage: stageFor(x.w), why: notCounted(x),
+      setupPrice: x.r.setupPrice, monthlyPrice: x.r.monthlyPrice, stage: workStageFor(x.w), why: notCounted(x),
     })),
   };
 }

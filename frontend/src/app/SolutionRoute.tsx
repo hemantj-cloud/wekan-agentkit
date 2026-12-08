@@ -1,5 +1,5 @@
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { stageFor, stages, templateById, type Stage } from '@agentkit/domain';
+import { workStageFor, stages, templateById, type Stage } from '@agentkit/domain';
 import { useWorkspace } from './WorkspaceContext';
 import { useWorkEditor } from './useWorkEditor';
 import { useStatus } from './status';
@@ -22,7 +22,7 @@ export function SolutionRoute() {
   const client = w && data?.state.clients.find(c => c.id === w.clientId);
   if (!w || !t || !client) return <NotFoundPage title="Solution not found" back="/clients" backLabel="Clients"/>;
   const stage = fromSlug(slug);
-  if (!stage) return <Navigate to={'/solutions/' + w.id + '/' + stageSlug(stageFor(w)) + (query.toString() ? '?' + query : '')} replace/>;
+  if (!stage) return <Navigate to={'/solutions/' + w.id + '/' + stageSlug(workStageFor(w)) + (query.toString() ? '?' + query : '')} replace/>;
   async function remove() {
     try {
       const r = await action(() => deleteWork(w!.id));
