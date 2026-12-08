@@ -1,6 +1,6 @@
 # Technical debt register
 
-**Updated:** 2026-12-07 · Keep this current: add an item when you knowingly take a shortcut, and tick or delete it when it's paid. Each item says where it lives, why it matters and which milestone pays it.
+**Updated:** 2026-12-08 · Keep this current: add an item when you knowingly take a shortcut, and tick or delete it when it's paid. Each item says where it lives, why it matters and which milestone pays it.
 
 Severity: **High** = blocks a planned milestone or can break production · **Medium** = slows every change in its area · **Low** = tidy-up.
 
@@ -40,12 +40,12 @@ Severity: **High** = blocks a planned milestone or can break production · **Med
 
 | Id | Debt | Where | Sev. | Paid by |
 |---|---|---|---|---|
-| TD-Q1 | Component tests for the onboarding step guard and load/sync error states. | M05, M17 B4 | Medium | M17 B4 |
-| TD-Q2 | e2e for the honest empty state (a bare name with no site gets no recommendation). | M06, M17 B5 | Medium | M17 B5 |
-| TD-Q3 | Shell audit (offline banner, status-banner timing, skip link, error boundary) not re-verified against M00. | M00, M17 B6 | Low | M17 B6 |
-| TD-Q4 | Accessibility pass (axe on every route, keyboard-only flow) not completed. Scripts exist (`shots.mjs --all`, `keyboard.mjs`). | M16, M17 B7 | Medium | M17 B7 |
+| ~~TD-Q1~~ | **Paid 2026-12-08 (M17 B4–B7).** Component tests for the onboarding step guard and load/sync error states. | M05, M17 B4 | Medium | M17 B4 |
+| ~~TD-Q2~~ | **Paid 2026-12-08 (M17 B4–B7).** e2e for the honest empty state (a bare name with no site gets no recommendation). | M06, M17 B5 | Medium | M17 B5 |
+| ~~TD-Q3~~ | **Paid 2026-12-08 (M17 B4–B7).** Shell audit (offline banner, status-banner timing, skip link, error boundary) not re-verified against M00. | M00, M17 B6 | Low | M17 B6 |
+| ~~TD-Q4~~ | **Paid 2026-12-08 (M17 B4–B7).** Accessibility pass (axe on every route, keyboard-only flow) not completed. Scripts exist (`shots.mjs --all`, `keyboard.mjs`). | M16, M17 B7 | Medium | M17 B7 |
 | TD-Q5 | No branch protection: CI is advisory only (GitHub Pro needed for a private repo). | M17 A1 | Medium | Owner |
-| TD-Q6 | Production e2e sometimes stalls on the first mobile page load. It hasn't been reproduced. | M17 session log 2026-12-06 | Low | Watch |
+| TD-Q6 | Production e2e sometimes stalls on the first mobile page load. It hasn't been reproduced. 2026-12-08: local stalls traced to the router's DNS refusing the Neon host (and stale kept e2e data); production not re-checked. | M17 session log 2026-12-06 | Low | Watch |
 | TD-Q7 | The tracker README links `docs/phase2.md`, which doesn't exist. | `screens_and_routes/README.md` (Phase 2 heading) | Low | Next doc pass |
 
 ## S. Simulated on purpose (product debt, not code debt)

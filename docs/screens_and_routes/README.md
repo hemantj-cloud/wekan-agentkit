@@ -50,8 +50,8 @@ Full write-up of what Phase 2 delivered, what stays simulated and what's open: [
 | M13 | [Solution II: preview, deploy, verify, maintain](M13-solution-preview-deploy-verify-maintain.md) | `/solutions/:workId/preview\|deploy\|verify\|maintain` | Done |
 | M14 | [Billing](M14-billing.md) | `/billing`, `/billing/:clientId` | Done |
 | M15 | [Account](M15-account.md) | `/account` | Done |
-| M16 | [Release hardening](M16-release-hardening.md) | all | In progress |
-| M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Not started |
+| M16 | [Release hardening](M16-release-hardening.md) | all | Done |
+| M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Done |
 
 ## Phase 2b: more opportunities from the Agency Templates PDF (before Phase 3)
 
@@ -81,14 +81,14 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** M17 in progress (2026-12-07). Phase 2 is live; M16 waits only on items scheduled in M17. Done in M17: CI green on GitHub (own `agentkit_ci` DB), homepage-read cache, site-reader network tests, share-page link previews, A2 credentials, A3 Phase 3 design + M18–M26 files, B9, **C1** (branches are separate clients; TD-D1 paid; migration `0002` on dev + test, **prod migration pending the owner's go-ahead** before the next API deploy). PM answered the open business questions on 2026-12-07 (D13–D17, [qna](../qna/open-business-questions.md)). Open: **B4–B8 next** (work queue item 2); waiting on the owner (branch protection needs GitHub Pro, NitroCloud prod URL) and the PM (Phase 3 order, spending-alert and share-pricing follow-ups, templates plan §6). After M17: **M27** (Phase 2b), not M18 (D12). Technical debt: [../tech-debt.md](../tech-debt.md).
+**Current pointer:** M16 and M17 Done (2026-12-08). Next: **M27** template foundations (Phase 2b, work queue item 3), not M18 (D12). **Waiting on the owner:** C1's prod migration (`npm run db:migrate -- --prod`) then an API deploy; push the local commits so CI runs on C1 and the B7 fixes; branch protection (GitHub Pro, TD-Q5); NitroCloud prod URL (needed by M19). **Waiting on the PM:** Phase 3 order, pre-signature connections, spending-alert thresholds, pause at 100%, share-kit pricing shape, templates plan §6. Technical debt: [../tech-debt.md](../tech-debt.md).
 
 ## Work queue (agreed 2026-12-07)
 
 Do these in order. Each item's details are in its milestone file.
 
 1. ~~**M17 C1**~~ (done 2026-12-07): branches are separate clients (fixes the silent client overwrite on the same website). Domain + DB migration + routes + tests.
-2. **M17 B4–B8**: onboarding component tests, empty-state e2e, shell audit, accessibility pass, recorder dry run. Then mark M16 and M17 `Done` (branch protection and the NitroCloud URL stay with the owner; record them as moved).
+2. ~~**M17 B4–B8**~~ (done 2026-12-08): onboarding component tests, empty-state e2e, shell audit, accessibility pass, recorder dry run. Then mark M16 and M17 `Done` (branch protection and the NitroCloud URL stay with the owner; record them as moved).
 3. **M27** template groundwork, then **M28**, **M31**, **M29**, **M30** (Phase 2b).
 4. **Phase 3** (M18–M26) only after Phase 2b and the open PM/owner items listed in M17 and [../qna/open-business-questions.md](../qna/open-business-questions.md).
 
