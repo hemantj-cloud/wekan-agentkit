@@ -448,7 +448,7 @@ cd frontend && node tests/e2e.mjs              # signed-out e2e (onboarding, gua
 cd frontend && BASE=https://wekan-agentkit.vercel.app node tests/e2e.mjs   # against production
 ```
 
-Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, frontend 18/18, backend 93/93 (17 files; about 19 minutes because Neon is slow from our machine). The full signed-in e2e (169/169 on 2026-12-08) needs `E2E_SIGNIN=1` and the local test helper (`backend/scripts/e2e-signin.ts`).
+Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, frontend 18/18, backend 93/93 (17 files; about 19 minutes because Neon is slow from our machine). Re-run on 2026-12-09 after M41 Phase A: typecheck passed, domain 183/183, frontend 25/25, backend 93/93, signed-out e2e 45/45, axe on every route at both viewports clean, keyboard pass 23/23. The full signed-in e2e (169/169 on 2026-12-08) needs `E2E_SIGNIN=1` and the local test helper (`backend/scripts/e2e-signin.ts`).
 
 ### 10.5 Claims to verify (suggested checklist)
 

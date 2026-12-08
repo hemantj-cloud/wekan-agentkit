@@ -72,3 +72,4 @@ Journeys 32 and 33 (illustration motion, guided takeover and reduced motion) are
 | Date | Done | Next |
 |---|---|---|
 | 2026-12-09 | Plan written from the review pack's §6–§8. | Phase A. |
+| 2026-12-09 | Phase A on branch `m41-review-gaps`, PR #3: A1 AI label (`v34/aiLabel.ts`; onboarding, Discover, Why this solution; edits drop it), A2–A5 docs, A7 review pack (every §10.5 check re-run as written). Checks: typecheck; domain 183/183; frontend 25/25 (7 new in `aiLabel.test.tsx`); backend 93/93 (18 min); signed-out e2e 45/45; A1 browser check with the real model at 1440×900 and 390×844 (labels, axe, overflow, keyboard edit); `shots.mjs --all` 62 screenshots, no overflow, no axe violations; `keyboard.mjs` 23/23. Found: intake read doesn't call the model (PM-REVIEW §8 #13); client detail page uses the v18 demo (added to C1). | Owner go-ahead → merge, deploy web, production e2e, close A6/A8 and §8 #11. Owner: branch protection (TD-Q5). |
