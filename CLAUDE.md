@@ -97,26 +97,25 @@ Screens only call these and never duplicate their logic. Port v34 rules found in
 
 ### Older references
 
-`../Ui-inspiration` (v18) is the base the current screens were ported from: its `DESIGN.md` binds the frontend until M32b, and its media and fonts are listed below. Its product docs (`docs/PRODUCT_TRANSFORMATION.md` etc.) describe v18 and lose to v34 where they differ.
+`../Ui-inspiration` (v18) is the base the current screens were ported from; its media are listed below (its `DESIGN.md` no longer binds since M32b). Its product docs (`docs/PRODUCT_TRANSFORMATION.md` etc.) describe v18 and lose to v34 where they differ.
 
 ## Design system
 
-From M32b on, `../wekan-ai-studios-v34/DESIGN.md` (v34) is binding and replaces Ui-inspiration's; until M32b lands, `../Ui-inspiration/DESIGN.md` is binding for every frontend change. Tokens are in the `v16`/`v17`/`v18` blocks at the end of `src/product/wekan.css`. Port them as the token layer and extend them rather than adding one-off values. Key rules:
+`docs/design/DESIGN-v34.md` (v34's `DESIGN.md` with our deliberate differences at the top) is binding for every frontend change since M32b. The stylesheets are v34's, in `frontend/src/styles/`, loaded by `main.tsx` in v34's order: `product.css`, `wekan.css`, `refinement.css`, `onboarding28.css`, `workspace28.css`, `revision.css`, `studio.css` (the canonical layer: ink, mark, wash, focus, type, spring and motion tokens, and the single definition of buttons, fields, stamps, tables, the proposal pack and the integration hub), `v34.css`, then agentkit's `base.css` (app states, top-bar mark, focus fixes). Extend the tokens; don't add one-off values or `!important`. Shared React primitives (`SuccessMark`, `Hl`, `useReadToEnd`, `useTyping`, `SceneArt`, `Glyph`) are in `frontend/src/screens/Craft.tsx`. Key rules:
 
-- **Primary action:** the red-orange `--cta` (#CF3F14) is reserved for the primary action, one per screen. It is full-width in forms and bottom-right in the floating `<Dock>` for sequential steps.
-- **Brand gradient:** `--grad` is for small marks only, never on buttons or large surfaces.
-- **Layout:** no cards inside cards. Chats have a fixed height, and async content reserves its final space.
-- **Motion:** 150–250ms using transform/opacity, disabled under `prefers-reduced-motion`.
-- **Diagrams:** the solution diagram and the execution trace share one canvas look (the `v18` block).
-- **Verification:** check every changed screen at 1440×900 and 390×844 with no horizontal overflow.
-
-The anti-slop skill in `../persona-ai/.agents/skills/anti-ui-slop` covers the same ground if you want a review gate.
+- **Primary action:** the ember `--cta` (#CF3F14) is filled only on the primary action, one per screen: full-width in forms, bottom-right in the `<Dock>` for steps. Galleries use ghost buttons.
+- **Warm marks:** selection, progress and focus are ember tints (`--mark-soft`, `--mark-ink`, selected tint and line), never black. Focus is a 2px ember outline on every interactive element.
+- **Two rooms:** the client's colours (client blue, or `clientBrand.ts`) live only inside the simulated app frame, never in the shell.
+- **Type:** the system UI stack, no web fonts; the `--fs-*` ramp; sentence case; one headline per screen.
+- **Layout:** no cards inside cards. Chats and playgrounds have a fixed height, and async content reserves its final space.
+- **Motion:** 150–250ms (`--t-fast`, `--t`, `--t-slow`) with transform/opacity; springs (`--spring`, `--spring-soft`) for selection and arrival; everything off under `prefers-reduced-motion`.
+- **Verification:** check every changed screen at 1440×900 and 390×844 (v34 adds 1280×720) with no horizontal overflow; axe clean; keyboard pass.
 
 ## Assets to copy from `../Ui-inspiration/public/`
 
 | Path | Contents |
 |---|---|
-| `fonts/geist-latin.woff2` (+ `geist-OFL.txt`) | Geist, the only typeface. Keep the OFL licence file next to it. |
+| `fonts/geist-latin.woff2` (+ `geist-OFL.txt`) | v18's typeface. Not loaded since M32b (v34 uses the system UI stack); the file stays in `frontend/public/fonts/` until it's deleted (TD-V8). |
 | `brand/wekan.svg`, `brand/awl.png` | Wordmark and the AWL demo-client logo. |
 | `brand/integrations/*.svg` | 15 integration logos (Claude, Gmail, Google Calendar/Drive/Sheets, HubSpot, Shopify, Slack, WhatsApp, Zendesk, Odoo, Calendly, MySQL, PostgreSQL, Google). Logos must never imply a live connection. |
 | `walkthroughs/*.webm` + `*.jpg` | About 24 MB of template walkthrough videos with poster frames. `src/product/walkthroughs.ts` holds each clip's measured start and length. |

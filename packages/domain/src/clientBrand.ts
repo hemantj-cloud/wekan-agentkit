@@ -9,7 +9,7 @@ import { hostOf, type SiteRead } from './discovery';
  */
 export type ClientBrand = { primary: string; deep: string; label: string; action: string; soft: string; font: string; source: string };
 
-const neutralFont = 'Geist, Inter, system-ui, sans-serif';
+const neutralFont = 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 const parseHex = (hex: string) => {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());

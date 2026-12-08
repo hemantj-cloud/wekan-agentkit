@@ -60,7 +60,7 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | # | Milestone | Scope (roadmap workstream) | Status |
 |---|---|---|---|
 | M32 | [Domain re-sync to v34](M32-domain-resync-v34.md) | W1: port v34 domain modules and tests | Done locally 2026-12-08 on branch `m32-domain-resync`, waiting for review and CI |
-| M32b | [Design system v34](M32b-design-system-v34.md) | v34 `DESIGN.md`, tokens and shared primitives (`studio.css`, `v34.css`); added 2026-12-08 from the v34 UI check | Not started |
+| M32b | [Design system v34](M32b-design-system-v34.md) | v34 `DESIGN.md`, tokens and shared primitives (`studio.css`, `v34.css`); added 2026-12-08 from the v34 UI check | Done locally 2026-12-08 (same working tree as M32), waiting for review and CI |
 | M33 | [Projects: schema, API, routes](M33-projects-schema-and-api.md) | W2: `work` → `projects`, proposals, decisions, revisions, rates | Not started |
 | M34 | [LLM service](M34-llm-service.md) | W3: `ai/` service, spend caps, evaluation (absorbs M22's model plumbing) | Not started |
 | M35 | [Onboarding rebuild](M35-onboarding-v34.md) | W4: findings, picker, experience, Path A/B | Not started |
@@ -100,7 +100,7 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** (2026-12-08) **M32 is done locally** on branch `m32-domain-resync` (not committed): the domain follows v34 (projects, scope, versioned proposals, decisions, revisions, sandboxes, finish lines), with v34's tests ported (110 of 119) and the v18 rules the current screens still use kept in `packages/domain/src/v18.ts` until M33–M38 replace those screens (TD-V1…V6). Waiting on the owner: review and commit/push M32, C1's prod migration (`npm run db:migrate -- --prod`) then an API deploy, branch protection (TD-Q5). PM questions M32-1..3 are in the M32 file. Owner answers of 2026-12-08: D26 (templates = Templates_Agency_Kit.pdf only), D27 (record token usage, no prices yet), D28, D29, D30 (NitroCloud found). **Next: M32b** (v34 design system), then **M33** (projects). The product layer is rebuilt on v34 (D18) in M32–M40, before Phase 2b and Phase 3 (D20); the app never names NitroStack or NitroCloud (D23). Technical debt: [../tech-debt.md](../tech-debt.md).
+**Current pointer:** (2026-12-08) **M32 is done locally** on branch `m32-domain-resync` (not committed): the domain follows v34 (projects, scope, versioned proposals, decisions, revisions, sandboxes, finish lines), with v34's tests ported (110 of 119) and the v18 rules the current screens still use kept in `packages/domain/src/v18.ts` until M33–M38 replace those screens (TD-V1…V6). Waiting on the owner: review and commit/push M32, C1's prod migration (`npm run db:migrate -- --prod`) then an API deploy, branch protection (TD-Q5). PM questions M32-1..3 are in the M32 file. Owner answers of 2026-12-08: D26 (templates = Templates_Agency_Kit.pdf only), D27 (record token usage, no prices yet), D28, D29, D30 (NitroCloud found). **M32b** (v34 design system) is done locally too. **Next: M33** (projects), then the new template catalogue (D26). The product layer is rebuilt on v34 (D18) in M32–M40, before Phase 2b and Phase 3 (D20); the app never names NitroStack or NitroCloud (D23). Technical debt: [../tech-debt.md](../tech-debt.md).
 
 ## Work queue (re-planned 2026-12-08 for the v34 roadmap)
 
@@ -109,7 +109,7 @@ Do these in order. Each item's details are in its milestone file.
 1. ~~**M17 C1**~~ (done 2026-12-07) and ~~**M17 B4–B8**~~ (done 2026-12-08). M16 and M17 Done.
 2. ~~**Brand rename to "WeKan AI Studios"**~~ (done 2026-12-08, branch `brand-wekan-ai-studios`, not committed; see the session log below): `PRODUCT_NAME`, v34 `Brand.tsx` logo in the top bar and on the onboarding start, page title, share-page `og:site_name`, Account/Billing copy, site-reader User-Agent. NitroStack named in the diagram and opportunity copy removed (D23); Earnings' three NitroStack mentions wait for M37 (TD-D5).
 3. ~~**Owner:** v34 prototype source~~ (done 2026-12-08: `../wekan-ai-studios-v34`, from `github.com/abhishekd-afk/wekan-ai-studios`).
-4. ~~**M32** domain re-sync~~ (done locally 2026-12-08, review pending) → **M32b** design system → **M33** projects → **M35** onboarding → **M36** Discovery and scope → **M37** proposal, approval, revisions → **M38** Implementation → **M39** Operations → **M40** verification and release. **M34** (LLM service) runs alongside from M32 on.
+4. ~~**M32** domain re-sync~~ (done locally 2026-12-08, review pending) → ~~**M32b** design system~~ (done locally 2026-12-08) → **M33** projects → **M35** onboarding → **M36** Discovery and scope → **M37** proposal, approval, revisions → **M38** Implementation → **M39** Operations → **M40** verification and release. **M34** (LLM service) runs alongside from M32 on.
 5. **Phase 2b** (M27–M30) re-planned on the v34 catalogue.
 6. **Phase 3** (M18–M26), with the v34 changes noted in its section.
 
