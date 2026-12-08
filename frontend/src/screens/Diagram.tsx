@@ -29,7 +29,7 @@ export function SolutionDiagram({ t, caps, clientName, view, onView, onToggle, o
       { id: 'people', col: 0, title: t.users, sub: tech ? 'End users' : 'Ask in their own words', icon: User, detail: [{ label: 'Who', value: t.users }, { label: 'Audience', value: t.audience }] },
       { id: 'channel', col: 1, title: surfaceShort(t), sub: tech ? t.surfaceLabel : 'Where they meet it', icon: MonitorSmartphone, detail: [{ label: 'Surface', value: t.surfaceLabel }, { label: 'For', value: clientName }] },
       { id: 'assistant', col: 2, title: 'AI assistant', sub: tech ? 'LLM client · calls tools over MCP' : 'Understands and decides', icon: Bot, detail: [{ label: 'Role', value: 'Reads the request, chooses which approved tool to use, and writes the reply.' }, { label: 'Model', value: 'Configurable. The estimate defaults to Claude Sonnet.' }] },
-      { id: 'mcp', col: 3, title: tech ? 'MCP server' : 'Approved actions', sub: tech ? 'Hosted on NitroStack' : 'Only what it’s allowed to do', icon: Server, detail: [{ label: 'What it is', value: 'The Model Context Protocol server lists the tools the assistant may call, with their inputs and permissions.' }, { label: 'How it runs', value: t.howItRuns }] },
+      { id: 'mcp', col: 3, title: tech ? 'MCP server' : 'Approved actions', sub: tech ? 'Hosted and monitored' : 'Only what it’s allowed to do', icon: Server, detail: [{ label: 'What it is', value: 'The Model Context Protocol server lists the tools the assistant may call, with their inputs and permissions.' }, { label: 'How it runs', value: t.howItRuns }] },
     ];
     for (const c of t.capabilities) {
       const on = enabled.has(c.id);
@@ -189,7 +189,7 @@ export function ExecutionCanvas({ t, trace, view, onView, failNext, onFailNext, 
     </div> : <div className="exec-body" key={trace.id}>
       <div className="exec-node req"><span className="n-icon"><User size={13}/></span><div><small>{tech ? 'User message' : 'They asked'}</small><strong>“{trace.request}”</strong></div></div>
       <div className="exec-node"><span className="n-icon"><Bot size={13}/></span><div><small>{tech ? 'LLM client · ' + surfaceShort(t) : 'AI assistant'}</small><strong>{tech ? 'Selected ' + tools + ' tool call' + (tools === 1 ? '' : 's') : 'Understood the request'}</strong></div></div>
-      {tech && <div className="exec-node"><span className="n-icon"><Server size={13}/></span><div><small>MCP server · hosted on NitroStack</small><strong>{trace.steps.length} step{trace.steps.length === 1 ? '' : 's'}</strong></div></div>}
+      {tech && <div className="exec-node"><span className="n-icon"><Server size={13}/></span><div><small>MCP server</small><strong>{trace.steps.length} step{trace.steps.length === 1 ? '' : 's'}</strong></div></div>}
       <ol className="exec-steps">{trace.steps.map((s, i) => <li key={i} className={'st-' + s.status} style={{ animationDelay: (reduceMotion() ? 0 : i * 0.12) + 's' }}>
         <button type="button" className="exec-step" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
           <span className="st-icon" aria-label={statusLabel[s.status]}>{statusIcon(s.status)}</span>

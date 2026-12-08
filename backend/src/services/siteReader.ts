@@ -88,7 +88,7 @@ async function fetchPublic(start: string, limit: number, accept: string, opts: R
     await assertPublic(url.hostname, opts.timeoutMs ?? 6000);
     const response = await ufetch(url, {
       redirect: 'manual', signal: AbortSignal.timeout(opts.timeoutMs ?? 6000), dispatcher: opts.dispatcher ?? agent,
-      headers: { 'User-Agent': 'WeKanAIKit/1.0 (reads one public homepage on request)', Accept: accept },
+      headers: { 'User-Agent': 'WeKanAIStudios/1.0 (reads one public homepage on request)', Accept: accept },
     });
     const location = response.headers.get('location');
     if (response.status >= 300 && response.status < 400 && location) {

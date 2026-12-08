@@ -60,7 +60,7 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 
 ## Product (as defined by Ui-inspiration)
 
-> **Scope change (2026-12-08, D18–D20):** the PM's roadmap moves the target to prototype **v34**: projects (one solution each), Discovery → Proposal → Implementation → Operations, versioned proposals with recorded approval and revisions, and an LLM layer that only proposes (D19). Plan: `docs/v34/00-scope-change.md`, milestones M32–M40. The text below describes v18, which the code still follows until M32 lands; M32 rewrites this section. The product is now named **WeKan AI Studios** (D1, 2026-12-08); the rename in code is work-queue item 2.
+> **Scope change (2026-12-08, D18–D20):** the PM's roadmap moves the target to prototype **v34**: projects (one solution each), Discovery → Proposal → Implementation → Operations, versioned proposals with recorded approval and revisions, and an LLM layer that only proposes (D19). Plan: `docs/v34/00-scope-change.md`, milestones M32–M40. The text below describes v18, which the code still follows until M32 lands; M32 rewrites this section. The product is now named **WeKan AI Studios** (D1, 2026-12-08; renamed in code, `frontend/src/brand.ts` and `screens/Brand.tsx`). The UI must not name NitroStack or NitroCloud (Earnings still does until M37, TD-D5), and the agency gets one Studios bill (D23); the PM wants the Agency Templates PDF's 10 templates (D22).
 
 AgentKit helps an agency founder find which AI solutions to sell each client, demo them, work out the economics, then build, test, deploy and maintain them. Solutions run as MCP servers hosted on NitroStack. The product answers five founder questions:
 

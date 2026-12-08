@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { WeKanMark } from '../screens/ui';
+import { Brand, WeKanMark } from '../screens/Brand';
 import { PRODUCT_NAME } from '../brand';
 import { useAuth } from '../auth/AuthProvider';
 
@@ -17,8 +17,6 @@ function skipToMain(e: MouseEvent) {
   main.focus();
 }
 
-const [first, ...rest] = PRODUCT_NAME.split(' ');
-
 /** Top bar shared by every page. Flows render their progress into #topbar-slot. */
 export function Shell({ children, publicPage }: { children: ReactNode; publicPage?: boolean }) {
   const online = useOnline();
@@ -29,7 +27,7 @@ export function Shell({ children, publicPage }: { children: ReactNode; publicPag
   return <>
     <a className="skip" href="#main" onClick={skipToMain}>Skip to content</a>
     <header className="topbar">
-      <Link className="wordmark" to={publicPage ? '/' : home} aria-label={PRODUCT_NAME}><WeKanMark/><span>{first} <b>{rest.join(' ')}</b></span></Link>
+      <Link className="wordmark" to={publicPage ? '/' : home} aria-label={PRODUCT_NAME}><WeKanMark/><Brand height={30}/></Link>
       <div className="topbar-slot" id="topbar-slot"/>
       <span className="spacer"/>
       {!publicPage && draftOpen && !pathname.startsWith('/start') && pathname !== '/' && <Link className="btn-link sm" to="/start">Resume onboarding</Link>}

@@ -14,6 +14,7 @@
 - [ ] Strip samples per [00-migration-rules.md](00-migration-rules.md) §2 (Fill demo data, Star Health/Medline stay out).
 - [ ] Keep agentkit's own domain tests green (C1 client rule, fingerprints, release resume, billing).
 - [ ] zod schemas for the new records (project, scope, proposal version, decision, revision) in `api/schemas.ts`.
+- [ ] Re-synced `pricing.ts`/`catalogue.ts` copy must not name NitroStack or NitroCloud in anything a user sees (D23); the catalogue stays at seven templates here, the PDF's templates come in Phase 2b (D22).
 - [ ] Rewrite the "Product" section of `agentkit/CLAUDE.md` for v34 (lifecycle, in-scope proposals).
 
 ## Done when

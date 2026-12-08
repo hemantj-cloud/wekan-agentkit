@@ -200,8 +200,10 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     // A fingerprint change (assistant name) makes the results stale.
     await page.goto(BASE + '/solutions/' + workId + '/build?focus=customize');
     await settle();
+    // Wait for the debounced save to reach the server (a fixed wait raced slow Neon round-trips).
+    const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && /\/api\/work\//.test(r.url()) && (r.request().postData() ?? '').includes('Renamed E2E assistant'), { timeout: 20_000 });
     await page.getByLabel('Assistant name').fill('Renamed E2E assistant');
-    await page.waitForTimeout(1500);
+    await saved;
     await page.goto(BASE + '/solutions/' + workId + '/test');
     await settle();
     check(/configuration changed since the last run/.test(await page.locator('main').innerText()), 'solution: a configuration change marks results stale');

@@ -1,4 +1,4 @@
-/* WeKan AI Kit visual layer. Loaded after product.css. */
+/* WeKan AI Studios visual layer. Loaded after product.css. */
 :root {
   --bg: #fffaf6;
   --sunk: #f7f1ec;
@@ -23,7 +23,14 @@ body { background: var(--bg); }
 /* Brand */
 .wordmark { gap: 10px; font-size: 16px; letter-spacing: -.02em; }
 svg.mark { width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; }
-.wordmark b { font-weight: 750; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* WeKan AI Studios logo (ported from v34 Brand.tsx): the WeKan logo with "AI Studios" in type beside it. --bh is the logo height. */
+.brand { --bh: 32px; display: inline-flex; align-items: flex-start; gap: calc(var(--bh) * .2); color: var(--text); line-height: 1; flex: none; }
+.brand-logo { display: block; flex: none; height: var(--bh); width: auto; }
+.brand-studio { font-size: calc(var(--bh) * .44); font-weight: 600; letter-spacing: -.02em; color: var(--text); white-space: nowrap; margin-top: calc(var(--bh) * .69 - var(--bh) * .44 * .86); }
+.wordmark .brand { --bh: 30px; }
+/* The bare mark stands in for the logo only where the header row is crowded (small screens with a flow's progress). */
+.wordmark > svg.mark { display: none; }
+@media (max-width: 600px) { .wordmark .brand { --bh: 26px; } }
 .topbar { background: rgba(255, 250, 246, .82); }
 .proto-btn { font-size: 12.5px; opacity: .8; }
 .proto-btn:hover, .proto-btn[aria-expanded="true"] { opacity: 1; }
@@ -1205,8 +1212,7 @@ html { scroll-padding-bottom: calc(var(--dock-h) + var(--s-4)); }
 @keyframes flow { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(6vw, 4vh, 0) scale(1.12); } 100% { transform: translate3d(-4vw, 7vh, 0) scale(.94); } }
 :root:has(.entry) .topbar { background: transparent; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root:has(.entry) .topbar .wordmark { visibility: hidden; }
-.entry-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 650; letter-spacing: -.01em; margin-bottom: 28px; }
-.entry-brand b { font-weight: 750; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.entry-brand { margin-bottom: 28px; }
 .entry-copy { max-width: 720px; }
 .entry h1 { font-size: clamp(38px, 4.6vw, 56px); line-height: 1.04; letter-spacing: -.04em; font-weight: 760; margin: 0 0 16px; text-wrap: balance; }
 .entry .lede { font-size: 17px; color: #5b4f47; margin: 0 auto 40px; }
@@ -1631,7 +1637,8 @@ html { scroll-padding-bottom: 110px; }
 
 /* Small screens: the header row keeps its single line by reducing to icons and the current step's name. */
 @media (max-width: 640px) {
-  .topbar:has(.topbar-slot:not(:empty)) .wordmark > span { display: none; }
+  .topbar:has(.topbar-slot:not(:empty)) .wordmark > .brand { display: none; }
+  .topbar:has(.topbar-slot:not(:empty)) .wordmark > svg.mark { display: block; }
   .topbar:has(.topbar-slot:not(:empty)) .proto-btn { font-size: 0; gap: 2px; padding-inline: 8px; }
   .topbar-slot .ob-bar, .topbar-slot .ob-bar.ob-bar { display: flex; gap: var(--s-2); }
   .topbar-slot .ob-bar .back { font-size: 0; gap: 0; padding: 8px; }

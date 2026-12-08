@@ -33,8 +33,8 @@ The scope document describes the v34 prototype's product: who it's for, the publ
 
 | Id | Question | Recommended answer | Milestone |
 |---|---|---|---|
-| Q-V10 | **Seven or eleven templates?** The scope says "a fixed catalogue of seven"; our Phase 2b adds 4 from the Agency Templates PDF | Ask. Until answered, Phase 2b stays paused (D20) and v34 ships with seven | Phase 2b |
-| Q-V11 | **Hosting price: per app or per organisation?** The scope flags a conflict in NitroStack's published pricing; assistance rates are unpublished | Use per-app pricing with the "checked on" date shown; label assistance rates as illustrative until NitroStack publishes them | M37 (`rates` table) |
+| Q-V10 | **Seven or eleven templates?** The scope says "a fixed catalogue of seven"; our Phase 2b adds 4 from the Agency Templates PDF | **Answered 2026-12-08 (PM, D22): use the PDF's 10 templates.** Default until the mapping is confirmed: keep the seven and cover all ten PDF use cases (plan §2); PDF #10 stays out. Follow-up in [00-scope-change.md §7](00-scope-change.md) | Phase 2b |
+| Q-V11 | **Hosting price: per app or per organisation?** The scope flags a conflict in NitroStack's published pricing; assistance rates are unpublished | **Answered 2026-12-08 (PM, D23): the app never names NitroStack or NitroCloud; the agency gets one WeKan AI Studios bill.** Default until Studios' prices are given: today's figures labelled illustrative. Follow-up in [00-scope-change.md §7](00-scope-change.md) | M37 (`rates` table) |
 | Q-V12 | **Who prices and delivers custom (out-of-template) work?** | The agency: Studios records it with a feasibility verdict and "quote pending" and never prices it | M36, M37 |
 | Q-V13 | **Development and Staging environments:** NitroCloud's docs describe neither | Folded into Q-V7 (ask NitroStack); until then they're labels on the shared Dev/Staging app | M19 |
 

@@ -10,8 +10,8 @@ import { emptyProgress, Opportunities } from './Opportunity';
 import { Demo } from './Demo';
 import { economics, pct, usd } from '@agentkit/domain';
 import { posterFor } from './Video';
-import { Dialog, Dock, SameSiteHint, TopbarSlot, WeKanMark, reduceMotion } from './ui';
-import { PRODUCT_NAME } from '../brand';
+import { Dialog, Dock, SameSiteHint, TopbarSlot, reduceMotion } from './ui';
+import { Brand } from './Brand';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
 
@@ -134,7 +134,7 @@ function ClientStep({ draft, update, go, variant, clients = [] }: { draft: Draft
   }
   return <section className="entry">
     <div className="entry-bg" aria-hidden="true"><i className="orb a"/><i className="orb b"/><i className="orb c"/><i className="orb d"/></div>
-    {variant === 'onboarding' && <div className="entry-brand"><WeKanMark size={30}/><span>{PRODUCT_NAME.replace(/ AI Kit$/, '')} <b>AI Kit</b></span></div>}
+    {variant === 'onboarding' && <Brand height={40} className="entry-brand"/>}
     <div className="entry-copy">
       <h1>{variant === 'workspace' ? 'Who’s your next client?' : 'Start selling AI solutions to your clients.'}</h1>
       <p className="lede">Add a client and see what you could sell them.</p>

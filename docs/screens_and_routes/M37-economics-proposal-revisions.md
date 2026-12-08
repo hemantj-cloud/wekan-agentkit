@@ -14,7 +14,7 @@
 - [ ] Revisions (`revision.ts`): describe → clarify → before/after → one atomic `mutate()` write → guided review Solution → Scope → Economics → Proposal; implementation locked until the new version is approved; anything live keeps serving.
 - [ ] Asset rendering ([Q-V9](../v34/00-scope-change.md), decided): brief as Markdown plus a browser-made PDF (print stylesheet on the same template); walkthrough stays a recorded video; each version's assets frozen once shared. Server-side PDF/video only if clients need it later.
 - [ ] Out of scope (product scope §5): Studios never emails or messages the client, no contracts, e-signature, CRM, payments, client portal or client-side approval. Assets are shared by link or download.
-- [ ] Hosting rates: per-app pricing with its "checked on" date; assistance rates labelled illustrative until published ([Q-V11](../v34/01-product-scope.md)).
+- [ ] Rates (D23, answers [Q-V11](../v34/01-product-scope.md)): one WeKan AI Studios bill for hosting and AI usage; never name NitroStack or NitroCloud. Until the PM gives Studios' prices, today's figures are Studios rates labelled illustrative (not "published"), with their "checked on" date. Remove Earnings' three NitroStack mentions (TD-D5).
 
 ## Done when
 - [ ] e2e: Path B journey with two projects, v1 → changes requested ("send into their Salesforce CRM", "a weekly report") → v2 from Economics; revision atomicity test (injected failure applies nothing).

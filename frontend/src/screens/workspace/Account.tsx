@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useWorkspace } from '../../app/WorkspaceContext';
 import { deleteWorkspace, patchWorkspace } from '../../api/workspace';
 import { Dialog, Flash, useFlash } from '../ui';
+import { PRODUCT_NAME } from '../../brand';
 
 const focusLabel: Record<AgencyFocus, string> = { web: 'Websites', marketing: 'Marketing', ecommerce: 'E-commerce', software: 'Software', automation: 'Automation' };
 const devLabel: Record<Developers, string> = { yes: 'Yes, we build ourselves', some: 'Some, with guidance', no: 'No developers' };
@@ -58,7 +59,7 @@ export function Account() {
       <button className="btn-ghost sm" onClick={async () => { await logout(); navigate('/', { replace: true }); }}><LogOut size={14}/> Sign out</button>
     </div>}
     <h2 className="section-title">Data</h2>
-    <p className="muted">Your workspace is stored on WeKan AI Kit’s servers and is only visible to your Google account. <Link className="btn-link sm" to="/clients">Import or export clients</Link></p>
+    <p className="muted">Your workspace is stored by {PRODUCT_NAME} and is only visible to your Google account. <Link className="btn-link sm" to="/clients">Import or export clients</Link></p>
     <h2 className="section-title danger-title">Delete workspace</h2>
     <p className="muted">Removes {ws.state.name}, its {ws.state.clients.length} client{ws.state.clients.length === 1 ? '' : 's'}, solutions, releases and expenses. Your Google sign-in stays, so you can start again. This can’t be undone.</p>
     <button className="btn-danger" onClick={() => { setConfirm(''); setDeleteError(''); setConfirmOpen(true); }}><Trash2 size={14}/> Delete workspace</button>

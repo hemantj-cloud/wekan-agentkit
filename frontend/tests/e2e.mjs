@@ -86,6 +86,8 @@ for (const [label, viewport] of VIEWPORTS) {
   await page.screenshot({ path: `${OUT}/${label}-07-signin.png` });
   if (SIGNIN && label === 'desktop') {
     const sid = (await context.cookies()).find(c => c.name === 'wk_sid')?.value;
+    // Start from an empty test user: an earlier E2E_KEEP=1 run leaves its workspace behind, and reusing it breaks the solution steps.
+    execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', '--cleanup'], { cwd: '../backend' });
     execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', sid], { cwd: '../backend' });
     await page.goto(BASE + '/start/save');
     // The save dialog may already be open (it resumes after sign-in); open it only if it isn't.
