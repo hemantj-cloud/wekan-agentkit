@@ -1,6 +1,7 @@
 # M18: MCP server runtime per template (Phase 3, R2)
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**v34 roadmap (2026-12-08):** add a `sandbox` data driver so the demo and production share the same tool handlers and differ only in the data driver and connection state (the sandbox driver has no credentials). Input is the `solution.json` produced by M38's deterministic build.
 **Depends on:** M17 · **Unlocks:** M19, M22
 **Design:** [docs/phase3/00-design.md](../phase3/00-design.md)
 

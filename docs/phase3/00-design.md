@@ -1,6 +1,7 @@
 # Phase 3 design: from simulated solutions to real MCP servers
 
 **Written:** 2026-12-07 (M17 A3) · **Status:** proposed, the basis for M18–M26
+**v34 roadmap (2026-12-08):** still the plan for making simulations real, after the v34 rebuild (D20). Changes: NitroCloud's deploy API is persona-ai's undocumented Studio API, production URL and 10-app cap pending (M19); a shared `sandbox` data driver (M18); model plumbing in the `ai/` service (M34); production deploy needs an approved proposal (M38). See [../v34/00-scope-change.md](../v34/00-scope-change.md) §5.
 **Sources read (read-only):** `persona-ai/backend/src/services/deploy.service.ts`, `utils/mcp-bundler.ts`, `adapters/nitrocloud.adapter.ts`, `persona-ai/mcp-template/` (README, `app.module.ts`, `config/flags.ts`, `api/client.ts`, controllers).
 
 This note covers four things: how one agentkit solution becomes one MCP server bundle, how that fits today's deploy state machine, how usage and health come back, and moving releases, usage and incidents out of `work.data`. Business rules that wait on the PM (M17 A4) are marked **(PM)**. They are not designed here.

@@ -89,3 +89,7 @@ Decisions needed:
 | 3.9 | **Client said yes:** should we record anything when the agency clicks "Client said yes: start building", such as the agreed price or a date? | The client's approval happens outside the app (no proposals or contracts). | M12 | – |
 
 **Priority:** 3.1, 3.2 and 3.4 shape the data model for M09/M10, so they need answers first.
+
+## Q-V: the v34 roadmap (2026-12-08)
+
+The PM's roadmap moves the product to prototype v34 ([plan](../v34/00-scope-change.md)). The questions (Q-V1 to Q-V9, plus the earlier A4/Q3.4 items), were **decided by the owner on 2026-12-08** (brand "WeKan AI Studios"; all others as recommended, D21). The v34 repo and wordmark were found the same day. Still external: NitroCloud's production URL, Studio API support and app cap (NitroStack). The Slack message in that plan's §7 tells the PM what was decided. Q3.9 ("Client said yes": record a price or date?) is answered by v34: decisions are recorded with evidence and a follow-up date (M37).

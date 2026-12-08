@@ -1,6 +1,7 @@
 # M28: Receivables & Collections, Customer Self-Service
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**Paused (2026-12-08, D20):** re-planned on the v34 catalogue after [M32](M32-domain-resync-v34.md).
 **Depends on:** M27 · PM answers 2–5 (defaults in the plan if they are late) · **Unlocks:** M29
 **Plan:** [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) §3 checklist, §5 drafts
 

@@ -1,4 +1,4 @@
-# WeKan AI Kit migration tracker: Ui-inspiration → agentkit (frontend + backend)
+# WeKan AI Studios (formerly WeKan AI Kit) migration tracker: Ui-inspiration → agentkit (frontend + backend)
 
 We port the prototype in `Ui-inspiration/` (React + Vite, hash routes, localStorage, sample data) into a production app in `agentkit/`:
 
@@ -53,7 +53,25 @@ Full write-up of what Phase 2 delivered, what stays simulated and what's open: [
 | M16 | [Release hardening](M16-release-hardening.md) | all | Done |
 | M17 | [Close Phase 2, Phase 3 readiness](M17-closeout-and-phase3-readiness.md) | – | Done |
 
-## Phase 2b: more opportunities from the Agency Templates PDF (before Phase 3)
+## v34 rebuild: the product layer on prototype v34 (next; D18, D20)
+
+Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Source: the PM's roadmap of 2026-12-08 ([PDF](../v34/roadmap-2026-12-08.pdf)). The platform (M00–M04, M08, M16, M17) stays; the product layer is rebuilt around **projects** and four stages: Discovery → Proposal → Implementation → Operations.
+
+| # | Milestone | Scope (roadmap workstream) | Status |
+|---|---|---|---|
+| M32 | [Domain re-sync to v34](M32-domain-resync-v34.md) | W1: port v34 domain modules and tests | Not started (source at `../wekan-ai-studios-v34`) |
+| M33 | [Projects: schema, API, routes](M33-projects-schema-and-api.md) | W2: `work` → `projects`, proposals, decisions, revisions, rates | Not started |
+| M34 | [LLM service](M34-llm-service.md) | W3: `ai/` service, spend caps, evaluation (absorbs M22's model plumbing) | Not started |
+| M35 | [Onboarding rebuild](M35-onboarding-v34.md) | W4: findings, picker, experience, Path A/B | Not started |
+| M36 | [Discovery and scope](M36-discovery-and-scope.md) | W5 part 1 | Not started |
+| M37 | [Economics, proposal, approval, revisions](M37-economics-proposal-revisions.md) | W5 part 2 (supersedes most of M31) | Not started |
+| M38 | [Implementation](M38-implementation-v34.md) | W6: setup, build, review, production gate | Not started |
+| M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Not started |
+| M40 | [v34 verification and release](M40-v34-verification-and-release.md) | W12: roadmap §8 scenarios, release | Not started |
+
+## Phase 2b: more opportunities from the Agency Templates PDF (paused until after M32, D20)
+
+**Paused 2026-12-08:** to be re-planned on the v34 catalogue after M32, so templates aren't built twice. Decided by the owner on 2026-12-08 ([v34 plan §7](../v34/00-scope-change.md)).
 
 Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Technical debt register: [../tech-debt.md](../tech-debt.md). Numbered after M26 but **runs before M18** (D12).
 
@@ -63,11 +81,11 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M28 | [Collections and Self-Service](M28-collections-and-self-service.md) | new templates `collections`, `selfservice` | Not started |
 | M29 | [Template extensions](M29-template-extensions.md) | `leads` services/reschedule, `requests` configurator, `briefing` dashboard | Not started |
 | M30 | [Document Review and Sales](M30-documents-and-sales.md) | new templates `documents`, `sales`; update Phase 3 docs for 11 templates | Not started |
-| M31 | [Client share kit and branding](M31-share-kit-and-branding.md) | client branding in demos; share pricing, video, demo link, Markdown doc (D16). Can run any time after M27 | Not started |
+| M31 | [Client share kit and branding](M31-share-kit-and-branding.md) | client branding in demos; share pricing, video, demo link, Markdown doc (D16) | Superseded by M32 (client branding) and M37 (proposal assets) |
 
 ## Phase 3: make the simulations real (design: [../phase3/00-design.md](../phase3/00-design.md))
 
-**Deferred until Phase 2b is done (D12).** Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11. Tasks marked **(PM)** wait on the PM's answers.
+**Deferred until the v34 rebuild and Phase 2b are done (D12, D20).** Changes from the v34 roadmap: M19 uses NitroCloud's undocumented Studio API that persona-ai already used, pending a production URL and the 10-app cap from NitroStack; M18 adds a `sandbox` data driver shared with the demo; M22's model plumbing moves into M34 ([v34 plan §5](../v34/00-scope-change.md)). Order proposed in M17 A4, waiting for PM confirmation: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11. Tasks marked **(PM)** wait on the PM's answers.
 
 | # | Milestone | Feature (03-feature-inventory §5) | Status |
 |---|---|---|---|
@@ -81,24 +99,26 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** M16 and M17 Done (2026-12-08). Next: **M27** template foundations (Phase 2b, work queue item 3), not M18 (D12). **Waiting on the owner:** C1's prod migration (`npm run db:migrate -- --prod`) then an API deploy; push the local commits so CI runs on C1 and the B7 fixes; branch protection (GitHub Pro, TD-Q5); NitroCloud prod URL (needed by M19). **Waiting on the PM:** Phase 3 order, pre-signature connections, spending-alert thresholds, pause at 100%, share-kit pricing shape, templates plan §6. Technical debt: [../tech-debt.md](../tech-debt.md).
+**Current pointer:** (2026-12-08) The PM's v34 roadmap changes the product scope: the product layer is rebuilt on prototype v34 (D18), milestones **M32–M40**, before Phase 2b and Phase 3 (D20). **Next: the brand rename (queue item 2), then M32** (v34 source cloned to `../wekan-ai-studios-v34`, commit `4a03724`). The open questions are decided (D21; brand "WeKan AI Studios"); a Slack message for the PM is in [v34 plan §7](../v34/00-scope-change.md). Unblocked meanwhile: the brand rename (work queue item 2). Also waiting on the owner: C1's prod migration (`npm run db:migrate -- --prod`) then an API deploy; push the local commits; branch protection (TD-Q5). M16 and M17 are Done. Technical debt: [../tech-debt.md](../tech-debt.md).
 
-## Work queue (agreed 2026-12-07)
+## Work queue (re-planned 2026-12-08 for the v34 roadmap)
 
 Do these in order. Each item's details are in its milestone file.
 
-1. ~~**M17 C1**~~ (done 2026-12-07): branches are separate clients (fixes the silent client overwrite on the same website). Domain + DB migration + routes + tests.
-2. ~~**M17 B4–B8**~~ (done 2026-12-08): onboarding component tests, empty-state e2e, shell audit, accessibility pass, recorder dry run. Then mark M16 and M17 `Done` (branch protection and the NitroCloud URL stay with the owner; record them as moved).
-3. **M27** template groundwork, then **M28**, **M31**, **M29**, **M30** (Phase 2b).
-4. **Phase 3** (M18–M26) only after Phase 2b and the open PM/owner items listed in M17 and [../qna/open-business-questions.md](../qna/open-business-questions.md).
+1. ~~**M17 C1**~~ (done 2026-12-07) and ~~**M17 B4–B8**~~ (done 2026-12-08). M16 and M17 Done.
+2. **Brand rename to "WeKan AI Studios"** (D1; small, unblocked): `frontend/src/brand.ts`, the onboarding wordmark split (`Onboarding.tsx` strips " AI Kit"), `index.html` title, share-page meta (`prepare-deploy.mjs`), e2e/test strings; port the v34 `Brand.tsx` logo (WeKan mark + "AI Studios").
+3. ~~**Owner:** v34 prototype source~~ (done 2026-12-08: `../wekan-ai-studios-v34`, from `github.com/abhishekd-afk/wekan-ai-studios`).
+4. **M32** domain re-sync → **M33** projects → **M35** onboarding → **M36** Discovery and scope → **M37** proposal, approval, revisions → **M38** Implementation → **M39** Operations → **M40** verification and release. **M34** (LLM service) runs alongside from M32 on.
+5. **Phase 2b** (M27–M30) re-planned on the v34 catalogue.
+6. **Phase 3** (M18–M26), with the v34 changes noted in its section.
 
-Waiting on others (don't block on them; use the documented defaults): PM follow-ups (spending-alert thresholds, pause at 100%, share-kit pricing shape, templates plan §6), owner (GitHub Pro for branch protection, NitroCloud prod URL).
+Waiting on others: the NitroStack team (via the PM) for NitroCloud's production URL, Studio API support and app cap (Q-V7). The other questions are decided (D21); the Slack message in [v34 plan §7](../v34/00-scope-change.md) tells the PM what was decided. Owner: C1 prod migration, push, branch protection, start Google Drive verification.
 
 ## Decisions
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | The product name is **WeKan AI Kit**, kept in one constant (`frontend/src/brand.ts`). The wordmark is copied from `Ui-inspiration/public/brand/wekan.svg`. | Your decision. |
+| D1 | The product name is **WeKan AI Studios** (renamed from "WeKan AI Kit" by the owner on 2026-12-08, matching the PM's roadmap), kept in one constant (`frontend/src/brand.ts`). The wordmark is copied from `Ui-inspiration/public/brand/wekan.svg`. | Your decision. |
 | D2 | The frontend uses **React 18 + Vite + TS + React Router** with real paths. The backend uses **Fastify 4 + TS + Drizzle + `@neondatabase/serverless`**, the same stack as persona-ai, so its modules port over directly. The repo is an npm workspace (`frontend`, `backend`, `packages/domain`). | The prototype's components move over almost unchanged, and the backend matches persona-ai. |
 | D3 | **No localStorage data layer.** Every read and write goes through the backend API from the start. The frontend keeps only UI state locally. | Production app; your decision to have a real backend now. |
 | D4 | **Onboarding is a server-side session.** The first visit gets an anonymous session cookie, and the onboarding draft is stored in Neon under that session. At the save step the user signs in with Google; the session is then upgraded (its id rotated) and the draft becomes the user's workspace. | The product rule is "sign-in at the save step, after value". The draft survives refreshes, tabs and the Google round-trip. |
@@ -108,18 +128,24 @@ Waiting on others (don't block on them; use the documented defaults): PM follow-
 | D7 | **One origin for the browser.** Locally, Vite proxies `/api` to the backend. On Vercel, `agentkit.vercel.app` rewrites `/api/*` to `agentkit-api.vercel.app`. | `vercel.app` is on the public-suffix list, so cookies set directly by the API domain would be third-party and blocked. The rewrite keeps them first-party. |
 | D8 | **Share links** have the form `https://agentkit.vercel.app/share/:templateId?n=&h=&k=&c=&a=`. Their base URL comes from `PUBLIC_APP_URL`. They are stateless, as in the prototype, and are public pages with no economics. | You chose Vercel. Stateless links need no backend write. |
 | D9 | **Product simulations stay, with their honesty labels**: the interactive sales demo, the execution canvas, sandbox connections, and the simulated deploy (Phase 2). **Sample data and developer simulators go.** | Product invariant. |
-| D12 | (2026-12-07) **Real deploy (Phase 3) waits.** First add the Agency Templates PDF use cases as templates for discovery, demo and economics (Phase 2b, M27–M30). Deploy stays simulated and labelled. PM confirmation pending (plan §6). | The owner's call: widen what the founder can sell before making deploys real. The template list must also be settled before M18 builds one runtime controller per template. |
+| D12 | (2026-12-07) **Real deploy (Phase 3) waits.** First add the Agency Templates PDF use cases as templates for discovery, demo and economics (Phase 2b, M27–M30). Deploy stays simulated and labelled. Template details still open with the PM (plan §6). **Order superseded by D20 (2026-12-08): after the v34 rebuild.** | The owner's call: widen what the founder can sell before making deploys real. The template list must also be settled before M18 builds one runtime controller per template. |
 | D13 | (2026-12-07, PM) **Anonymous onboarding stays as is.** No "Email me this", no reminders. Revisit later. | PM answer to [Q1](../qna/open-business-questions.md). |
 | D14 | (2026-12-07, PM) **Agencies are fully isolated.** The homepage-reading cache is shared across agencies (public data). The same inputs may give the same opportunities, with no artificial randomness. | PM answer to Q2.1–2.3. Matches today's code. |
 | D15 | (2026-12-07, PM) **Each branch is a separate client** (7-Eleven US ≠ 7-Eleven Japan). No parent/child or company model. | PM answer to Q2.4. Built in M17 C1 (2026-12-07): same client = same host + same name; same host, other name → new client with a hint. |
 | D16 | (2026-12-07, PM) **Client-facing demos carry the client's branding, never the agency's.** The agency name may appear in the URL only, with no agency logo or watermark. Shareable resources: pricing, demo video, demo link, Markdown documentation. Identical context may give identical demos. | PM answer to Q2.5. Built in M31. |
 | D17 | (2026-12-07, PM) **The agency pays hosting and AI usage** for its clients' solutions. Spending limits and threshold alerts are required. Price model and currency still open (Q3.4). | PM answer. Settles the phase 3 design's open "who pays" question (one platform model key, costs attributed per workspace). |
+| D18 | (2026-12-08, PM roadmap) **The target product is prototype v34.** Keep the platform (M00–M04, M08, M16, M17); rebuild the product layer: projects (one solution each), Discovery → Proposal → Implementation → Operations, versioned proposals with recorded approval and revisions. Proposals and approval are now **in scope** (they were out of scope in `CLAUDE.md`). | PM roadmap of 2026-12-08, [v34 plan](../v34/00-scope-change.md). |
+| D19 | (2026-12-08, PM roadmap) **The LLM proposes, the domain decides.** Every model output is a schema-validated input to an `@agentkit/domain` function, with a deterministic fallback; never used for prices, test verdicts, deploy gating, approval, authorisation, billing or access. Provider: OpenRouter. Demo engine: hybrid (scripted default, live model on sandbox tools behind a flag). | Roadmap §5–6. |
+| D20 | (2026-12-08) **Order: v34 rebuild (M32–M40) first, then Phase 2b re-planned on v34, then Phase 3.** M31 superseded by M32/M37. Decided by the owner on 2026-12-08 (v34 plan §7 Q-V2). | The roadmap starts with the domain re-sync; adding templates to the v18 catalogue now would be redone. |
+| D21 | (2026-12-08, owner) **The open v34 questions are decided** ([v34 plan §7](../v34/00-scope-change.md)): v34 source cloned to `../wekan-ai-studios-v34` (Q-V1); Agency Templates after M32 (Q-V2); anonymous visitors on the deterministic fallback with spend caps (Q-V3); one fictional, labelled, unsaved sample client (Q-V4); brand "WeKan AI Studios" (Q-V5, D1); single-owner workspaces, team later (Q-V6); NitroCloud deploys via the Studio API persona-ai used, production URL and app cap pending (Q-V7); Markdown + browser PDF assets (Q-V9); sandbox-only connections before approval (A4-3); start Drive verification now (Q4); alerts at 50/80/100% with fallback at the cap. | The owner accepted the recommended answers. Still external: NitroCloud's production URL, Studio API support and app cap (NitroStack). v34 repo and wordmark found 2026-12-08. If the PM disagrees, record it in §7 and here. |
 | D10 | Secrets live only in `agentkit/backend/.env` (gitignored) and in Vercel env vars. Never in code, docs or commits. `.env.example` lists the names only. | `agentkit/` is a git repo. |
 
 ## Things only you can do (each blocks the milestone shown)
 
 - [x] **Google Cloud Console** (added 2026-12-04) (the OAuth client from persona's `GOOGLE_CLIENT_ID`): add these authorised redirect URIs: `http://localhost:5180/api/auth/google/callback` and `https://wekan-agentkit.vercel.app/api/auth/google/callback`. *(Blocks the M03 manual test and M08.)* If the client is restricted to test users, add your Google account.
 - [x] Vercel deploy done (projects `wekan-agentkit`, `wekan-agentkit-api` in team hemant-defe).
+- [x] **v34 prototype source** (added and done 2026-12-08: cloned to `../wekan-ai-studios-v34`): the v34 repo or ZIP (commit `4a03724`) in a read-only folder next to `Ui-inspiration`. *(Blocks M32 and every v34 milestone.)*
+- [ ] **C1 production migration** (added 2026-12-08): `npm run db:migrate -- --prod`, then deploy the API. *(Needed before M33's `work → projects` migration.)*
 
 ## Backend capabilities and where they come from
 

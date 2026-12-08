@@ -1,6 +1,8 @@
 # M19: Real deploy on NitroCloud, release tables (Phase 3, R1)
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**v34 roadmap (2026-12-08):** NitroCloud documents no programmatic deploy API (dashboard Git/ZIP only; org API token without documented endpoints; CLI without deploy) and caps an organisation at 10 apps by default. Recommended: one app per Production solution, a shared app for Dev/Staging/demos; without an API, a generated Git repo per solution deployed by the NitroStack GitHub App. Production deploy also requires an approved current proposal (M38). Needs the NitroStack team's answer ([v34 plan §7 Q7](../v34/00-scope-change.md)).
+**Decided (2026-12-08, [Q-V7](../v34/00-scope-change.md)):** use NitroCloud's Studio API, as persona-ai's `backend/src/adapters/nitrocloud.adapter.ts` does: Bearer key; create/list apps; `POST /api/v1/studio/apps/deployments/presign` (env vars) → `PUT` ZIP to S3 → `upload-complete` → `confirm` → poll `status`; one pending deployment per account, so queue deploys. One app per Production solution, one shared app for Dev, Staging and demos. Needed from NitroStack before go-live: the production base URL (persona's env points at `localhost:4000`, agentkit's is empty), API support for this use, and the 10-app cap. Deploy stays simulated and labelled until then.
 **Depends on:** M18 · **Unlocks:** M20, M21
 **Design:** [docs/phase3/00-design.md](../phase3/00-design.md)
 

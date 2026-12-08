@@ -1,6 +1,6 @@
 # More opportunities: templates from "Agency Templates" (before Phase 3)
 
-**Written:** 2026-12-07 · **Status:** proposed, waiting on the PM (questions in §6)
+**Written:** 2026-12-07 · **Status:** **paused (2026-12-08, D20)**: re-planned on the v34 catalogue after M32 ([v34 plan](../v34/00-scope-change.md)); order decided by the owner (Q-V2); template questions in §6 still open
 **Source:** [`docs/phase3/Agency_Templates.pdf`](../phase3/Agency_Templates.pdf) (10 agency templates)
 **Milestones:** [M27](../screens_and_routes/M27-template-foundations.md) → [M28](../screens_and_routes/M28-collections-and-self-service.md) → [M29](../screens_and_routes/M29-template-extensions.md) → [M30](../screens_and_routes/M30-documents-and-sales.md)
 **Tech debt this touches:** [../tech-debt.md](../tech-debt.md)

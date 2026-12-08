@@ -1,6 +1,7 @@
 # M30: Document Review, Sales Pipeline
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**Paused (2026-12-08, D20):** re-planned on the v34 catalogue after [M32](M32-domain-resync-v34.md).
 **Depends on:** M29 · **Unlocks:** Phase 3 restart (M18 with 11 templates)
 **Plan:** [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) §3, §5
 

@@ -1,6 +1,7 @@
 # M21: Real usage and health (Phase 3, R10)
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**Decided (owner, 2026-12-08, [v34 plan §7](../v34/00-scope-change.md)):** spending alerts at 50/80/100%; at 100% new model calls fall back to deterministic, nothing live is stopped and hosting keeps running.
 **Depends on:** M19 · **Unlocks:** M26
 **Design:** [docs/phase3/00-design.md](../phase3/00-design.md)
 
@@ -21,7 +22,7 @@ None in persona (new work). Design §4.
 - [ ] Find out whether NitroCloud exposes per-app metrics; if so, reconcile against the push.
 - [ ] Maintain shows measured usage and availability; "No usage recorded yet" only when truly empty.
 - [ ] **Agency running costs (D17):** per workspace and month, sum hosting and model cost per solution (internal; never on client-facing pages). Show it in Billing as the agency's cost, next to revenue.
-- [ ] **Spending limit and threshold alerts (D17):** the agency sets a monthly limit. Alerts at 50%, 80% and 100% (proposed defaults, **PM**) as an in-app banner on Home/Billing and an email (M24, or a log line until then). Each threshold alerts once per month. At 100%: alert only, or pause model calls? **(PM)**. Until answered: alert only for deployed client solutions (never cut a live client off silently), hard stop for Test chat (M22).
+- [ ] **Spending limit and threshold alerts (D17):** the agency sets a monthly limit. Alerts at 50%, 80% and 100% (decided by the owner, 2026-12-08, [v34 plan §7](../v34/00-scope-change.md)) as an in-app banner on Home/Billing and an email (M24, or a log line until then). Each threshold alerts once per month. At 100%: alert only for deployed client solutions (never cut a live client off silently); new model calls in Studios itself (test chat, LLM tasks) fall back to the scripted/deterministic path.
 - [ ] **(PM)** What counts as a billable unit per template; until answered Billing stays "Projected".
 
 ## Honesty labels removed by this milestone

@@ -32,9 +32,9 @@ Severity: **High** = blocks a planned milestone or can break production · **Med
 | Id | Debt | Where | Why it matters | Sev. | Paid by |
 |---|---|---|---|---|---|
 | ~~TD-D1~~ | **Paid 2026-12-07 (M17 C1).** ~~"One client per website" conflicts with "each branch is a separate client" (D15). Adding a client with an existing website silently overwrites the old client's name.~~ Now the same client = same host and same name (case-insensitive); another name on the same host is a new client with a non-blocking hint; unique index replaced by a plain one (migration `0002`). | `packages/domain/src/model.ts` (`findClient`, `sameSiteClients`, `upsertClient`), `backend/src/routes/clients.ts`, index `clients_workspace_host_idx` | Was data loss: adding 7-Eleven Japan on the same site renamed 7-Eleven US. | ~~High~~ | M17 C1 ✓ |
-| TD-D2 | The demo carries only the client's name. No logo or colours, although demos must show client branding (D16). | `frontend/src/screens/Demo.tsx`, site reader | Less realistic demo, which is the main sales tool. | Medium | M31 |
-| TD-D3 | Share links can only carry the demo. Pricing, video and Markdown docs can't be shared (D16). Links are unsigned, so anyone can edit the URL parameters. | `shareLink` in `Demo.tsx`, `SharePage.tsx` | Adding pricing to an unsigned URL invites tampering. | Medium | M31 |
-| TD-D4 | No cost tracking, spending limit or alerts per agency, though the agency pays (D17). | Billing, phase 3 runtime | Must exist before any real model call or deploy spends money. | High (at M19/M22) | M21, M22 |
+| TD-D2 | The demo carries only the client's name. No logo or colours, although demos must show client branding (D16). | `frontend/src/screens/Demo.tsx`, site reader | Less realistic demo, which is the main sales tool. | Medium | M32 (branding), M37 (proposal assets); was M31 |
+| TD-D3 | Share links can only carry the demo. Pricing, video and Markdown docs can't be shared (D16). Links are unsigned, so anyone can edit the URL parameters. | `shareLink` in `Demo.tsx`, `SharePage.tsx` | Adding pricing to an unsigned URL invites tampering. | Medium | M32 (branding), M37 (proposal assets); was M31 |
+| TD-D4 | No cost tracking, spending limit or alerts per agency, though the agency pays (D17). | Billing, phase 3 runtime | Must exist before any real model call or deploy spends money. | High (at M19/M22) | M21, M22, M34 (`ai_calls`, spend caps) |
 
 ## Q. Quality and process (left over from M16/M17)
 

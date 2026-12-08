@@ -1,6 +1,7 @@
 # M27: Template foundations (before adding templates)
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**Paused (2026-12-08, D20):** re-planned on the v34 catalogue after [M32](M32-domain-resync-v34.md).
 **Depends on:** M17 · **Unlocks:** M28, M29, M30
 **Plan:** [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) · **Debt:** [../tech-debt.md](../tech-debt.md) (TD-T1 to TD-T5)
 

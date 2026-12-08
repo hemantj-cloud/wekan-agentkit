@@ -2,6 +2,8 @@
 
 Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (backend, mcp-template).
 
+**2026-12-08:** this inventory describes the v18 port. The v34 product (projects, Discovery, scope, proposals, revisions, Operations views, LLM layer) is mapped in [../v34/00-scope-change.md](../v34/00-scope-change.md) §2; this file is rewritten in M32.
+
 **Source:**
 - **Prototype**: UI and rules ported from `Ui-inspiration` (simulated there).
 - **Persona**: backend code ported from `persona-ai`.

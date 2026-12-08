@@ -1,6 +1,7 @@
 # M31: Client share kit and branding
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**Superseded (2026-12-08, D20):** client branding comes with the v34 `clientBrand.ts` (M32), and pricing, video, demo link and the brief become proposal assets (M37). D16 still applies. Kept for reference.
 **Depends on:** M27 (can run before M28) · **Unlocks:** –
 **Decision:** D16 (PM, 2026-12-07, [qna Q2.5](../qna/open-business-questions.md))
 

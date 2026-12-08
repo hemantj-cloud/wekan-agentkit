@@ -10,6 +10,7 @@ Two sibling folders are **read-only references**. Copy what you need into `agent
 
 | Folder | What it is | What to take from it |
 |---|---|---|
+| `../wekan-ai-studios-v34` | Prototype **v34** ("WeKan AI Studios"), read-only clone of `github.com/abhishekd-afk/wekan-ai-studios` at `4a03724`. The target product from M32 on (D18). | Domain modules, screens, tests and brand for the v34 rebuild. |
 | `../Ui-inspiration` | The UI developer's React 18 + Vite prototype ("WeKan AI Kit"). Everything in it is local and simulated. | UI, screens, user flows, product rules, design tokens and all media/brand assets. |
 | `../persona-ai` | An older product (creator AI personas): a Next.js frontend, a Fastify + Neon backend and a NitroStack MCP service. | Backend modules and integrations that make the prototype's simulated parts real. |
 
@@ -58,6 +59,8 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 - `frontend/src`: `app/` (router, shell, OnboardingRoute, share page), `api/`, `auth/`, `screens/` (ported prototype components), `styles/`.
 
 ## Product (as defined by Ui-inspiration)
+
+> **Scope change (2026-12-08, D18–D20):** the PM's roadmap moves the target to prototype **v34**: projects (one solution each), Discovery → Proposal → Implementation → Operations, versioned proposals with recorded approval and revisions, and an LLM layer that only proposes (D19). Plan: `docs/v34/00-scope-change.md`, milestones M32–M40. The text below describes v18, which the code still follows until M32 lands; M32 rewrites this section. The product is now named **WeKan AI Studios** (D1, 2026-12-08); the rename in code is work-queue item 2.
 
 AgentKit helps an agency founder find which AI solutions to sell each client, demo them, work out the economics, then build, test, deploy and maintain them. Solutions run as MCP servers hosted on NitroStack. The product answers five founder questions:
 

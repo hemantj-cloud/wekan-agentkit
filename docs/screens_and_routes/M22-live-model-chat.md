@@ -1,6 +1,7 @@
 # M22: Live AI model in test and demo chat (Phase 3, R9)
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**v34 roadmap (2026-12-08):** the model plumbing (provider adapter, spend caps, `ai_calls` log) moves into [M34](M34-llm-service.md). What stays here: the test chat and demo running on the live model over sandbox tools, behind a flag, with the scripted engine as the default (hybrid, D19).
 **Depends on:** M18 · **Unlocks:** –
 **Design:** [docs/phase3/00-design.md](../phase3/00-design.md)
 

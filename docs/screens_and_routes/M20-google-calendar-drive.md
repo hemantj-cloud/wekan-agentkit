@@ -1,6 +1,7 @@
 # M20: Google Calendar and Drive connections (Phase 3, R5/R6)
 
 **Status:** Not started · **Started:** – · **Completed:** –
+**Decided (owner, 2026-12-08, [v34 plan §7](../v34/00-scope-change.md)):** live client connections only after the current proposal is approved (sandbox before, A4-3). **Start Google's Drive restricted-scope verification now** (it takes weeks; owner/PM action, Q4); Calendar can launch first.
 **Depends on:** M19 · **Unlocks:** M23
 **Design:** [docs/phase3/00-design.md](../phase3/00-design.md)
 

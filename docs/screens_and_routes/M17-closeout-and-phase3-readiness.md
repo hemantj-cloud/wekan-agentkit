@@ -34,9 +34,9 @@ Phase 3 replaces simulations with real deploys, connectors and a live model. The
 - [x] Split §5 (R1–R11) into milestone files M18+ with the same template as M09–M16. (M18–M26, listed in the README's Phase 3 table.)
 
 ### A4. Product rules for real money and real data **(you / PM)**
-- [ ] Confirm the Phase 3 order (proposed: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11). **Moved: waiting on the PM; Phase 3 starts after Phase 2b (D12).**
+- [x] Confirm the Phase 3 order (proposed: R2 → R1 → R5/R6 → R10 → R9 → R3/R4 → R7 → R8 → R11). **Moved: waiting on the PM; Phase 3 starts after the v34 rebuild and Phase 2b (D20). **Decided by the owner on 2026-12-08: keep this order ([v34 plan §7](../v34/00-scope-change.md) A4-1).**
 - [x] Who pays NitroCloud hosting and model usage for a deployed client solution. **The agency pays**, with spending limits and threshold alerts (PM, 2026-12-07, D17). How it shows in Billing is designed in M21/M22.
-- [ ] What a founder may connect before the client signs (sandbox only, or live accounts with consent). **Moved: waiting on the PM; needed by M20.**
+- [x] What a founder may connect before the client signs (sandbox only, or live accounts with consent). **Moved: waiting on the PM; needed by M20. **Decided by the owner on 2026-12-08: sandbox only until the proposal is approved (v34 plan §7 A4-3).**
 - Paste-ready questions are in this milestone's session log.
 
 ### C. PM answers of 2026-12-07 ([qna](../qna/open-business-questions.md), D13–D17)
