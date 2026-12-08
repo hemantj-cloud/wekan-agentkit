@@ -1,7 +1,7 @@
 # WeKan AI Studios (AgentKit): PM review pack
 
 **For:** Abhishek Dutta (PM) and his coding agent
-**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3, branch `m41-review-gaps`): the AI label on findings, and the doc gaps in §8, are fixed; §8 says which rows are closed
+**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7)
 **Repository (public):** https://github.com/hemantj-cloud/wekan-agentkit
 **Live app:** https://wekan-agentkit.vercel.app (API: https://wekan-agentkit-api.vercel.app, health check `GET /api/health`)
 
@@ -107,6 +107,24 @@ Sidebar: **Home · Clients · Projects · Templates · Billing**, plus **Setting
 - **Settings:** five tabs: Profile, Agency, Branding, Commercial defaults (hourly rate, target margins, proposal validity; these seed new estimates), Security. `/account` redirects here. Workspace deletion removes all its data.
 - **Public share page** `/share/:templateId?...`: the interactive demo for a client with "from <agency>" in the header and no economics.
 
+### 2.7 AI on the screens: three modes (M42, D32)
+
+One setting in the API's environment, `AI_MODE`, decides how much of the app uses AI. Changing it is an env change and an API redeploy, nothing else. **Production runs `partial`** (the setting is unset) until you and the owner agree to switch.
+
+| Mode | What the AI does | What the agency sees |
+|---|---|---|
+| `rules` | Nothing. No model calls at all. | Every screen uses its rule-based version. |
+| `partial` (default) | Writes the homepage findings (signed-in users). | Findings labelled "Summarised by AI from the homepage". |
+| `full` | Everything in `partial`, plus six features: | |
+| | orders the solutions by the evidence | Discovery → solutions: "Ordered by AI from the evidence". It can only reorder options the rules already found (no evidence, no recommendation). |
+| | reads requirements out of the agency's notes | Discovery → scope: "From your notes", each with the exact words it came from. |
+| | suggests optional capabilities | Discovery → scope: "Worth adding for <client>". Adding one updates scope, tests and estimate like any change. |
+| | rewrites requirements more clearly | Discovery → scope: "Clearer wording for the client", same meaning and numbers. |
+| | drafts the proposal's opening paragraph | Proposal (unshared draft only): no numbers or prices allowed. |
+| | reads which areas a client's change request touches | Revision → clarify: "The request may also affect". |
+
+In `full`, each of these is an **"AI suggestion" the agency accepts or dismisses one at a time**; nothing is saved until accepted, and the client never sees AI text the agency didn't accept. Prices, totals, tests, approvals, deploy gates and billing never come from the model in any mode (D19). If the model is off, capped, slow or gives an answer that breaks a rule, the screen simply shows the rule-based version. AI summaries on Home, Operations and Billing are planned next (M43).
+
 ---
 
 ## 3. Implemented features
@@ -136,8 +154,9 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | Billing | Actual = verified live Production only; pipeline separate; expenses | Live (no real invoicing) | `packages/domain/src/billing.ts`, `routes/billing.ts` |
 | AI | Provider (OpenRouter, model `anthropic/claude-haiku-5.5`), spend caps, `ai_calls` token ledger, shared cache for public text only | Live | `backend/src/ai/` |
 | AI | Website interpretation (findings) on the onboarding read and a client's re-read, signed-in users only; each AI finding is labelled "Summarised by AI from the homepage" (M41). The Add client intake read (`POST /api/clients/intake/site-read`) doesn't call the model yet (§8 #13) | Live | `ai/interpret.ts`, `server.ts:194`, `routes/clients.ts:167`; label in `frontend/src/v34/aiLabel.ts` |
-| AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro | Wired behind `AI_MODE=full` (M42, D32) as labelled suggestions; off in production (`partial`) | `ai/tasks.ts`, `routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` |
-| AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Built (M42) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
+| AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro (§2.7) | Built and deployed behind `AI_MODE=full` (M42, D32) as labelled suggestions; not active in production (`partial`) | `ai/tasks.ts`, `routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` |
+| AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live (production: `partial`) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
+| AI | Summaries on Home, Operations and Billing | Planned (M43) | `docs/screens_and_routes/M43-ai-summaries.md` |
 | AI | Usage totals per workspace/day/project | API only, no screen | `GET /api/ai/usage` |
 | AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08 | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
 | Templates | Catalogue of seven v34 templates with demos, sandboxes, walkthroughs | Live, **to be replaced** (D26) | `packages/domain/src/catalogue.ts` and friends |
@@ -158,7 +177,7 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | Backend | Fastify 4 + zod; bundled with esbuild into a Vercel serverless function |
 | Database | Postgres on Neon, Drizzle ORM (`pg` driver) with generated SQL migrations |
 | Shared rules | `@agentkit/domain`: pure TypeScript, no I/O; used by the backend (authoritative) and the frontend (display and instant feedback) |
-| AI | OpenRouter, JSON mode, zod output schemas, deterministic fallbacks |
+| AI | OpenRouter, JSON mode, zod output schemas, deterministic fallbacks; `AI_MODE` (rules / partial / full) |
 | Tests | vitest (domain, backend against a real test DB, frontend components); Playwright + Chrome e2e; axe-core; keyboard script |
 | Hosting | Vercel (two projects: web and API); GitHub Actions CI |
 
@@ -212,7 +231,7 @@ The server refuses any database not named `agentkit`, `agentkit_dev`, `agentkit_
 - **Projects:** `POST projects`, `GET|PATCH|DELETE projects/:id`, `POST projects/:id/sync`
 - **Work (solution and release engine):** `GET|PATCH|DELETE work/:id`, `POST work/:id/build|tests|releases`, `POST work/:id/releases/:version/advance|verify`, `PATCH work/:id/incidents/:incidentId`, legacy `POST work`
 - **Billing:** `GET billing`, `GET billing/:clientId`, `POST expenses`, `DELETE expenses/:id`
-- **AI:** `GET ai/usage`
+- **AI:** `GET ai/usage`, `GET ai/mode` (M42), `POST projects/:id/ai/:feature` (M42: `ranking`, `requirements`, `configuration`, `scope-wording`, `intro`, `revision`; builds its input from the stored project, saves nothing)
 
 ### 4.5 Integrations
 
@@ -220,7 +239,7 @@ The server refuses any database not named `agentkit`, `agentkit_dev`, `agentkit_
 |---|---|
 | Google OAuth (sign-in) | Real |
 | Neon Postgres | Real |
-| OpenRouter (AI) | Real, for website findings of signed-in users |
+| OpenRouter (AI) | Real. Production (`AI_MODE=partial`): website findings of signed-in users. `AI_MODE=full` adds the six features in §2.7 |
 | NitroCloud (hosting/deploy) | **Not connected.** Env names exist (`NITROCLOUD_API_URL`, `NITROCLOUD_API_KEY`), no code calls it |
 | MailerSend (email) | **Not connected.** Env names only |
 | Client systems (Calendar, Drive, Gmail, HubSpot, Shopify, Slack, …) | **Sandbox only**, labelled simulated. Logos never imply a live connection |
@@ -283,6 +302,7 @@ These are in the code today. Each is cheap to change now and expensive later. "D
 | M34-4 | Model before sign-in stays **off** in production (`AI_ANON_ENABLED` unset), although the evaluation passed | It's a cost decision for you | See §6 Q1 |
 | D30, M19 | Real deploys will use NitroCloud's Studio API (as persona-ai did): create app → presigned ZIP upload → confirm → poll | Reuses a working integration | Not built; waiting on access |
 | D31 | CEO preview (for Pablo) dropped | Owner decision | Preview code inert while `PREVIEW_EMAILS` is unset |
+| D32 | `AI_MODE` switch (rules / partial / full); in `full`, AI output that changes scope or the proposal is a suggestion accepted one at a time | Owner decision, 2026-12-09 (answers §6 Q6) | Production stays `partial`; see §2.7 |
 
 ---
 
@@ -312,7 +332,7 @@ Ordered by impact. Each has our recommendation and what it changes.
 
 ### 7.1 Fully implemented (real)
 
-Google sign-in and sessions; anonymous drafts; workspace isolation; homepage reading with guards and cache; findings (rule-based for anonymous users, AI for signed-in users, labelled as AI); evidence-ranked opportunities; Discovery with scope fingerprint; economics formula; versioned, frozen proposals; append-only decisions and server-recorded agreement; revisions; the Production gate (tests + review + current approval); billing rule (verified Production only); Settings; client import/export; AI ledger and caps; accessibility and keyboard checks; CI; production deploy on Vercel.
+Google sign-in and sessions; anonymous drafts; workspace isolation; homepage reading with guards and cache; findings (rule-based for anonymous users, AI for signed-in users, labelled as AI); the `AI_MODE` switch and the six AI suggestions (behind `full`); evidence-ranked opportunities; Discovery with scope fingerprint; economics formula; versioned, frozen proposals; append-only decisions and server-recorded agreement; revisions; the Production gate (tests + review + current approval); billing rule (verified Production only); Settings; client import/export; AI ledger and caps; accessibility and keyboard checks; CI; production deploy on Vercel.
 
 ### 7.2 Partially implemented
 
@@ -381,7 +401,8 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 **https://github.com/hemantj-cloud/wekan-agentkit** (public, default branch `master`; verified 2026-12-09)
 
 - The v34 rebuild is merged: PR #1 (`d18280f`, "v34 rebuild: projects, proposals, implementation and operations (M32–M40)") and PR #2 (`aa15aca`, docs).
-- M41 Phase A (the AI label and the doc fixes from §8): PR #3, merged as `e2ba127` and deployed to the web app on 2026-12-09; production e2e 45/45.
+- M41 Phase A (the AI label and the doc fixes from §8): PR #3, merged as `e2ba127` and deployed to the web app on 2026-12-09; production e2e 45/45. Release notes: PR #4.
+- M42 (the `AI_MODE` switch and the six AI suggestions): PR #5, branch `m42-ai-modes`.
 - The v34 prototype this follows: https://github.com/abhishekd-afk/wekan-ai-studios at `4a03724`.
 
 ---
@@ -410,13 +431,14 @@ You are reviewing **WeKan AI Studios** (repo name AgentKit). Your job: check tha
 | Gates | `backend/src/routes/work.ts` | `NOT_DEPLOYABLE`, `NOT_APPROVED`, `NOT_REVIEWED`, `NOT_LIVE` |
 | Project sync | `backend/src/services/projectSync.ts`, `routes/projects.ts` | `ONE_SOLUTION`, `NOT_SHARED`, server-recorded agreement |
 | Storage | `backend/src/services/workspace.ts`, `backend/src/db/schema.ts`, `backend/src/db/migrations/0003_projects.sql` (triggers) | |
-| AI | `backend/src/ai/{provider,tasks,service,interpret}.ts`, `backend/src/config/env.ts` | caps, fallbacks, production guard on `AI_ANON_ENABLED` |
+| AI | `backend/src/ai/{provider,tasks,service,interpret,modes}.ts`, `backend/src/config/env.ts` | `AI_MODE`, caps, fallbacks, production guard on `AI_ANON_ENABLED` |
 | Site reader | `backend/src/services/siteReader.ts`, `siteCache.ts` | SSRF/DNS guards |
 | Sample business | `backend/src/services/sample.ts` | never written to the DB |
 | Frontend router | `frontend/src/app/App.tsx` | all routes |
 | Screens | `frontend/src/v34/*` (onboarding, Discover, Sell, Deliver, Solution, Live, RevisionPage, Experience), `frontend/src/screens/workspace/*`, `frontend/src/screens/project/Project.tsx` | |
 | Share page | `frontend/src/app/SharePage.tsx` | uses `screens/Demo.tsx` (v18-era, §8 #3) |
 | AI label | `frontend/src/v34/aiLabel.ts` | `byAI`, `AI_LABEL`; used by `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx` |
+| AI modes and suggestions (M42) | `backend/src/ai/modes.ts`, `backend/src/routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` | `enabledTasks`, the mode check in `aiService` (`blocked`), `useProjectAi`, `AiSuggestions`; used by `Discover.tsx`, `Sell.tsx`, `RevisionPage.tsx` |
 
 ### 10.3 Setup
 
@@ -442,7 +464,7 @@ No secrets are in the repo. Without Google credentials you can still run everyth
 ```bash
 npm run typecheck                              # all three workspaces
 npm test -w packages/domain                    # expect 183 passed
-npm test -w frontend                           # expect 25 passed
+npm test -w frontend                           # expect 31 passed
 npm test -w backend                            # needs TEST_DATABASE_URL; 93 passed on 2026-12-08
 npm run build
 cd frontend && node tests/e2e.mjs              # signed-out e2e (onboarding, guard, share)
@@ -463,7 +485,10 @@ Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, front
 | One solution per project (§2.2) | `ONE_SOLUTION` in `projectSync.ts` |
 | Billing counts only verified Production (§2.6) | `packages/domain/src/billing.ts`, `backend/test/billing.test.ts` |
 | Cross-workspace access returns 404 (§3) | `backend/test/projects.test.ts`, `clients.test.ts`, `workspace.test.ts` |
-| Only website findings use the model (§3, §8 #2) | `grep -rn "interpret(" backend/src` finds the call in `ai/interpret.ts` plus two callers, `server.ts:194` and `routes/clients.ts:167` (not the intake read, §8 #13); `grep -rln "ai/tasks" backend/src` finds nothing outside `ai/` |
+| Website findings run on two reads only (§3, §8 #13) | `grep -rn "interpret(" backend/src` finds the definition in `ai/interpret.ts` plus two callers, `server.ts` (onboarding read) and `routes/clients.ts` (a client's re-read), not the intake read |
+| Which AI features may call the model is decided in one place (§2.7) | `grep -rn "enabledTasks" backend/src`: defined in `ai/modes.ts`, checked in `ai/service.ts`, reported by `routes/ai.ts`; `grep -rln "ai/tasks" backend/src` outside `ai/` finds only `routes/projectAi.ts`; `backend/test/aiModes.test.ts` (rules = no provider call for any task) |
+| AI suggestions are only suggestions (§2.7) | `routes/projectAi.ts` doesn't write (`grep -n "mutate\|insert" backend/src/routes/projectAi.ts` finds nothing); `frontend/src/app/__tests__/aiSuggestions.test.tsx` (accept adds, dismiss hides, partial mode asks nothing); `backend/test/projectAi.test.ts` |
+| Production runs `partial` (§2.7) | `curl https://wekan-agentkit.vercel.app/api/ai/mode` → `"mode":"partial"` |
 | AI findings carry the AI label (§2.1, §8 #1) | `grep -rn "by === 'ai'" frontend/src` finds `byAI` in `v34/aiLabel.ts`; `grep -rn "byAI" frontend/src/v34` shows it used in `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx`; `npx vitest run src/app/__tests__/aiLabel.test.tsx` (in `frontend/`) |
 | Model never sets prices or gates (§4.2) | `ai/tasks.ts` rule checks; `economics()` and gates take no AI input |
 | Anonymous AI refused in production unless evaluated (§5.2) | `backend/src/config/env.ts`, `backend/test/aiEnv.test.ts` |
