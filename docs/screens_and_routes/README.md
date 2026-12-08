@@ -61,13 +61,13 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 |---|---|---|---|
 | M32 | [Domain re-sync to v34](M32-domain-resync-v34.md) | W1: port v34 domain modules and tests | Done locally 2026-12-08 on branch `m32-domain-resync`, waiting for review and CI |
 | M32b | [Design system v34](M32b-design-system-v34.md) | v34 `DESIGN.md`, tokens and shared primitives (`studio.css`, `v34.css`); added 2026-12-08 from the v34 UI check | Done locally 2026-12-08 (same working tree as M32), waiting for review and CI |
-| M33 | [Projects: schema, API, routes](M33-projects-schema-and-api.md) | W2: `work` → `projects`, proposals, decisions, revisions, rates | Not started |
-| M34 | [LLM service](M34-llm-service.md) | W3: `ai/` service, spend caps, evaluation (absorbs M22's model plumbing) | Not started |
-| M35 | [Onboarding rebuild](M35-onboarding-v34.md) | W4: findings, picker, experience, Path A/B | Not started |
-| M36 | [Discovery and scope](M36-discovery-and-scope.md) | W5 part 1 | Not started |
-| M37 | [Economics, proposal, approval, revisions](M37-economics-proposal-revisions.md) | W5 part 2 (supersedes most of M31) | Not started |
-| M38 | [Implementation](M38-implementation-v34.md) | W6: setup, build, review, production gate | Not started |
-| M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Not started |
+| M33 | [Projects: schema, API, routes](M33-projects-schema-and-api.md) | W2: `work` → `projects`, proposals, decisions, revisions, rates | Done locally 2026-12-08 (branch `m33-projects`); production migration waits for the owner |
+| M34 | [LLM service](M34-llm-service.md) | W3: `ai/` service, spend caps, evaluation (absorbs M22's model plumbing) | Done locally 2026-12-08; evaluation passed on Claude Haiku 5.5 |
+| M35 | [Onboarding rebuild](M35-onboarding-v34.md) | W4: findings, picker, experience, Path A/B | Done locally 2026-12-08 |
+| M36 | [Discovery and scope](M36-discovery-and-scope.md) | W5 part 1 | Done locally 2026-12-08 |
+| M37 | [Economics, proposal, approval, revisions](M37-economics-proposal-revisions.md) | W5 part 2 (supersedes most of M31) | Done locally 2026-12-08 (CEO session pending) |
+| M38 | [Implementation](M38-implementation-v34.md) | W6: setup, build, review, production gate | Done locally 2026-12-08 (real MCP verification waits for M19) |
+| M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Done locally |
 | M40 | [v34 verification and release](M40-v34-verification-and-release.md) | W12: roadmap §8 scenarios, release | Not started |
 
 ## Phase 2b: the Templates Agency Kit catalogue (D26; replaces the seven templates; M27–M30 below are void)
@@ -100,7 +100,7 @@ Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Te
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** (2026-12-08) **M32 is done locally** on branch `m32-domain-resync` (not committed): the domain follows v34 (projects, scope, versioned proposals, decisions, revisions, sandboxes, finish lines), with v34's tests ported (110 of 119) and the v18 rules the current screens still use kept in `packages/domain/src/v18.ts` until M33–M38 replace those screens (TD-V1…V6). Waiting on the owner: review and commit/push M32, C1's prod migration (`npm run db:migrate -- --prod`) then an API deploy, branch protection (TD-Q5). PM questions M32-1..3 are in the M32 file. Owner answers of 2026-12-08: D26 (templates = Templates_Agency_Kit.pdf only), D27 (record token usage, no prices yet), D28, D29, D30 (NitroCloud found). **M32b** (v34 design system) is done locally too. **Next: M33** (projects), then the new template catalogue (D26). The product layer is rebuilt on v34 (D18) in M32–M40, before Phase 2b and Phase 3 (D20); the app never names NitroStack or NitroCloud (D23). Technical debt: [../tech-debt.md](../tech-debt.md).
+**Current pointer:** (2026-12-08) **M33–M39 are done locally** on branch `m33-projects` (from `m32-domain-resync`, nothing committed): projects with proposals, decisions and revisions in Postgres (immutable once shared or recorded); the AI service with caps, the `ai_calls` ledger and an evaluation that passed on Claude Haiku 5.5; v34 onboarding with Path A into the project and the labelled sample business (Path B). Waiting on the owner: review and commit/push M32–M35, production migrations 0002–0005 plus `backfill-projects.ts --prod`, then an API deploy; the AI env (below). Also waiting on the owner: the CEO preview deployment for Pablo (D24: own Neon branch, `PREVIEW_EMAILS`, `AI_ANON_ENABLED=1`), then a dry run of [the demo script](../v34/ceo-preview-demo-script.md) and the session. PM questions: M33, M34-1..5, M35-1..7, M36-1..3, M37-1..5, M38-1..4, M39-1..5 in their files. **Next: M40** (verification and release), then the new template catalogue (D26). The app never names NitroStack or NitroCloud (D23). Technical debt: [../tech-debt.md](../tech-debt.md).
 
 ## Work queue (re-planned 2026-12-08 for the v34 roadmap)
 
@@ -156,7 +156,8 @@ Waiting on others: the NitroStack team (via the PM) for NitroCloud's production 
 - [x] Vercel deploy done (projects `wekan-agentkit`, `wekan-agentkit-api` in team hemant-defe).
 - [x] **v34 prototype source** (added and done 2026-12-08: cloned to `../wekan-ai-studios-v34`): the v34 repo or ZIP (commit `4a03724`) in a read-only folder next to `Ui-inspiration`. *(Blocks M32 and every v34 milestone.)*
 - [ ] **NitroCloud production access** (added 2026-12-08, D30): create an `nsk_live_` API key on a dedicated NitroCloud production organisation for Studios, put it in `backend/.env` and Vercel as `NITROCLOUD_API_KEY` with `NITROCLOUD_API_URL=https://api.nitrostack.ai`, and ask a NitroCloud admin to raise that organisation's app cap above 3. *(Blocks Phase 3 real deploys, not M32b–M40.)*
-- [ ] **C1 production migration** (added 2026-12-08): `npm run db:migrate -- --prod`, then deploy the API. *(Needed before M33's `work → projects` migration.)*
+- [x] **Production migrations C1 + M33 + M34 + M39** (added 2026-12-08; done 2026-12-08: `pg_dump` backup in `../backups/` outside the repo, 0002–0005 applied, backfill stored 1 project, 0 left, API and web deployed): back up (Neon branch), then `npm run db:migrate -- --prod` (applies 0002, 0003 projects, 0004 AI usage), then `cd backend && npx tsx --env-file=.env scripts/backfill-projects.ts --prod --dry-run` and the same without `--dry-run` (expect "0 left"), then deploy the API and web. *(Blocks releasing M33–M35.)*
+- [ ] **AI env in Vercel (API project)** (added 2026-12-08, M34): `OPENROUTER_API_KEY` (already in `.env` and in Vercel), `AI_MODEL=anthropic/claude-haiku-5.5`, `AI_EVAL_PASSED=1` (the evaluation passed on 2026-12-08), optionally `PREVIEW_EMAILS=<the CEO's email>`; leave `AI_ANON_ENABLED` unset until the PM answers M34-4. For the nightly evaluation: repo secret `OPENROUTER_API_KEY` and repo variable `AI_MODEL`. *(Without them the app uses the deterministic fallbacks.)*
 
 ## Backend capabilities and where they come from
 

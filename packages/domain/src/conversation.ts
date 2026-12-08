@@ -35,7 +35,8 @@ export type TraceStep = {
 /** `ms` is the measured time the simulation took in the browser. */
 export type Trace = { id: number; request: string; steps: TraceStep[]; value: string; response: string; tokens: { input: number; output: number }; failed?: boolean; ms?: number };
 export type Msg = { id: number; from: 'user' | 'bot'; text: string; widget?: Widget; chips?: Chip[]; spent?: boolean; trace?: Trace };
-export type DemoClient = { name: string; host: string; kind: Kind; products?: Product[]; productSource?: string };
+/** `themeColor` is the homepage's declared colour, the only source of the simulated app's branding (clientBrand.ts). */
+export type DemoClient = { name: string; host: string; kind: Kind; products?: Product[]; productSource?: string; themeColor?: string; url?: string };
 export type DemoContext = { t: Template; client: DemoClient; caps: string[]; assistantName: string; approval: boolean };
 export type DemoState = { messages: Msg[]; memory: Record<string, string | number | boolean>; traces: Trace[] };
 

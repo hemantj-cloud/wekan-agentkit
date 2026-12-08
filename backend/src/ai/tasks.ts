@@ -1,0 +1,165 @@
+import { z } from 'zod';
+import {
+  capabilitiesFor, discover, evidenceFor, siteText, templateById, type Area, type ClientFacts, type Match, type SiteFinding, type SiteRead, type Template,
+} from '@agentkit/domain';
+
+/**
+ * The AI tasks (M34, D19). The model only proposes: each output passes a zod schema, then a rule check here, and only then
+ * becomes input to a domain function. Prices, totals, gates, test verdicts, approvals and access never come from a model.
+ * Every task has a deterministic fallback, used whenever the model is off, capped, slow, wrong or unavailable.
+ */
+export type Task<I, O> = {
+  id: string;
+  /** What the call is for in usage reports. */
+  feature: string;
+  /** True when the input can contain agency or client material (notes, files, answers, proposals). Such input never goes
+   * to a free model (D25) or into the shared cache. */
+  private: boolean;
+  maxTokens: number;
+  prompt: (input: I) => { system: string; user: string };
+  schema: z.ZodType<O>;
+  /** The rule check: returns why the output is unusable, or nothing. */
+  check: (output: O, input: I) => string | undefined;
+  fallback: (input: I) => O;
+};
+
+const json = (o: unknown) => JSON.stringify(o, null, 1);
+const sys = (id: string, body: string) => `TASK:${id}\nYou help a digital agency understand a client business. ${body}\nAnswer with one JSON object only, no prose around it. Never invent facts, numbers, prices, customers or results.`;
+const norm = (s: string) => s.replace(/[\s ]+/g, ' ').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").trim().toLowerCase();
+/** A quote counts only if it appears word for word (ignoring spacing, case and curly quotes) in the source text. */
+export const verbatim = (quote: string, source: string) => quote.trim().length >= 8 && norm(source).includes(norm(quote));
+const digits = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
+
+/* ---------- website interpretation: up to three findings, each with a verbatim quote ---------- */
+
+export type FindingsInput = { name: string; site: SiteRead };
+const icons = ['business', 'service', 'quote', 'catalogue', 'booking', 'team', 'note'] as const;
+const FindingsOut = z.object({ findings: z.array(z.object({ title: z.string().min(3).max(80), text: z.string().min(10).max(300), quote: z.string().min(8).max(300), icon: z.enum(icons) })).max(3) });
+export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
+  id: 'findings', feature: 'website-interpretation', private: false, maxTokens: 700,
+  prompt: ({ name, site }) => ({
+    system: sys('findings', 'From the public homepage text below, write at most three findings an agency would want to know before suggesting an AI assistant: what the business does, how customers reach it, and what work repeats. Each finding has a short title, one plain sentence, an icon from ' + icons.join(', ') + ', and a quote copied exactly from the homepage text that supports it. Skip anything the text does not say.'),
+    user: json({ business: name, homepage: siteText(site).slice(0, 8000) }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
+  }),
+  schema: FindingsOut.transform(o => o.findings.map(f => ({ title: f.title, text: f.text, quote: f.quote, icon: f.icon, source: 'Homepage', by: 'ai' as const }))) as unknown as z.ZodType<SiteFinding[]>,
+  check: (out, { site }) => {
+    const text = siteText(site);
+    const bad = out.find(f => !f.quote || !verbatim(f.quote, text));
+    if (bad) return 'quote not on the page: ' + (bad.quote ?? '').slice(0, 60);
+    // A sentence may not bring numbers the quote doesn't have.
+    if (out.some(f => digits(f.text).some(d => !(f.quote ?? '').includes(d)))) return 'a finding adds a number the page does not say';
+    return undefined;
+  },
+  fallback: () => [],
+};
+
+/* ---------- opportunity ranking: reorders evidence-backed matches, never adds one ---------- */
+
+export type RankingInput = { facts: ClientFacts };
+const RankingOut = z.object({ order: z.array(z.string().max(40)).max(20) });
+export const rankingTask: Task<RankingInput, string[]> = {
+  id: 'ranking', feature: 'opportunity-ranking', private: true, maxTokens: 300,
+  prompt: ({ facts }) => {
+    const candidates = discover(facts).map(m => ({ id: m.template.id, name: m.template.name, problem: m.template.problem, evidence: m.reasons.map(r => r.label + ': ' + r.quote) }));
+    return {
+      system: sys('ranking', 'Order the candidate AI solutions from most to least useful for this business, using only the evidence listed with each. Return every candidate id exactly once.'),
+      user: json({ business: facts.name, candidates }) + '\nShape: {"order":["id"]}',
+    };
+  },
+  schema: RankingOut.transform(o => o.order) as unknown as z.ZodType<string[]>,
+  check: (order, { facts }) => {
+    const ids = discover(facts).map(m => m.template.id);
+    if (order.length !== ids.length || new Set(order).size !== order.length || order.some(id => !ids.includes(id))) return 'not a reordering of the evidence-backed candidates';
+    return undefined;
+  },
+  fallback: ({ facts }) => discover(facts).map(m => m.template.id),
+};
+/** Applies a ranking to the domain's evidence-backed matches. Only matches the domain found can appear (no evidence, no recommendation). */
+export const ordered = (matches: Match[], order: string[]) => [...matches].sort((a, b) => order.indexOf(a.template.id) - order.indexOf(b.template.id));
+
+/* ---------- requirement discovery: requirements quoted from the agency's own notes ---------- */
+
+export type RequirementsInput = { notes: string };
+const ReqOut = z.object({ requirements: z.array(z.object({ text: z.string().min(5).max(200), kind: z.enum(['requirement', 'constraint']), quote: z.string().min(8).max(400) })).max(10) });
+export type ProposedRequirement = z.infer<typeof ReqOut>['requirements'][number];
+export const requirementsTask: Task<RequirementsInput, ProposedRequirement[]> = {
+  id: 'requirements', feature: 'requirement-discovery', private: true, maxTokens: 700,
+  prompt: ({ notes }) => ({
+    system: sys('requirements', 'List the requirements and constraints the agency wrote down for this client. Each one is one plain sentence, marked requirement (something it must do) or constraint (a limit), with the exact words from the notes it comes from.'),
+    user: json({ notes: notes.slice(0, 8000) }) + '\nShape: {"requirements":[{"text":"","kind":"requirement","quote":""}]}',
+  }),
+  schema: ReqOut.transform(o => o.requirements) as unknown as z.ZodType<ProposedRequirement[]>,
+  check: (out, { notes }) => out.find(r => !verbatim(r.quote, notes)) ? 'a requirement is not in the notes' : undefined,
+  fallback: () => [],
+};
+
+/* ---------- solution configuration: capabilities from the template only ---------- */
+
+export type ConfigurationInput = { t: Template; facts: ClientFacts; kindCaps: string[] };
+const ConfOut = z.object({ capabilities: z.array(z.string().max(60)).max(40) });
+export const configurationTask: Task<ConfigurationInput, string[]> = {
+  id: 'configuration', feature: 'solution-configuration', private: true, maxTokens: 300,
+  prompt: ({ t, facts }) => ({
+    system: sys('configuration', 'Choose which optional capabilities of this solution the business needs, using only what is known about it. Core capabilities are always on. Use only the ids listed.'),
+    user: json({ business: facts.name, evidence: evidenceFor(facts).map(e => e.label + ': ' + e.quote), solution: t.name, capabilities: t.capabilities.map(c => ({ id: c.id, name: c.name, core: Boolean(c.core) })) }) + '\nShape: {"capabilities":["id"]}',
+  }),
+  schema: ConfOut.transform(o => o.capabilities) as unknown as z.ZodType<string[]>,
+  check: (out, { t }) => out.some(id => !t.capabilities.some(c => c.id === id)) ? 'a capability is not in this template' : undefined,
+  fallback: ({ kindCaps }) => kindCaps,
+};
+/** Core capabilities stay on whatever was proposed. */
+export const withCore = (t: Template, ids: string[]) => [...new Set([...t.capabilities.filter(c => c.core).map(c => c.id), ...ids])];
+export const fallbackCapabilities = capabilitiesFor;
+
+/* ---------- scope wording: clearer sentences, same meaning, same numbers ---------- */
+
+export type WordingInput = { lines: string[] };
+const WordOut = z.object({ lines: z.array(z.string().min(3).max(400)).max(60) });
+export const scopeWordingTask: Task<WordingInput, string[]> = {
+  id: 'scope-wording', feature: 'scope-wording', private: true, maxTokens: 1200,
+  prompt: ({ lines }) => ({
+    system: sys('scope-wording', 'Rewrite each scope line so a client understands it, in plain English, one sentence each. Keep the meaning and every number exactly; add nothing. Return the same number of lines in the same order.'),
+    user: json({ lines }) + '\nShape: {"lines":[""]}',
+  }),
+  schema: WordOut.transform(o => o.lines) as unknown as z.ZodType<string[]>,
+  check: (out, { lines }) => {
+    if (out.length !== lines.length) return 'line count changed';
+    const i = out.findIndex((l, n) => digits(l).sort().join() !== digits(lines[n]).sort().join());
+    return i >= 0 ? 'line ' + (i + 1) + ' changed a number' : undefined;
+  },
+  fallback: ({ lines }) => lines,
+};
+
+/* ---------- revision analysis: which areas a client's request touches ---------- */
+
+const areas = ['capabilities', 'rules', 'systems', 'approval', 'pricing', 'volume', 'delivery', 'assistance', 'proposal', 'deliverables'] as const satisfies readonly Area[];
+export type RevisionInput = { request: string };
+const RevOut = z.object({ areas: z.array(z.enum(areas)).max(10) });
+export const revisionTask: Task<RevisionInput, Area[]> = {
+  id: 'revision-analysis', feature: 'revision-analysis', private: true, maxTokens: 200,
+  prompt: ({ request }) => ({
+    system: sys('revision-analysis', 'A client asked for changes to a proposal. Say which areas the request touches: ' + areas.join(', ') + '. Only areas the request actually mentions.'),
+    user: json({ request: request.slice(0, 6000) }) + '\nShape: {"areas":["capabilities"]}',
+  }),
+  schema: RevOut.transform(o => [...new Set(o.areas)]) as unknown as z.ZodType<Area[]>,
+  check: () => undefined,
+  fallback: () => [],
+};
+
+/* ---------- sales-resource narrative: the proposal's opening paragraph, no numbers ---------- */
+
+export type IntroInput = { client: string; agency: string; solution: string; outcome: string; problem?: string; fallback: string };
+const IntroOut = z.object({ intro: z.string().min(40).max(1200) });
+export const introTask: Task<IntroInput, string> = {
+  id: 'brief-intro', feature: 'sales-narrative', private: true, maxTokens: 400,
+  prompt: ({ client, agency, solution, outcome, problem }) => ({
+    system: sys('brief-intro', 'Write the opening paragraph of a proposal from the agency to the client, two or three sentences, warm and plain. No numbers, prices, dates, percentages or promises of results: the proposal adds those itself.'),
+    user: json({ client, agency, solution, outcome, problem }) + '\nShape: {"intro":""}',
+  }),
+  schema: IntroOut.transform(o => o.intro.trim()) as unknown as z.ZodType<string>,
+  check: out => /[\d$€£¥%]/.test(out) ? 'the paragraph contains a number or price' : undefined,
+  fallback: ({ fallback }) => fallback,
+};
+
+export const allTasks = [findingsTask, rankingTask, requirementsTask, configurationTask, scopeWordingTask, revisionTask, introTask];
+export const templateOf = (id: string) => templateById(id);

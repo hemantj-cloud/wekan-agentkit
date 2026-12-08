@@ -70,11 +70,8 @@ export type DeliveryPath = 'automated' | 'assisted' | 'custom';
 export type BuildRun = { fingerprint: string; at: string; ok: boolean; path: DeliveryPath; steps: BuildStep[] };
 /** A playground's saved state, tied to the configuration it was produced with. */
 export type Sandbox = { key: string; data: unknown };
-/**
- * v34's onboarding has client → reading → extra (understanding) → opportunities → save. `questions`, `preview` and `economics`
- * are the v18 onboarding stages the current screens still use; M35 removes them and maps stored drafts forward (`legacyStages`).
- */
-export type DraftStage = 'client' | 'reading' | 'questions' | 'extra' | 'opportunities' | 'preview' | 'economics' | 'save';
+/** v34's onboarding: client → reading → extra (understanding) → opportunities → save. Stored v18 stages map forward (`legacyStages`). */
+export type DraftStage = 'client' | 'reading' | 'extra' | 'opportunities' | 'save';
 export type Section = 'problem' | 'how' | 'try' | 'understand' | 'ask';
 export type Progress = { viewed: Section[]; done: Section[]; opened?: string[]; interactions?: number };
 export type Draft = {
@@ -177,24 +174,17 @@ const id = () => crypto.randomUUID();
 export const blankClient = (): Client => ({ id: '', name: '', website: '', told: [], note: '', createdAt: now() });
 export const blankDraft = (): Draft => ({ stage: 'client', client: blankClient(), templateId: '', startedAt: now(), updatedAt: now(), qStep: 0, estimates: {}, caps: {}, progress: {}, activeMs: 0 });
 
-/** The onboarding stages the current (v18) screens walk through. M35 switches to `v34DraftStages`. */
-export const draftStages: DraftStage[] = ['client', 'reading', 'questions', 'extra', 'opportunities', 'preview', 'economics', 'save'];
-/** v34's onboarding stages. */
-export const v34DraftStages: DraftStage[] = ['client', 'reading', 'extra', 'opportunities', 'save'];
-/** Where v18 stages land in v34's onboarding (used from M35, when stored drafts are mapped forward). */
+/** v34's onboarding stages (M35). */
+export const draftStages: DraftStage[] = ['client', 'reading', 'extra', 'opportunities', 'save'];
+export const v34DraftStages = draftStages;
+/** Where v18 stages land in v34's onboarding: stored drafts are mapped forward on read. */
 export const legacyStages: Record<string, DraftStage> = { questions: 'opportunities', opportunity: 'opportunities', demo: 'opportunities', try: 'opportunities', preview: 'opportunities', earnings: 'save', economics: 'save' };
-/** Fills any missing fields of a stored draft with blank defaults. */
-export function normalizeDraft(d: Partial<Draft>): Draft {
-  const out: Draft = { ...blankDraft(), ...d, client: { ...blankClient(), ...d.client } };
-  if (!draftStages.includes(out.stage)) out.stage = 'client';
-  return out;
-}
 /**
- * v34's draft normalisation, for M35: maps v18 stages forward and keeps only the one onboarding answer (`effort`);
+ * Fills any missing fields of a stored draft with blank defaults, maps v18 stages forward and keeps only the one onboarding answer (`effort`);
  * the confirmations are asked later, in Discovery.
  */
-export function normalizeDraftV34(d: Partial<Draft> & { estimate?: Estimate }): Draft {
-  const out: Draft = { ...blankDraft(), ...d, client: { ...blankClient(), ...d.client } };
+export function normalizeDraft(d: Partial<Omit<Draft, 'stage'>> & { stage?: string; estimate?: Estimate }): Draft {
+  const out = { ...blankDraft(), ...d, client: { ...blankClient(), ...d.client } } as Draft;
   out.stage = legacyStages[out.stage] ?? out.stage;
   if (!v34DraftStages.includes(out.stage)) out.stage = 'client';
   if (d.estimate && d.templateId && !out.estimates[d.templateId]) out.estimates = { ...out.estimates, [d.templateId]: d.estimate };
@@ -203,6 +193,7 @@ export function normalizeDraftV34(d: Partial<Draft> & { estimate?: Estimate }): 
   if (out.client.answers && Object.keys(out.client.answers).some(k => k !== 'effort')) out.client = { ...out.client, answers: effort ? { effort } : undefined };
   return out;
 }
+export const normalizeDraftV34 = normalizeDraft;
 export const emptyWorkspace = (): Workspace => ({ version: 1, name: 'My agency', agency: {}, clients: [], work: [], projects: [] });
 
 export const builderFor = (agency: Agency): Builder => agency.developers === 'no' ? 'implementation' : agency.developers === 'some' ? 'consultation' : 'team';
@@ -783,6 +774,20 @@ export const latestRelease = (w: Work, env?: Env) => [...w.releases].reverse().f
 export const verified = (r?: Release) => Boolean(r?.verification && r.verification.results.every(x => x.passed));
 export const previewed = (w: Work) => w.previewed === fingerprint(w);
 
+/**
+ * Abandons an update in progress (M39): the draft goes back to the configuration live in Production and the update ends.
+ * The live release, its history and the client's agreement are untouched. Returns false when nothing is live.
+ */
+export function discardUpdate(w: Work) {
+  const live = liveRelease(w);
+  if (!live) return false;
+  w.config = structuredClone(live.config);
+  w.estimate = { ...w.estimate, model: live.model };
+  delete w.updating;
+  log(w, `Discarded the update; the draft is live v${live.version} again.`);
+  return true;
+}
+
 export function recordTests(w: Work, t: Template) {
   w.tests = { fingerprint: fingerprint(w), at: now(), results: runTests(w, t) };
   log(w, 'Ran tests: ' + (blocking(w.tests.results).length ? blocking(w.tests.results).length + ' blocking issue(s).' : 'ready to deploy.'));
@@ -879,7 +884,7 @@ export const isDraftEmpty = (d?: Draft) => !d || (d.stage === 'client' && !d.cli
 export const capabilityList = (t: Template, ids: string[]) => enabledCapabilities(t, ids);
 
 export function demoClientFor(c: Client): DemoClient {
-  return { name: c.name || 'Your client', host: hostOf(c.website), kind: clientKind(c), products: c.site?.products, productSource: c.site?.productSource };
+  return { name: c.name || 'Your client', host: hostOf(c.website), kind: clientKind(c), products: c.site?.products, productSource: c.site?.productSource, themeColor: c.site?.themeColor, url: c.site?.url };
 }
 
 /** All seven templates ranked for a client; only those with enough evidence count as recommended. */

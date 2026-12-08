@@ -8,7 +8,7 @@ import { RouteErrorBoundary } from './ErrorBoundary';
 import { PRODUCT_NAME } from '../brand';
 
 /** Route-level code splitting: each area loads its own chunk (the demo, diagram and economics only where they're used). */
-const named = <T extends Record<string, ComponentType<any>>, K extends keyof T>(load: () => Promise<T>, name: K) => lazy(() => load().then(m => ({ default: m[name] as ComponentType<any> })));
+const named = <T, K extends keyof T>(load: () => Promise<T>, name: K) => lazy(() => load().then(m => ({ default: m[name] as unknown as ComponentType<any> })));
 const OnboardingRoute = named(() => import('./OnboardingRoute'), 'OnboardingRoute');
 const SharePage = named(() => import('./SharePage'), 'SharePage');
 const Home = named(() => import('../screens/workspace/Home'), 'Home');
@@ -17,9 +17,13 @@ const AddClient = named(() => import('../screens/workspace/Clients'), 'AddClient
 const ClientDetail = named(() => import('../screens/workspace/Clients'), 'ClientDetail');
 const IntakeRoute = named(() => import('./IntakeRoute'), 'IntakeRoute');
 const SolutionRoute = named(() => import('./SolutionRoute'), 'SolutionRoute');
+const Projects = named(() => import('../screens/workspace/Projects'), 'Projects');
+const NewProject = named(() => import('../screens/workspace/Projects'), 'NewProject');
+const ProjectRoute = named(() => import('../screens/project/Project'), 'ProjectRoute');
 const Billing = named(() => import('../screens/workspace/Billing'), 'Billing');
 const ClientBilling = named(() => import('../screens/workspace/Billing'), 'ClientBilling');
-const Account = named(() => import('../screens/workspace/Account'), 'Account');
+const Settings = named(() => import('../screens/workspace/Settings'), 'Settings');
+const Help = named(() => import('../screens/workspace/Help'), 'Help');
 const Templates = named(() => import('../screens/workspace/Templates'), 'Templates');
 const TemplateDetail = named(() => import('../screens/workspace/Templates'), 'TemplateDetail');
 const Loading = () => <div className="page-loading" aria-busy="true">Loading…</div>;
@@ -48,7 +52,7 @@ export function App() {
 }
 
 /** Workspace sections that are ported so far; the sidebar only links to these. */
-const SECTIONS = ['/home', '/clients', '/templates', '/billing', '/account'];
+const SECTIONS = ['/home', '/clients', '/projects', '/templates', '/billing', '/settings', '/help'];
 
 function AppRoutes() {
   return <Routes>
@@ -60,10 +64,18 @@ function AppRoutes() {
       <Route path="/clients" element={<Clients/>}/>
       <Route path="/clients/add" element={<AddClient/>}/>
       <Route path="/clients/:clientId" element={<ClientDetail key={location.pathname}/>}/>
+      <Route path="/projects" element={<Projects/>}/>
+      <Route path="/projects/new" element={<NewProject key={location.search}/>}/>
+      <Route path="/projects/:id" element={<ProjectRoute/>}/>
+      <Route path="/projects/:id/:phase" element={<ProjectRoute/>}/>
+      <Route path="/projects/:id/:phase/:step" element={<ProjectRoute/>}/>
       <Route path="/templates" element={<Templates/>}/>
       <Route path="/templates/:templateId" element={<TemplateDetail key={location.pathname}/>}/>
       <Route path="/billing" element={<Billing/>}/>
-      <Route path="/account" element={<Account/>}/>
+      <Route path="/settings" element={<Navigate to="/settings/profile" replace/>}/>
+      <Route path="/settings/:tab" element={<Settings/>}/>
+      <Route path="/account" element={<Navigate to="/settings/profile" replace/>}/>
+      <Route path="/help" element={<Help/>}/>
       <Route path="/billing/:clientId" element={<ClientBilling key={location.pathname}/>}/>
       <Route path="/solutions/:workId" element={<SolutionRoute/>}/>
       <Route path="/solutions/:workId/:stage" element={<SolutionRoute/>}/>

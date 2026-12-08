@@ -64,7 +64,7 @@ export function Earnings({ t, caps, estimate, change, clientName, recommended, f
   if (r.monthlyProfit < 0) warnings.push(`At this price you lose ${usd(-r.monthlyProfit)} a month. Charge at least ${usd(Math.ceil(r.monthlyCost))} a month to break even.`);
   if (r.setupProfit < 0) warnings.push(`The setup price is ${usd(-r.setupProfit)} below what it costs you to deliver.`);
   if (r.hosting.refused > 0) warnings.push(`The Free plan includes ${num(published.plans.free.included)} requests. About ${num(r.hosting.refused)} would be refused each month; Pro avoids this.`);
-  if (r.hosting.exceedsPublished) warnings.push('Usage is beyond the published Pro limit, which needs custom pricing that isn’t published. Treat this estimate as incomplete.');
+  if (r.hosting.exceedsPublished) warnings.push('Usage is beyond the Pro limit, which needs custom pricing. Treat this estimate as incomplete.');
   const reset = () => change?.({ ...base, value: estimate.value });
   const changed = JSON.stringify({ ...estimate, value: undefined }) !== JSON.stringify({ ...base, value: undefined });
   const maxVolume = Math.max(t.usage.volume * 5, estimate.volume);
@@ -76,12 +76,38 @@ export function Earnings({ t, caps, estimate, change, clientName, recommended, f
   const priced = estimate.setupPrice !== undefined || estimate.monthlyPrice !== undefined;
 
   return <div className="calculator econ">
-    <section className="econ-q" aria-labelledby="q-cost">
-      <h2 id="q-cost">What will this cost me?</h2>
-      <div className="econ-cols">
+    <div className="econ-simple" aria-live="polite">
+      <section className="es-col" aria-labelledby="q-cost">
+        <h2 id="q-cost">You spend</h2>
+        <p className="es-fig"><strong>{usd(r.oneTimeCost)}</strong><span>to deliver</span></p>
+        <p className="es-fig"><strong>{usdc(r.monthlyCost)}</strong><span>a month to run</span></p>
+      </section>
+      <section className="es-col" aria-labelledby="q-charge">
+        <h2 id="q-charge">You charge {clientName}</h2>
+        <label className="es-price"><span>Setup</span>{editable ? <NumberInput label="Setup price" prefix="$" value={Math.round(r.setupPrice)} onChange={n => set({ setupPrice: n })}/> : <strong>{usd(r.setupPrice)}</strong>}</label>
+        <label className="es-price"><span>Monthly</span>{editable ? <NumberInput label="Monthly price" prefix="$" value={Math.round(r.monthlyPrice)} onChange={n => set({ monthlyPrice: n })}/> : <strong>{usd(r.monthlyPrice)}</strong>}</label>
+        {editable && priced ? <button type="button" className="btn-link sm" onClick={() => set({ setupPrice: undefined, monthlyPrice: undefined })}>Use suggested prices</button>
+          : <p className="hint">Suggested for a {illustrative.setupMargin}% setup and {illustrative.monthlyMargin}% monthly margin.</p>}
+      </section>
+      <section className="es-col keep" aria-labelledby="q-retain">
+        <h2 id="q-retain">You keep</h2>
+        <p className="es-fig hero"><strong className={r.yearOne > 0 ? 'pos' : r.yearOne < 0 ? 'neg' : ''}><Signed n={r.yearOne}/></strong><span>in the first year</span></p>
+        <p className="es-split"><span><Signed n={r.monthlyProfit} cents/> a month · {pct(r.monthlyMargin)}</span><span><Signed n={r.setupProfit}/> from setup · {pct(r.setupMargin)}</span></p>
+      </section>
+    </div>
+    <p className="fine">Estimated, before tax. Hosting and AI use WeKan AI Studios rates, illustrative until Studios publishes its prices (checked {published.checked}); labour and usage are illustrative too.</p>
+
+    {warnings.map(w => <p key={w} className="warning" role="alert"><AlertTriangle size={15}/>{w}</p>)}
+    {editable && <div className="calc-tools">
+      <span className="spacer"/>
+      {changed && <button type="button" className="btn-link sm" onClick={reset}><RotateCcw size={14}/> Reset to starting values</button>}
+    </div>}
+
+    <Disclosure title="How the costs add up" className="advanced">
+      <div className="e-stack">
         <div className="e-group">
           <h3>One-time</h3>
-          <Line label="Your team’s build" source={rateSource} how={<>{Math.round(r.agencyHours)} h × {usd(estimate.rate)}/h{r.agencyHours < r.hours ? ` (of ${r.hours} h)` : ''}</>} amount={usd(r.labour)}>
+          <Line label="Your team’s build" source={rateSource} how={<>{Math.round(r.agencyHours)} h × {usd(estimate.rate)}/h{r.agencyHours < r.hours ? ` (of ${r.hours} h)` : ''}{r.customHours ? ` · includes ${r.customHours} h for custom connectors (estimate)` : ''}</>} amount={usd(r.labour)}>
             {editable && <NumberInput label="Your cost per hour" prefix="$" suffix="/h" value={estimate.rate} onChange={n => set({ rate: n })}/>}
           </Line>
           <div className="assist" role="group" aria-label="Optional assistance">
@@ -97,8 +123,8 @@ export function Earnings({ t, caps, estimate, change, clientName, recommended, f
         </div>
         <div className="e-group">
           <h3>Every month</h3>
-          <Line label="Hosting" source="published" how={<>NitroStack {published.plans[estimate.plan].label} plan · {num(r.requests)} requests</>} amount={usdc(r.hosting.cost)}/>
-          <Line label="AI usage" source="published" how={<>{num(r.volume)} {t.usage.unit} at {published.models[estimate.model].label} rates · usage is illustrative</>} amount={usdc(r.model)}/>
+          <Line label="Hosting" source="illustrative" how={<>Studios {published.plans[estimate.plan].label} plan · {num(r.requests)} requests</>} amount={usdc(r.hosting.cost)}/>
+          <Line label="AI usage" source="illustrative" how={<>{num(r.volume)} {t.usage.unit} at {published.models[estimate.model].label} rates · usage is illustrative</>} amount={usdc(r.model)}/>
           <Line label="Maintenance" source={rateSource} how={<>{estimate.maintenanceHours} h × {usd(estimate.rate)}/h</>} amount={usd(r.maintenance)}>
             {editable && <NumberInput label="Maintenance hours a month" suffix="h" value={estimate.maintenanceHours} onChange={n => set({ maintenanceHours: n })}/>}
           </Line>
@@ -106,38 +132,9 @@ export function Earnings({ t, caps, estimate, change, clientName, recommended, f
           <Line tone="total" label="Total each month" amount={usdc(r.monthlyCost)}/>
         </div>
       </div>
-    </section>
+    </Disclosure>
 
-    <section className="econ-q" aria-labelledby="q-charge">
-      <h2 id="q-charge">What will I charge {clientName}?</h2>
-      <div className="econ-cols">
-        <Line label="Setup" source={estimate.setupPrice === undefined ? 'illustrative' : 'yours'} how={<>Suggested {usd(r.suggestedSetup)} for a {illustrative.setupMargin}% margin</>} amount={usd(r.setupPrice)}>
-          {editable && <NumberInput label="Setup price" prefix="$" value={Math.round(r.setupPrice)} onChange={n => set({ setupPrice: n })}/>}
-        </Line>
-        <Line label="Monthly" source={estimate.monthlyPrice === undefined ? 'illustrative' : 'yours'} how={<>Suggested {usd(r.suggestedMonthly)} for a {illustrative.monthlyMargin}% margin</>} amount={usd(r.monthlyPrice)}>
-          {editable && <NumberInput label="Monthly price" prefix="$" value={Math.round(r.monthlyPrice)} onChange={n => set({ monthlyPrice: n })}/>}
-        </Line>
-      </div>
-      {editable && priced && <button type="button" className="btn-link sm" onClick={() => set({ setupPrice: undefined, monthlyPrice: undefined })}>Use suggested prices</button>}
-    </section>
-
-    <section className="econ-q retain" aria-labelledby="q-retain" aria-live="polite">
-      <h2 id="q-retain">What will I retain?</h2>
-      <div className="retain-cards">
-        <div><small>From setup</small><strong><Signed n={r.setupProfit}/></strong><span>{pct(r.setupMargin)} margin</span></div>
-        <div><small>Each month</small><strong><Signed n={r.monthlyProfit} cents/></strong><span>{pct(r.monthlyMargin)} margin</span></div>
-        <div className="year"><small>First year</small><strong><Signed n={r.yearOne}/></strong><span>Setup plus 12 months</span></div>
-      </div>
-      <p className="fine">Estimated profit before tax. Not a guaranteed return.</p>
-    </section>
-
-    {warnings.map(w => <p key={w} className="warning" role="alert"><AlertTriangle size={15}/>{w}</p>)}
-    {editable && <div className="calc-tools">
-      <span className="spacer"/>
-      {changed && <button type="button" className="btn-link sm" onClick={reset}><RotateCcw size={14}/> Reset to starting values</button>}
-    </div>}
-
-    <Disclosure title="Advanced economics" className="advanced" open={full}>
+    <Disclosure title="Usage, services and scenarios" className="advanced" open={full}>
       <div className="modules">
         {onCaps && <Module icon={<LayoutList size={17}/>} title="Solution" summary={<>{enabled.length} capabilities · {buildHours(t, caps)} h build</>}>
           <ul className="cap-toggles">{t.capabilities.map(c => { const on = enabled.some(e => e.id === c.id); return <li key={c.id}>
@@ -154,18 +151,18 @@ export function Earnings({ t, caps, estimate, change, clientName, recommended, f
           <p className="hint">Each {unit} makes {r.calls} platform request{r.calls === 1 ? '' : 's'} with this configuration.</p>
         </Module>
 
-        <Module icon={<Bot size={17}/>} title="AI consumption" source="published" summary={<>{usdc(r.model)}/mo · {published.models[estimate.model].label}</>}>
+        <Module icon={<Bot size={17}/>} title="AI consumption" source="illustrative" summary={<>{usdc(r.model)}/mo · {published.models[estimate.model].label}</>}>
           <div className="grid-fields">
             <label className="mini-field"><span>Model</span><select disabled={!editable} value={estimate.model} onChange={e => set({ model: e.target.value as ModelId })}>{(Object.keys(published.models) as ModelId[]).map(m => <option key={m} value={m}>{published.models[m].label} · ${published.models[m].input} in / ${published.models[m].output} out per 1M tokens</option>)}</select></label>
             <label className="mini-field"><span>Input tokens per {unit} <Badge s={estimate.inputTokens === base.inputTokens ? 'illustrative' : 'yours'}/></span><NumberInput value={estimate.inputTokens} onChange={n => set({ inputTokens: Math.round(n) })}/></label>
             <label className="mini-field"><span>Output tokens per {unit} <Badge s={estimate.outputTokens === base.outputTokens ? 'illustrative' : 'yours'}/></span><NumberInput value={estimate.outputTokens} onChange={n => set({ outputTokens: Math.round(n) })}/></label>
           </div>
-          <p className="hint">{num(r.volume)} × ({num(estimate.inputTokens)} × ${published.models[estimate.model].input} + {num(estimate.outputTokens)} × ${published.models[estimate.model].output}) ÷ 1M = {usdc(r.model)}. Token rates published by NitroStack, checked {published.checked}; token counts are assumptions.</p>
+          <p className="hint">{num(r.volume)} × ({num(estimate.inputTokens)} × ${published.models[estimate.model].input} + {num(estimate.outputTokens)} × ${published.models[estimate.model].output}) ÷ 1M = {usdc(r.model)}. Studios token rates, illustrative, checked {published.checked}; token counts are assumptions.</p>
         </Module>
 
-        <Module icon={<Cloud size={17}/>} title="Hosting" source="published" summary={<>{usdc(r.hosting.cost)}/mo · {published.plans[estimate.plan].label}</>}>
+        <Module icon={<Cloud size={17}/>} title="Hosting" source="illustrative" summary={<>{usdc(r.hosting.cost)}/mo · {published.plans[estimate.plan].label}</>}>
           <div className="segmented" role="radiogroup" aria-label="Hosting plan">{(Object.keys(published.plans) as Plan[]).map(p => <button key={p} type="button" role="radio" disabled={!editable} aria-checked={estimate.plan === p} onClick={() => set({ plan: p })}>{published.plans[p].label} · {usd(published.plans[p].base)}/mo</button>)}</div>
-          <p className="hint">{published.plans[estimate.plan].label} includes {num(published.plans[estimate.plan].included)} requests{published.plans[estimate.plan].overagePer10k !== null ? `, then $${published.plans[estimate.plan].overagePer10k} per 10,000` : ' and refuses the rest'}. This configuration uses {num(r.requests)}{r.hosting.overage > 0 ? ` (+${usdc(r.hosting.overage)} overage)` : ''}. NitroStack per-app plan, published rate checked {published.checked}.</p>
+          <p className="hint">{published.plans[estimate.plan].label} includes {num(published.plans[estimate.plan].included)} requests{published.plans[estimate.plan].overagePer10k !== null ? `, then $${published.plans[estimate.plan].overagePer10k} per 10,000` : ' and refuses the rest'}. This configuration uses {num(r.requests)}{r.hosting.overage > 0 ? ` (+${usdc(r.hosting.overage)} overage)` : ''}. Studios per-app plan, illustrative rate checked {published.checked}.</p>
         </Module>
 
         {help.consultation && <Module icon={<LayoutList size={17}/>} title={assistance.consultation.name} source="illustrative" summary={<>{usd(r.consultFee)}</>} open={full}>
@@ -185,8 +182,8 @@ export function Earnings({ t, caps, estimate, change, clientName, recommended, f
       </div>
 
       <h3 className="scen-title">Low, expected and high usage</h3>
-      <table className="scenarios"><thead><tr><th scope="col">Usage</th><th scope="col">{t.usage.unit}</th><th scope="col">Your monthly cost</th><th scope="col">Monthly profit</th><th scope="col">Margin</th></tr></thead>
-        <tbody>{scenarioTable(t, caps, estimate).map(s => <tr key={s.id}><th scope="row">{s.label}</th><td>{num(s.result.volume)}</td><td>{usdc(s.result.monthlyCost)}</td><td className={s.result.monthlyProfit < 0 ? 'neg' : ''}>{usdc(s.result.monthlyProfit)}</td><td>{pct(s.result.monthlyMargin)}</td></tr>)}</tbody></table>
+      <table className="bill-table" tabIndex={0} aria-label="Profit at different usage levels"><thead><tr><th scope="col">Usage</th><th scope="col" className="r">{t.usage.unit[0].toUpperCase() + t.usage.unit.slice(1)}</th><th scope="col" className="r">Your monthly cost</th><th scope="col" className="r">Monthly profit</th><th scope="col" className="r">Margin</th></tr></thead>
+        <tbody>{scenarioTable(t, caps, estimate).map(s => <tr key={s.id}><th scope="row">{s.label}</th><td className="r">{num(s.result.volume)}</td><td className="r">{usdc(s.result.monthlyCost)}</td><td className={'r' + (s.result.monthlyProfit < 0 ? ' neg' : '')}>{usdc(s.result.monthlyProfit)}</td><td className="r">{pct(s.result.monthlyMargin)}</td></tr>)}</tbody></table>
       <p className="hint">Scenarios keep your monthly price fixed and change usage only.</p>
     </Disclosure>
   </div>;

@@ -17,7 +17,8 @@ export type SiteRead = {
 };
 export type FindingIcon = 'business' | 'service' | 'quote' | 'catalogue' | 'booking' | 'team' | 'note';
 /** One thing learned about the client. `title` is the short bold line; `text` the supporting sentence. */
-export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon };
+/** `quote` is verbatim homepage text; `by: 'ai'` marks a finding an AI wrote, whose quote was checked against the page (M34). */
+export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon; quote?: string; by?: 'ai' };
 export type Evidence = { templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
 export type Kind = 'insurance' | 'supplier' | 'furnishing' | 'beauty' | 'health' | 'home' | 'professional' | 'retail' | 'organization' | 'general';
 

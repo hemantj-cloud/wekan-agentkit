@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { H, jar, namedDraft, setup, signedInCookie } from './helpers';
-import { clients, onboardingDrafts, work, workspaces } from '../src/db/schema';
+import { clients, onboardingDrafts, projects, work, workspaces } from '../src/db/schema';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => { ctx = await setup(); });
@@ -27,7 +27,7 @@ describe('onboarding draft', () => {
     let c = jar('', await ctx.app.inject({ method: 'GET', url: '/api/onboarding' }));
     const draft = namedDraft((await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie: c } })).json().draft);
 
-    const jump = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie: c }, payload: { draft: { ...draft, stage: 'economics' } } });
+    const jump = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie: c }, payload: { draft: { ...draft, stage: 'save' } } });
     expect(jump.statusCode).toBe(409);
     expect(jump.json().error.code).toBe('STAGE_NOT_ALLOWED');
 
@@ -89,7 +89,8 @@ describe('save', () => {
     const res = await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'North Studio', ownerName: 'Sam' } });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.redirect).toMatch(/^\/solutions\/.+\/build\?welcome$/);
+    // v34 Path A: one project per kept opportunity, opened at Discovery.
+    expect(body.redirect).toBe('/projects/' + body.projectId + '/discover/client?welcome');
     const [ws] = await ctx.db.select().from(workspaces).where(eq(workspaces.ownerUserId, user.id));
     expect(ws.name).toBe('North Studio');
     const cs = await ctx.db.select().from(clients).where(eq(clients.workspaceId, ws.id));
@@ -103,6 +104,9 @@ describe('save', () => {
 
     const again = await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'North Studio' } });
     expect(again.json().workId).toBe(body.workId);
+    expect(again.json().redirect).toBe('/projects/' + body.projectId + '?resumed');
+    const ps = await ctx.db.select().from(projects).where(eq(projects.workspaceId, ws.id));
+    expect(ps.map(p => [p.id, p.phase, p.step])).toEqual([[body.projectId, 'discover', 'client']]);
     expect(await ctx.db.select().from(work).where(eq(work.workspaceId, ws.id))).toHaveLength(1);
 
     const me = (await ctx.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } })).json();
@@ -110,5 +114,46 @@ describe('save', () => {
     expect(me.workspace.name).toBe('North Studio');
     const closed = await ctx.db.select().from(onboardingDrafts).where(eq(onboardingDrafts.userId, user.id));
     expect(closed.every(d => d.closedAt)).toBe(true);
+  });
+});
+
+describe('sample business (Path B)', () => {
+  test('the server sets the labelled sample; it can’t be forged and is never saved', async () => {
+    const { cookie, user } = await signedInCookie(ctx.db, 'sample@test.dev');
+    await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } });
+    // A client can't mark its own draft as the sample.
+    const blank = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
+    const forged = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...blank, client: { ...blank.client, website: 'acme.com', sample: true } } } });
+    expect(forged.json().draft.client.sample).toBeUndefined();
+
+    const started = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/sample', headers: { ...H, cookie } })).json().draft;
+    expect(started.client).toMatchObject({ name: 'Sample business', website: 'sample-business.example', sample: true });
+    expect(started.client.site.prepared).toMatch(/Illustrative sample business/);
+    // A site read can't replace the prepared summary.
+    await ctx.app.inject({ method: 'POST', url: '/api/onboarding/site-read', headers: { ...H, cookie }, payload: { url: 'sample-business.example' } });
+    const d = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
+    expect(d.client.site.prepared).toBeTruthy();
+    expect((await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...d, templateId: 'leads', stage: 'save' } } })).statusCode).toBe(200);
+
+    const saved = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'Sample Studio' } })).json();
+    expect(saved.redirect).toBe('/projects/new?first');
+    expect(saved.clientId).toBeNull();
+    const [ws] = await ctx.db.select().from(workspaces).where(eq(workspaces.ownerUserId, user.id));
+    expect(ws.name).toBe('Sample Studio');
+    expect(await ctx.db.select().from(clients).where(eq(clients.workspaceId, ws.id))).toHaveLength(0);
+    expect(await ctx.db.select().from(work).where(eq(work.workspaceId, ws.id))).toHaveLength(0);
+    expect(await ctx.db.select().from(projects).where(eq(projects.workspaceId, ws.id))).toHaveLength(0);
+    // Changing the website leaves the sample.
+    const again = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/sample', headers: { ...H, cookie } })).json().draft;
+    const real = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...again, stage: 'client', client: { ...again.client, website: 'acme.com' } } } });
+    expect(real.json().draft.client.sample).toBeUndefined();
+    expect(real.json().draft.client.site).toBeUndefined();
+  });
+
+  test('an old tab on a v18 stage is mapped forward', async () => {
+    const c = jar('', await ctx.app.inject({ method: 'GET', url: '/api/onboarding' }));
+    const d = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie: c } })).json().draft;
+    const r = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie: c }, payload: { draft: { ...d, stage: 'questions' } } });
+    expect(r.statusCode).toBe(409); // mapped to opportunities, which still needs a read
   });
 });

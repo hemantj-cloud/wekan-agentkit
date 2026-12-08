@@ -13,6 +13,7 @@ export function testEnv(): Env {
     NODE_ENV: 'test', PORT: 0, DATABASE_URL: process.env.TEST_DATABASE_URL!,
     SESSION_SECRET: 'test-secret-'.padEnd(64, 'x'), GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret',
     GOOGLE_REDIRECT_URI: 'http://localhost:5180/api/auth/google/callback', PUBLIC_APP_URL: 'http://localhost:5180',
+    AI_WORKSPACE_MONTHLY_USD: 20, AI_PREVIEW_MONTHLY_USD: 200, AI_ANON_SESSION_CALLS: 3, AI_ANON_IP_DAILY_CALLS: 20, AI_ANON_DAILY_USD: 5,
   };
 }
 
@@ -21,7 +22,7 @@ export async function setup(overrides: Partial<Deps> = {}) {
   await assertAgentkitDatabase(pool);
   const { rows } = await pool.query<{ d: string }>('select current_database() as d');
   if (!['agentkit_test', 'agentkit_ci'].includes(rows[0].d)) throw new Error('tests must run against agentkit_test (local) or agentkit_ci (CI)');
-  await db.execute(sql`truncate users, sessions, workspaces, onboarding_drafts, clients, work, expenses, site_reads_cache, rate_limits cascade`);
+  await db.execute(sql`truncate users, sessions, workspaces, onboarding_drafts, clients, projects, proposals, proposal_decisions, revisions, rates, ai_calls, ai_cache, ai_alerts, work, expenses, site_reads_cache, rate_limits cascade`);
   const app = buildServer({ db, env: testEnv(), readSite: async () => fakeSite(), ...overrides });
   await app.ready();
   return { app, db, close: async () => { await app.close(); await pool.end(); } };
@@ -65,3 +66,21 @@ export const as = (ctx: Ctx, cookie: string) => async (method: 'GET' | 'POST' | 
   const res = await ctx.app.inject({ method, url, headers: method === 'GET' ? { cookie } : { ...H, cookie }, payload: payload as never });
   return { status: res.statusCode, body: res.body ? (() => { try { return res.json(); } catch { return res.body; } })() : undefined, headers: res.headers };
 };
+
+/**
+ * Production needs the client's approval of the current proposal and a reviewed build (M38). Records both for the project
+ * holding `workId`, for the configuration as it is now: scope confirmed, a proposal generated and shared, approved.
+ */
+export async function approveCurrent(ctx: Ctx, workspaceId: string, workId: string) {
+  const { mutate } = await import('../src/services/workspace');
+  const d = await import('@agentkit/domain');
+  await mutate(ctx.db, workspaceId, s => {
+    const w = s.work.find(x => x.id === workId)!;
+    const p = s.projects!.find(x => x.id === w.projectId || x.componentIds.includes(w.id))!;
+    p.designed = { at: new Date().toISOString(), scope: d.scopeFingerprint(s, p) };
+    d.generateProposal(s, p);
+    d.shareProposal(p);
+    d.recordDecision(s, p, 'approved');
+    w.previewed = d.fingerprint(w);
+  });
+}

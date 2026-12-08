@@ -14,11 +14,12 @@ export function SharePage() {
   const kinds = Object.keys(kindLabel) as Kind[];
   const kind = kinds.includes(query.get('k') as Kind) ? query.get('k') as Kind : 'general';
   const name = (query.get('n') ?? '').slice(0, 80).trim() || 'Your business';
+  const by = (query.get('by') ?? '').slice(0, 80).trim();
   const host = (query.get('h') ?? '').slice(0, 120).replace(/[^\w.-]/g, '');
   const requested = (query.get('c') ?? '').split(',');
   const caps = query.get('c') !== null ? t.capabilities.filter(c => c.core || requested.includes(c.id)).map(c => c.id) : defaultCapabilities(t);
   return <main className="share-page" id="main" tabIndex={-1} style={{ ['--hue' as string]: t.hue }}>
-    <div className="share-head"><p className="eyebrow">Interactive demo for {name}</p><h1>{t.name}</h1><p className="lede">{t.outcome}</p></div>
+    <div className="share-head"><p className="eyebrow">Interactive demo for {name}{by ? ' · from ' + by : ''}</p><h1>{t.name}</h1><p className="lede">{t.outcome}</p></div>
     <Demo t={t} client={{ name, host, kind }} caps={caps} assistantName={name + ' assistant'} approval={query.get('a') !== '0'}/>
     <p className="fine">A demonstration with sample data. Bookings, messages and orders are simulated; nothing reaches a real system.</p>
   </main>;

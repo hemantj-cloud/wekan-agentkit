@@ -35,6 +35,9 @@ cd frontend && SID=… node tests/shots.mjs /home /clients            # screensh
 cd frontend && SID=… node tests/shots.mjs --all                    # every route at both viewports + axe-core WCAG 2.2 AA scan (report in OUT/axe.json); exits 1 on overflow or any violation
 cd frontend && SID=… node tests/keyboard.mjs                       # keyboard-only pass: onboarding → deploy/verify → billing, focus indicator on every stop
 cd frontend && npx vitest run src/app/__tests__                    # component tests (jsdom + Testing Library, mocked API): onboarding guard, load/sync errors, shell
+cd backend && npx tsx --env-file=.env scripts/dev-session.ts       # local only: signed-in session + empty workspace on agentkit_dev, prints SID=… (--cleanup removes it)
+cd backend && npx tsx --env-file=.env scripts/backfill-projects.ts # store a project for every pre-v34 solution (--dry-run, --prod); prints what's left
+cd backend && AI_MODEL=… npx tsx --env-file=.env scripts/ai-eval.ts   # 30-site website-interpretation evaluation (eval/sites.txt → eval/results/); --limit=N
 cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=id,id; OUT=dir for a dry run)
 ```
 
@@ -55,7 +58,7 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 ### Layout
 
 - `packages/domain`: product rules ported from the prototype (no sample data) plus zod API schemas. No I/O.
-- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping, rate limit), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
+- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping incl. projects/proposals/decisions/revisions, rate limit), `ai/` (M34: provider, tasks with schemas, rule checks and fallbacks, caps and the `ai_calls` ledger), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
 - `frontend/src`: `app/` (router, shell, OnboardingRoute, share page), `api/`, `auth/`, `screens/` (ported prototype components), `styles/`.
 
 ## Product (v34, from M32)

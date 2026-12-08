@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react';
 import { defaultCapabilities, defaultEstimate, demoClientForV18, economics, exampleDemoClient, num, pct, published, templateById, templates, usd, usdc } from '@agentkit/domain';
 import { useWorkspace } from '../../app/WorkspaceContext';
-import { startWork } from '../../api/clients';
+import { createProject } from '../../api/projects';
 import { Demo } from '../Demo';
 import { WalkthroughVideo } from '../Video';
 import { Disclosure } from '../ui';
-import { NotFoundPage, solutionPath } from './parts';
+import { NotFoundPage } from './parts';
 
 export function Templates() {
   return <section className="page">
@@ -17,7 +17,7 @@ export function Templates() {
       <div className="tpl-body">
         <h2>{t.name}</h2>
         <p>{t.tagline}</p>
-        <div className="tpl-actions"><Link className="btn-ghost" to={'/clients/add?template=' + t.id}>Start building <ArrowRight size={16}/></Link><Link className="btn-link" to={'/templates/' + t.id}>Explore template</Link></div>
+        <div className="tpl-actions"><Link className="btn-ghost" to={'/projects/new?template=' + t.id}>Start building <ArrowRight size={16}/></Link><Link className="btn-link" to={'/templates/' + t.id}>Explore template</Link></div>
       </div>
     </li>)}</ul>
   </section>;
@@ -44,7 +44,7 @@ export function TemplateDetail() {
   async function startFor() {
     if (!client || starting.current) return;
     starting.current = true;
-    try { const res = await startWork({ clientId: client.id, templateId: t!.id }); accept(res); navigate(res.redirect!); }
+    try { const res = await createProject({ clientId: client.id, templateId: t!.id }); accept(res); navigate(res.redirect!); }
     catch (e) { starting.current = false; setError((e as Error).message); }
   }
   const pick = (id: string) => { const q = new URLSearchParams(query); if (id) q.set('client', id); else q.delete('client'); setQuery(q, { replace: true }); };
@@ -54,9 +54,9 @@ export function TemplateDetail() {
     <div className="use-bar">
       {state.clients.length > 0 && <label className="mini-field inline"><span>Show it for</span><select value={client ? client.id : ''} onChange={e => pick(e.target.value)}><option value="">Example business · simulated</option>{state.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       <span className="spacer"/>
-      {client ? existing ? <Link className="btn-primary" to={solutionPath(existing)}>Open {client.name}’s solution <ArrowRight size={16}/></Link>
+      {client ? existing?.projectId ? <Link className="btn-primary" to={'/projects/' + existing.projectId}>Open {client.name}’s project <ArrowRight size={16}/></Link>
         : <button className="btn-primary" onClick={startFor}>Start building for {client.name} <ArrowRight size={16}/></button>
-        : <Link className="btn-primary" to={'/clients/add?template=' + t.id}>Use for a client <ArrowRight size={16}/></Link>}
+        : <Link className="btn-primary" to={'/projects/new?template=' + t.id}>Start building <ArrowRight size={16}/></Link>}
     </div>
     {error && <p className="field-error" role="alert">{error}</p>}
     {!client && <p className="fine">Showing an example business. Everything in the demo is simulated with sample data.</p>}

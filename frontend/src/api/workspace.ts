@@ -1,4 +1,4 @@
-import type { Agency, Workspace, WorkspaceDTO } from '@agentkit/domain';
+import type { Agency, Settings, Workspace, WorkspaceDTO } from '@agentkit/domain';
 import { api } from './client';
 
 /** The workspace as the screens use it: the domain record (for the shared rules) plus its id, owner and server-ranked matches. */
@@ -11,5 +11,5 @@ export const toData = (dto: WorkspaceDTO): WorkspaceData => {
 
 export const getWorkspace = () => api<WorkspaceDTO>('/workspace').then(toData);
 
-export const patchWorkspace = (body: { name?: string; owner?: string; agency?: Agency }) => api<WorkspaceDTO>('/workspace', { method: 'PATCH', body });
+export const patchWorkspace = (body: { name?: string; owner?: string; agency?: Agency; settings?: Settings }) => api<WorkspaceDTO>('/workspace', { method: 'PATCH', body });
 export const deleteWorkspace = (confirm: string) => api<{ deleted: true; redirect: string }>('/workspace', { method: 'DELETE', body: { confirm } });

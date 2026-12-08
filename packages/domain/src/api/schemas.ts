@@ -5,10 +5,17 @@ import { z } from 'zod';
 const str = (max: number) => z.string().max(max);
 const iso = z.string().max(40);
 
-export const DraftStageSchema = z.enum(['client', 'reading', 'questions', 'extra', 'opportunities', 'preview', 'economics', 'save']);
+/** v34's onboarding stages; a tab still open on a v18 stage is mapped forward (as `legacyStages` in model.ts). */
+const oldStages: Record<string, string> = { questions: 'opportunities', preview: 'opportunities', economics: 'save' };
+export const DraftStageSchema = z.preprocess(v => typeof v === 'string' ? oldStages[v] ?? v : v, z.enum(['client', 'reading', 'extra', 'opportunities', 'save']));
 
 const ProductSchema = z.object({ title: str(300), price: str(60), image: str(1000).optional(), url: str(1000).optional(), available: z.boolean().optional(), detail: str(300).optional() });
 const TechSchema = z.object({ name: str(80), kind: z.enum(['platform', 'booking', 'chat', 'crm', 'email']), evidence: str(500) });
+/** A finding about the client: titled, with where it came from. `quote` is verbatim homepage text; `by: 'ai'` marks one an AI wrote (its quote was checked). */
+export const SiteFindingSchema = z.object({
+  title: str(120).optional(), text: str(600), source: str(120), url: str(2000).optional(),
+  icon: z.enum(['business', 'service', 'quote', 'catalogue', 'booking', 'team', 'note']), quote: str(600).optional(), by: z.literal('ai').optional(),
+});
 export const SiteReadSchema = z.object({
   status: z.enum(['read', 'failed', 'unavailable']),
   url: str(2000).optional(), title: str(500).optional(), description: str(2000).optional(), siteName: str(300).optional(),
@@ -16,15 +23,20 @@ export const SiteReadSchema = z.object({
   tech: z.array(TechSchema).max(30).optional(), products: z.array(ProductSchema).max(60).optional(), productSource: str(300).optional(),
   error: str(500).optional(), at: iso,
   themeColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+  findings: z.array(SiteFindingSchema).max(6).optional(),
+  /** Set only by the server, for the labelled sample business (Path B). */
+  prepared: str(300).optional(),
+  sources: z.array(z.object({ label: str(200), url: str(2000) })).max(6).optional(),
 });
 
 const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative(), type: str(120), text: str(200_000).optional() });
 export const ClientSchema = z.object({
   id: str(64), name: str(120), website: str(300), told: z.array(str(500)).max(20), note: str(5000),
-  site: SiteReadSchema.optional(), createdAt: iso, origin: z.literal('imported').optional(),
+  site: SiteReadSchema.optional(), createdAt: iso, origin: z.literal('imported').optional(), findings: z.array(SiteFindingSchema).max(6).optional(),
   answers: z.record(str(60), str(60)).optional(),
   files: z.array(ClientFileSchema).max(10).optional(),
   links: z.array(str(300)).max(10).optional(),
+  nameEdited: z.boolean().optional(), sample: z.boolean().optional(),
 });
 
 const ProgressSchema = z.object({
@@ -57,7 +69,7 @@ export const DraftResponse = z.object({ draft: DraftSchema });
 export const SiteReadRequest = z.object({ url: str(300).min(1) });
 export const SiteReadResponse = z.object({ site: SiteReadSchema });
 export const SaveRequest = z.object({ agencyName: str(120).trim().min(1), ownerName: str(120).trim().default('') });
-export const SaveResponse = z.object({ workspaceId: z.string(), clientId: z.string(), workId: z.string().nullable(), redirect: z.string() });
+export const SaveResponse = z.object({ workspaceId: z.string(), clientId: z.string().nullable(), workId: z.string().nullable(), projectId: z.string().nullable().optional(), redirect: z.string() });
 
 export const UserSchema = z.object({ id: z.string(), email: z.string(), name: z.string(), picture: z.string().nullable() });
 export const MeResponse = z.object({
@@ -103,8 +115,19 @@ export const EnvSchema = z.enum(['development', 'staging', 'production']);
 export const WorkSchema = z.object({ id: z.string(), clientId: z.string(), templateId: z.string(), stage: StageSchema, config: ConfigSchema, estimate: EstimateSchema, releases: z.array(z.object({ version: z.number() }).passthrough()) }).passthrough();
 export const ExpenseSchema = z.object({ id: z.string(), clientId: z.string(), workId: z.string().optional(), label: z.string(), amount: z.number(), kind: z.enum(['one-time', 'monthly']), at: z.string() });
 export const AgencySchema = z.object({ focus: z.enum(['web', 'marketing', 'ecommerce', 'software', 'automation']).optional(), developers: z.enum(['yes', 'some', 'no']).optional() });
+/** Settings → Agency, Branding and Commercial defaults (M39). Blank = illustrative defaults. Notifications (D29) and Team (Q-V6) are out. */
+export const SettingsSchema = z.object({
+  website: str(200).trim().optional(),
+  logoText: str(60).trim().optional(),
+  brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  rate: z.number().int().min(0).max(100_000).optional(),
+  setupMargin: z.number().int().min(0).max(95).optional(),
+  monthlyMargin: z.number().int().min(0).max(95).optional(),
+  validDays: z.number().int().min(1).max(365).optional(),
+}).strict();
 export const WorkspaceResponse = z.object({
-  workspace: z.object({ id: z.string(), name: z.string(), owner: z.string(), agency: AgencySchema, clients: z.array(ClientSchema.passthrough()), work: z.array(WorkSchema), expenses: z.array(ExpenseSchema) }),
+  workspace: z.object({ id: z.string(), name: z.string(), owner: z.string(), agency: AgencySchema, settings: SettingsSchema.default({}), clients: z.array(ClientSchema.passthrough()), work: z.array(WorkSchema),
+    projects: z.array(z.lazy(() => ProjectSchema)).default([]), expenses: z.array(ExpenseSchema) }),
   /** Clients without a solution → their strongest evidence-backed template, ranked on the server. */
   matches: z.record(z.string(), z.object({ templateId: z.string(), reason: z.string() })),
 });
@@ -126,7 +149,7 @@ export const StartWorkRequest = z.object({
   progress: ProgressSchema.optional(), problem: str(2000).optional(),
 });
 /** Mutations return the fresh workspace plus where to go next. */
-export const MutationResponse = WorkspaceResponse.extend({ clientId: z.string().optional(), workId: z.string().nullable().optional(), redirect: z.string().optional() });
+export const MutationResponse = WorkspaceResponse.extend({ clientId: z.string().nullable().optional(), workId: z.string().nullable().optional(), projectId: z.string().nullable().optional(), redirect: z.string().optional() });
 export type MutationDTO = z.infer<typeof MutationResponse>;
 export type ImportDTO = z.infer<typeof ImportResponse>;
 
@@ -164,6 +187,8 @@ export const PatchWorkspaceRequest = z.object({
   name: str(120).trim().min(1, 'Enter the agency name.').optional(),
   owner: str(120).trim().optional(),
   agency: AgencySchema.optional(),
+  /** Replaces the settings (send them whole). */
+  settings: SettingsSchema.optional(),
 });
 /** Deleting needs the workspace name typed back, so a stray click can't do it. */
 export const DeleteWorkspaceRequest = z.object({ confirm: str(120) });
@@ -243,3 +268,27 @@ export const ProjectSchema = z.object({
   origin: z.enum(['onboarding', 'workspace', 'template', 'earlier']).optional(),
 }).passthrough();
 export type ProjectDTO = z.infer<typeof ProjectSchema>;
+
+/* ---------------- v34: projects (M33) ---------------- */
+
+/** A new project for a client and one template (one solution per project). */
+/** A new project for an existing client or a new one (matched by website + name, D15), optionally from a template (`projects/new?template=`). */
+export const CreateProjectRequest = z.object({
+  clientId: z.string().uuid().optional(),
+  client: z.object({ name: str(120).trim(), website: str(300).trim().default('') }).optional(),
+  templateId: str(40).optional(),
+  /** From the client page's opportunity panel (v34 `createProject` seed): what the agency already adjusted. Needs templateId. */
+  seed: z.object({ capabilities: z.array(str(60)).max(40).optional(), estimate: EstimateSchema.optional(), progress: ProgressSchema.optional(), problem: str(2000).optional() }).optional(),
+}).refine(x => Boolean(x.clientId) !== Boolean(x.client), 'Give an existing client or a new one.');
+/**
+ * The records a project page changed, all for the project's client (v34's edit functions). The server keeps its own fields and
+ * enforces the rules (backend `services/projectSync.ts`).
+ */
+export const SyncProjectRequest = z.object({
+  projects: z.array(ProjectSchema).max(10).default([]),
+  client: ClientSchema.passthrough().optional(),
+  work: z.array(WorkSchema).max(20).default([]),
+});
+export type SyncProjectBody = z.infer<typeof SyncProjectRequest>;
+/** Where the agency is in the project: a v34 stage and step. The server checks the step belongs to the stage. */
+export const PatchProjectRequest = z.object({ phase: PhaseSchema.optional(), step: str(40).optional(), component: str(64).optional() });

@@ -55,3 +55,16 @@ button, input, textarea, select { font-family: inherit; }
    because the card ring means “selected”. v34's layers set `outline: none` on these. */
 .q-option.custom input:focus-visible, .link-box input:focus-visible { outline: 2px solid var(--cta); outline-offset: 4px; border-radius: 4px; }
 .big-note textarea:focus-visible { border-color: var(--cta); box-shadow: 0 0 0 4px var(--cta-ring); outline: none; }
+
+/* v34 dims completed project steps to 62% opacity, which fails WCAG 1.4.3 on the muted text; the check mark already says done (M36). */
+.phase-nav ul li.done a { opacity: 1; }
+/* M39 icon rail: sign-out sits under the rail toggle as an icon with a tooltip. */
+@media (min-width: 881px) {
+  .shell.rail .sidebar-signout { width: 44px; height: 40px; justify-content: center; margin: 8px 0 0; padding: 0; gap: 0; position: relative; }
+}
+/* Rail tooltips are out of the accessibility tree until shown: opacity alone leaves them "visible" to checkers and readers. */
+@media (min-width: 881px) {
+  /* Hidden at once (also when the sidebar switches to the rail mid-navigation); they still fade in on hover and focus. */
+  .shell.rail .side-label { visibility: hidden; transition: none; }
+  .shell.rail a:hover > .side-label, .shell.rail a:focus-visible > .side-label, .shell.rail button:hover > .side-label, .shell.rail button:focus-visible > .side-label { visibility: visible; transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+}

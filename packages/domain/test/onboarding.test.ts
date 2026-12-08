@@ -2,22 +2,24 @@ import { describe, expect, test } from 'vitest';
 import { allowedStage, blankDraft, DraftSchema, PutDraftRequest } from '../src';
 
 describe('allowedStage', () => {
-  test('client is always allowed; reading needs a name and a valid website', () => {
+  test('client is always allowed; reading needs only a valid website (v34: the name is inferred)', () => {
     const d = blankDraft();
     expect(allowedStage(d, 'client')).toBe(true);
     expect(allowedStage(d, 'reading')).toBe(false);
-    d.client.name = 'Acme'; d.client.website = 'acme.com';
+    d.client.website = 'acme.com';
     expect(allowedStage(d, 'reading')).toBe(true);
-    expect(allowedStage(d, 'questions')).toBe(false);
+    expect(allowedStage(d, 'extra')).toBe(false);
   });
-  test('preview and economics need a chosen template after a site read', () => {
+  test('understanding needs a read and a name; save needs a kept opportunity', () => {
     const d = blankDraft();
-    d.client.name = 'Acme'; d.client.website = 'acme.com';
+    d.client.website = 'acme.com';
     d.client.site = { status: 'failed', at: new Date().toISOString() };
+    expect(allowedStage(d, 'extra')).toBe(false);
+    d.client.name = 'Acme';
     expect(allowedStage(d, 'opportunities')).toBe(true);
-    expect(allowedStage(d, 'preview')).toBe(false);
+    expect(allowedStage(d, 'save')).toBe(false);
     d.templateId = 'leads';
-    expect(allowedStage(d, 'economics')).toBe(true);
+    expect(allowedStage(d, 'save')).toBe(true);
   });
 });
 
@@ -29,6 +31,8 @@ describe('schemas', () => {
     const d = blankDraft();
     expect(DraftSchema.safeParse({ ...d, client: { ...d.client, name: 'x'.repeat(121) } }).success).toBe(false);
     expect(DraftSchema.safeParse({ ...d, stage: 'admin' }).success).toBe(false);
+    // A tab still on a v18 stage is mapped forward, not refused.
+    expect(DraftSchema.parse({ ...d, stage: 'economics' }).stage).toBe('save');
     expect(PutDraftRequest.safeParse({ draft: d, activeMsDelta: 120_000 }).success).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ import { blankDraft, type Draft } from '@agentkit/domain';
 import { ApiError } from '../../api/client';
 
 /* The onboarding API is mocked: each test decides what getDraft/putDraft return. */
-const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
+const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), startSample: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
 vi.mock('../../api/onboarding', () => ({ onboardingApi: api, ...api }));
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ me: { user: null, workspace: null, openDraft: null }, loading: false, refresh: vi.fn(), signIn: vi.fn(), logout: vi.fn() }) }));
 
@@ -37,9 +37,9 @@ afterEach(cleanup);
 describe('onboarding step guard', () => {
   test('a blank draft cannot open a later step: it lands on the client step', async () => {
     api.getDraft.mockResolvedValue(draft());
-    mount('/start/economics');
+    mount('/start/save');
     await waitFor(() => expect(path()).toBe('/'));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Start selling AI solutions/);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Sell AI solutions to your clients/);
   });
 
   test('with a name and website but no homepage read, opportunities falls back to the saved stage', async () => {
@@ -49,11 +49,17 @@ describe('onboarding step guard', () => {
     await waitFor(() => expect(path()).toBe('/start/reading'));
   });
 
-  test('preview needs a chosen template', async () => {
+  test('the reveal needs a chosen opportunity', async () => {
     const site = { status: 'failed' as const, error: 'unreachable', at: new Date(0).toISOString() };
     api.getDraft.mockResolvedValue(draft({ stage: 'opportunities' }, { name: 'Acme', website: 'acme.example', site }));
-    mount('/start/preview');
+    mount('/start/save');
     await waitFor(() => expect(path()).toBe('/start/opportunities'));
+  });
+
+  test('a v18 step link (questions, economics) lands on the draft’s own stage', async () => {
+    api.getDraft.mockResolvedValue(draft());
+    mount('/start/questions');
+    await waitFor(() => expect(path()).toBe('/'));
   });
 
   test('an unknown step redirects to the draft’s own stage', async () => {
@@ -71,7 +77,7 @@ describe('load and sync error states', () => {
     expect(screen.getByText(/Couldn’t reach the server/)).toBeTruthy();
     api.getDraft.mockResolvedValueOnce(draft());
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: /Start selling AI solutions/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /Sell AI solutions to your clients/ })).toBeTruthy();
     expect(api.getDraft).toHaveBeenCalledTimes(2);
   });
 
@@ -88,45 +94,25 @@ describe('load and sync error states', () => {
     api.getDraft.mockResolvedValue(draft());
     let failed = 0;
     api.putDraft.mockImplementation(async (d: Draft) => {
-      if (d.client.name === 'Acme Dental' && !failed++) throw new ApiError(500, 'HTTP_500', 'Something went wrong.');
+      if (d.client.website === 'acmedental.com' && !failed++) throw new ApiError(500, 'HTTP_500', 'Something went wrong.');
       return d;
     });
     mount('/');
-    const name = await screen.findByLabelText(/client.*name|name/i, { selector: 'input' });
-    fireEvent.change(name, { target: { value: 'Acme Dental' } });
+    const name = await screen.findByLabelText(/client’s website/i, { selector: 'input' });
+    fireEvent.change(name, { target: { value: 'acmedental.com' } });
     expect(await screen.findByText(/Couldn’t save/, {}, { timeout: 2000 })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Saved')).toBeTruthy();
-    const sent = api.putDraft.mock.calls.map(c => (c[0] as Draft).client.name).filter(n => n === 'Acme Dental');
+    const sent = api.putDraft.mock.calls.map(c => (c[0] as Draft).client.website).filter(n => n === 'acmedental.com');
     expect(sent).toHaveLength(2);
   });
 
   test('a save refused by the stage guard reloads the server draft', async () => {
     api.getDraft.mockResolvedValue(draft());
-    api.putDraft.mockImplementation(async (d: Draft) => { if (d.client.name === 'Acme') throw new ApiError(409, 'STAGE_NOT_ALLOWED', 'Not yet.'); return d; });
+    api.putDraft.mockImplementation(async (d: Draft) => { if (d.client.website === 'acme.com') throw new ApiError(409, 'STAGE_NOT_ALLOWED', 'Not yet.'); return d; });
     mount('/');
-    const name = await screen.findByLabelText(/client.*name|name/i, { selector: 'input' });
-    fireEvent.change(name, { target: { value: 'Acme' } });
+    const name = await screen.findByLabelText(/client’s website/i, { selector: 'input' });
+    fireEvent.change(name, { target: { value: 'acme.com' } });
     await waitFor(() => expect(api.getDraft).toHaveBeenCalledTimes(2), { timeout: 2000 });
   });
 });
-
-describe('questions step keyboard behaviour', () => {
-  test('tabbing through “Your own answer” keeps the chosen option, so Continue stays reachable', async () => {
-    const site = { status: 'failed' as const, error: 'unreachable', at: new Date(0).toISOString() };
-    api.getDraft.mockResolvedValue(draft({ stage: 'questions' }, { name: 'Acme', website: 'acme.example', site }));
-    mount('/start/questions');
-    fireEvent.click(await screen.findByRole('radio', { name: /Not sure/ }));
-    const cont = screen.getByRole('button', { name: /Continue/ }) as HTMLButtonElement;
-    expect(cont.disabled).toBe(false);
-    const own = screen.getByLabelText('Your own answer');
-    fireEvent.focus(own);
-    expect(cont.disabled).toBe(false);
-    expect(screen.getByRole('radio', { name: /Not sure/ }).getAttribute('aria-checked')).toBe('true');
-    // Typing an own answer does switch to it.
-    fireEvent.change(own, { target: { value: 'Invoices' } });
-    expect(screen.getByRole('radio', { name: /Not sure/ }).getAttribute('aria-checked')).toBe('false');
-    expect(cont.disabled).toBe(false);
-  });
-});
-

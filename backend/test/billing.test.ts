@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { billingView, ledgerView, requiredIntegrations, templateById, type Work } from '@agentkit/domain';
-import { as, savedWorkspace, setup } from './helpers';
+import { approveCurrent, as, savedWorkspace, setup } from './helpers';
 import { loadWorkspace } from '../src/services/workspace';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
@@ -18,6 +18,7 @@ beforeAll(async () => {
   const t = templateById(w.templateId)!;
   await a('PATCH', base, { config: { ...w.config, contact: 'ops@salon.com', dataAccess: true, approval: true, connections: Object.fromEntries(requiredIntegrations(t, w.config.capabilities).map(i => [i.id, 'sandbox'])) } });
   await a('POST', base + '/tests');
+  await approveCurrent(ctx, A.workspaceId, A.workId);
   const v = (await a('POST', base + '/releases', {})).body.version;
   for (let i = 0; i < 4; i++) await a('POST', base + '/releases/' + v + '/advance', {});
   pipelineClient = (await a('POST', '/api/clients', { name: 'Pipeline Co', website: 'pipelineco.com', templateId: 'leads' })).body.clientId;

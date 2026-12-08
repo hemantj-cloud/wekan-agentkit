@@ -1,14 +1,21 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home as HomeIcon, LayoutGrid, LogOut, Receipt, Users } from 'lucide-react';
+import { FolderKanban, Home as HomeIcon, LayoutGrid, LifeBuoy, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Receipt, Settings as SettingsIcon, Users } from 'lucide-react';
+import { useMedia, useUiPref } from '../v34/ui';
 import { useAuth } from '../auth/AuthProvider';
 import { WorkspaceProvider, useWorkspace } from './WorkspaceContext';
 
 const nav = [
-  { to: '/home', label: 'Home', icon: HomeIcon, match: ['/home', '/account'] },
-  { to: '/clients', label: 'Clients', icon: Users, match: ['/clients', '/solutions'] },
+  { to: '/home', label: 'Home', icon: HomeIcon, match: ['/home'] },
+  { to: '/clients', label: 'Clients', icon: Users, match: ['/clients'] },
+  { to: '/projects', label: 'Projects', icon: FolderKanban, match: ['/projects', '/solutions'] },
   { to: '/templates', label: 'Templates', icon: LayoutGrid, match: ['/templates'] },
   { to: '/billing', label: 'Billing', icon: Receipt, match: ['/billing'] },
+] as const;
+/** v34's footer links (M39). */
+const foot = [
+  { to: '/settings', label: 'Settings', icon: SettingsIcon, match: ['/settings', '/account'] },
+  { to: '/help', label: 'Help & support', icon: LifeBuoy, match: ['/help'] },
 ] as const;
 
 /** Signed-in area: sign-in guard, the workspace sidebar and the page. */
@@ -29,14 +36,30 @@ function Frame({ sections }: { sections: string[] }) {
   const name = data?.state.name ?? me?.workspace?.name ?? '';
   const owner = data?.owner ?? me?.workspace?.owner ?? '';
   const ready = (path: string) => sections.includes(path);
-  const head = <span className="ws-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>;
-  const label = <span><strong>{name}</strong><small>{owner || me?.user?.email}</small></span>;
-  return <div className="shell">
-    <aside className="sidebar">
-      {ready('/account') ? <NavLink className="ws-name" to="/account" title={name}>{head}{label}<span className="sr-only"> · account</span></NavLink> : <div className="ws-name" title={name}>{head}{label}</div>}
-      <nav aria-label="Workspace"><ul>{nav.filter(n => ready(n.to)).map(n => { const Icon = n.icon; const active = n.match.some(m => pathname.startsWith(m)); return <li key={n.to}>
-        <NavLink to={n.to} aria-current={active ? 'page' : undefined}><Icon size={17} aria-hidden="true"/>{n.label}</NavLink></li>; })}</ul></nav>
-      <button className="btn-link sm sidebar-signout" aria-label="Sign out" onClick={async () => { await logout(); navigate('/', { replace: true }); }}><LogOut size={14} aria-hidden="true"/><span>Sign out</span></button>
+  // v34 (M39): the sidebar collapses to an icon rail; the choice is remembered separately inside projects and elsewhere.
+  const inProject = /^\/projects\/(?!new)[^/]+/.test(pathname);
+  const phone = useMedia('(max-width: 880px)');
+  const tablet = useMedia('(max-width: 1100px)');
+  const [projectPref, setProjectPref] = useUiPref<'rail' | 'full'>('nav-in-project');
+  const [elsewherePref, setElsewherePref] = useUiPref<'rail' | 'full'>('nav');
+  const chosen = inProject ? projectPref : elsewherePref;
+  const rail = !phone && (chosen ? chosen === 'rail' : inProject || tablet);
+  const toggleRail = () => (inProject ? setProjectPref : setElsewherePref)(rail ? 'full' : 'rail');
+  const tip = (text: string) => rail ? { 'aria-label': text, title: text } : {};
+  const item = (n: typeof nav[number] | typeof foot[number]) => { const Icon = n.icon; const active = n.match.some(m => pathname.startsWith(m)); return <li key={n.to}>
+    <NavLink to={n.to} aria-current={active ? 'page' : undefined} {...tip(n.label)}><Icon size={17} aria-hidden="true"/><span className="side-label">{n.label}</span></NavLink></li>; };
+  return <div className={'shell' + (rail ? ' rail' : '')}>
+    <aside className="sidebar" id="workspace-nav">
+      {ready('/projects') && <NavLink className="btn-primary side-new" to="/projects/new" end {...tip('New project')}><Plus size={16} aria-hidden="true"/><span className="side-label">New project</span></NavLink>}
+      <nav aria-label="Workspace"><ul>{nav.filter(n => ready(n.to)).map(item)}</ul></nav>
+      <div className="side-foot">
+        <nav aria-label="Settings and help"><ul>{foot.filter(n => ready(n.to)).map(item)}</ul></nav>
+        {ready('/settings') ? <NavLink className="ws-name" to="/settings/profile" {...tip(name + ' · settings')} title={rail ? name + ' · settings' : name}><span className="ws-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span><span className="side-label"><strong>{name}</strong><small>{owner || me?.user?.email}</small></span>{!rail && <span className="sr-only"> · settings</span>}</NavLink>
+          : <div className="ws-name" title={name}><span className="ws-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span><span className="side-label"><strong>{name}</strong><small>{owner || me?.user?.email}</small></span></div>}
+        <button className="btn-link sm sidebar-signout" aria-label="Sign out" title={rail ? 'Sign out' : undefined} onClick={async () => { await logout(); navigate('/', { replace: true }); }}><LogOut size={14} aria-hidden="true"/><span className="side-label">Sign out</span></button>
+        {!phone && <button type="button" className="rail-toggle" aria-controls="workspace-nav" aria-expanded={!rail} onClick={toggleRail} aria-label={rail ? 'Expand navigation' : 'Collapse navigation'} title={rail ? 'Expand navigation' : 'Collapse navigation'}>
+          {rail ? <PanelLeftOpen size={17} aria-hidden="true"/> : <PanelLeftClose size={17} aria-hidden="true"/>}<span className="side-label">Collapse</span></button>}
+      </div>
     </aside>
     <main className="content" id="main" tabIndex={-1}>
       {error ? <section className="page"><h1>We couldn’t load your workspace</h1><p className="lede">{error}</p><button className="btn-primary" onClick={reload}>Try again</button></section>

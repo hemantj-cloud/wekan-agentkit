@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { allowedStage, draftStages, type DraftStage } from '@agentkit/domain';
-import { Onboarding, type SaveDetails } from '../screens/Onboarding';
+import { Onboarding, type SaveDetails } from '../v34/Onboarding';
 import { onboardingApi, restartDraft, saveOnboarding, whenSaved } from '../api/onboarding';
 import { useServerDraft, type Sync } from './useServerDraft';
 import { ApiError } from '../api/client';
@@ -48,7 +48,7 @@ export function OnboardingRoute() {
     try {
       const result = await saveOnboarding({ agencyName: details.agency, ownerName: details.owner });
       await refresh();
-      status('Workspace created. ' + (me?.user?.email ? 'Signed in as ' + me.user.email + '.' : ''));
+      status('Workspace created. ' + (me?.user?.email ? 'Signed in as ' + me.user.email + '.' : '') + (draft?.client.sample ? ' Nothing from the sample business was saved.' : ''));
       navigate(result.redirect, { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) { await refresh(); throw new Error('Your sign-in expired. Continue with Google again.'); }
@@ -59,7 +59,7 @@ export function OnboardingRoute() {
   return <>
     <Onboarding key="onboarding" draft={draft} agency={{}} stage={stage} go={go}
       setDraft={fn => setDraft(fn)}
-      save={save}
+      save={save} readSite={onboardingApi.readSite} startSample={onboardingApi.startSample} replace={replace}
       account={{
         signedIn: Boolean(me?.user), email: me?.user?.email, name: me?.user?.name,
         agency: me?.workspace?.name, owner: me?.workspace?.owner || me?.user?.name,

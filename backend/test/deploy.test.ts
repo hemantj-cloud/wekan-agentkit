@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { liveRelease, requiredIntegrations, templateById, verified, type Work } from '@agentkit/domain';
-import { as, savedWorkspace, setup } from './helpers';
+import { approveCurrent, as, savedWorkspace, setup } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 let A: Awaited<ReturnType<typeof savedWorkspace>>, B: Awaited<ReturnType<typeof savedWorkspace>>;
@@ -42,12 +42,14 @@ describe('deploy, verify, maintain', () => {
 
   test('a failed release resumes at its failed step with the same version, then goes live', async () => {
     await makeReady();
+    await approveCurrent(ctx, A.workspaceId, A.workId);
     const start = await a('POST', base() + '/releases', { env: 'production' });
     expect(start.status).toBe(200);
     const v = start.body.version;
     const failed = await deployAll(v, 2);
     const fw = workOf(failed.body);
     expect(fw.releases.find(r => r.version === v)).toMatchObject({ status: 'failed', failedStep: 2 });
+    await approveCurrent(ctx, A.workspaceId, A.workId);
     const resume = await a('POST', base() + '/releases', { env: 'production' });
     expect(resume.body.version).toBe(v);
     expect(workOf(resume.body).releases.find(r => r.version === v)).toMatchObject({ status: 'deploying', step: 2 });
@@ -62,6 +64,7 @@ describe('deploy, verify, maintain', () => {
   });
 
   test('an unchanged live configuration is a no-op', async () => {
+    await approveCurrent(ctx, A.workspaceId, A.workId);
     const r = await a('POST', base() + '/releases', { env: 'production' });
     expect(r.status).toBe(200);
     expect(r.body.noop).toBe(true);
@@ -81,6 +84,7 @@ describe('deploy, verify, maintain', () => {
     let w = (await a('GET', base())).body.work as Work;
     await a('PATCH', base(), { config: { ...w.config, assistantName: 'Salon helper v2' } });
     await a('POST', base() + '/tests');
+    await approveCurrent(ctx, A.workspaceId, A.workId);
     const v2 = (await a('POST', base() + '/releases', { env: 'production' })).body.version;
     expect(v2).toBe(2);
     expect(liveRelease(workOf((await a('POST', base() + '/releases/' + v2 + '/advance', {})).body))?.version).toBe(1);
@@ -97,6 +101,7 @@ describe('deploy, verify, maintain', () => {
 
     // Tested again, the new configuration deploys as v3 and only then replaces v1.
     await a('POST', base() + '/tests');
+    await approveCurrent(ctx, A.workspaceId, A.workId);
     const v3 = (await a('POST', base() + '/releases', { env: 'production' })).body.version;
     expect(v3).toBe(3);
     w = workOf((await deployAll(v3)).body);
@@ -117,4 +122,35 @@ describe('deploy, verify, maintain', () => {
     const r = await a('PATCH', base() + '/incidents/inc-1', { resolved: true });
     expect(workOf(r.body).incidents![0].resolved).toBeTruthy();
   });
+  test('Production needs the current approval and a reviewed build (M38); Development and Staging are open', async () => {
+    // Its own workspace, so the Staging release doesn't change the version numbers the other tests expect.
+    const C = await savedWorkspace(ctx, 'gate@test.dev');
+    const c = as(ctx, C.cookie);
+    const cbase = '/api/work/' + C.workId;
+    const w0 = (await c('GET', cbase)).body.work as Work;
+    const t = templateById(w0.templateId)!;
+    await c('PATCH', cbase, { config: { ...w0.config, contact: 'ops@salon.com', dataAccess: true, approval: true, connections: Object.fromEntries(requiredIntegrations(t, w0.config.capabilities).map(i => [i.id, 'sandbox'])) } });
+    await c('POST', cbase + '/tests');
+    const before = await c('POST', cbase + '/releases', { env: 'production' });
+    expect(before.status).toBe(409);
+    expect(before.body.error.code).toBe('NOT_APPROVED');
+    const staging = await c('POST', cbase + '/releases', { env: 'staging' });
+    expect(staging.status).toBe(200);
+    await approveCurrent(ctx, C.workspaceId, C.workId);
+    // A review stated for the build as it is now; the page can't carry it over by sending an old mark.
+    const { mutate } = await import('../src/services/workspace');
+    await mutate(ctx.db, C.workspaceId, s => { delete s.work.find(w => w.id === C.workId)!.previewed; });
+    const unreviewed = await c('POST', cbase + '/releases', { env: 'production' });
+    expect(unreviewed.body.error.code).toBe('NOT_REVIEWED');
+    await approveCurrent(ctx, C.workspaceId, C.workId);
+    // A price change after approval makes the agreement stale: Production refuses again.
+    const w = (await c('GET', cbase)).body.work as Work;
+    await c('PATCH', cbase, { estimate: { ...w.estimate, monthlyPrice: 12_345 } });
+    expect((await c('POST', cbase + '/releases', { env: 'production' })).body.error.code).toBe('NOT_APPROVED');
+    // The build endpoint stores a deterministic build for the current configuration.
+    const built = await c('POST', cbase + '/build');
+    expect(built.status).toBe(200);
+    expect(workOf(built.body, C.workId).build).toBeTruthy();
+  });
+
 });

@@ -103,7 +103,7 @@ export function saveDraftToWork(state: Workspace, d: Draft) {
   const client = upsertClient(state, { ...d.client, id: '' });
   const t = templateById(d.templateId);
   if (!t) return 'clients/' + client.id;
-  const work = startWork(state, client.id, t, d.estimates[t.id] ?? estimateFor(t, d.client, state.agency));
+  const work = startWork(state, client.id, t, d.estimates[t.id] ?? estimateFor(t, d.client, state.agency, state.settings));
   work.config.capabilities = d.caps[t.id] ?? capabilitiesFor(t, d.client);
   if (d.progress[t.id]) work.progress = d.progress[t.id];
   if (d.problems?.[t.id]) work.problem = d.problems[t.id];
@@ -120,7 +120,7 @@ export function startBuilding(state: Workspace, clientId: string, t: Template, c
   if (existing) return { work: existing, created: false };
   const client = state.clients.find(c => c.id === clientId);
   if (!client) return undefined;
-  const work = startWork(state, clientId, t, chosen.estimate ?? estimateFor(t, client, state.agency));
+  const work = startWork(state, clientId, t, chosen.estimate ?? estimateFor(t, client, state.agency, state.settings));
   work.config.capabilities = chosen.capabilities ?? capabilitiesFor(t, client);
   if (chosen.progress) work.progress = chosen.progress;
   if (chosen.problem?.trim()) work.problem = chosen.problem.trim();

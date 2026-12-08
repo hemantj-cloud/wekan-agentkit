@@ -2,7 +2,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
 import { eq, sql } from 'drizzle-orm';
-import { MeResponse, PutDraftRequest, SaveRequest, SiteReadRequest, hostOf } from '@agentkit/domain';
+import { MeResponse, PutDraftRequest, SaveRequest, SiteReadRequest, hostOf, inferName } from '@agentkit/domain';
 import type { Db } from './db/client';
 import { users, workspaces } from './db/schema';
 import { HttpError, badRequest } from './errors';
@@ -13,13 +13,18 @@ import { OAUTH_COOKIE, authorization, exchange, readState, safeReturnTo } from '
 import { workspaceRoutes } from './routes/workspace';
 import { clientRoutes } from './routes/clients';
 import { workRoutes } from './routes/work';
+import { projectRoutes } from './routes/projects';
 import { billingRoutes } from './routes/billing';
-import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
+import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding, startSample } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
 import { cachedRead } from './services/siteCache';
 import type { Env } from './config/env';
 import type { SiteRead } from '@agentkit/domain';
+import { aiService, defaultProvider, type Ai } from './ai/service';
+import type { Provider } from './ai/provider';
+import { interpret } from './ai/interpret';
+import { aiRoutes } from './routes/ai';
 
 export type Deps = {
   db: Db;
@@ -29,6 +34,10 @@ export type Deps = {
   googleFetch?: typeof fetch;
   /** Mutations allowed per session per minute (lowered in tests). */
   mutationLimit?: number;
+  /** The model provider; tests inject the fake one (D25). Default: OpenRouter when OPENROUTER_API_KEY and AI_MODEL are set. */
+  aiProvider?: Provider;
+  /** Set by buildServer. */
+  ai?: Ai;
 };
 
 const VERSION = '0.1.0';
@@ -41,6 +50,7 @@ export function buildServer(deps: Deps) {
     trustProxy: true,
     bodyLimit: 1_000_000,
   });
+  deps.ai = aiService(db, env, 'aiProvider' in deps ? deps.aiProvider : defaultProvider(env), app.log);
   app.register(cookie);
   // Accept an empty JSON body (e.g. POST /restart) instead of failing with 400.
   app.removeContentTypeParser('application/json');
@@ -167,13 +177,21 @@ export function buildServer(deps: Deps) {
     return { draft: await restartDraft(db, session) };
   });
 
+  app.post('/api/onboarding/sample', async (req, reply) => {
+    const session = await sessionOf(req, reply);
+    return { draft: await startSample(db, session) };
+  });
+
   app.post('/api/onboarding/site-read', async (req, reply) => {
     const { url } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
     if (!host) throw badRequest('That doesn’t look like a website address.');
     const session = await sessionOf(req, reply);
     await limit(db, 'site:' + session.idHash, 10, 60_000);
-    const site = await cachedRead(db, host, deps.readSite ?? readSite);
+    const user = session.userId ? await userFor(db, session) : undefined;
+    const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
+    const read = await cachedRead(db, host, deps.readSite ?? readSite);
+    const site = await interpret(deps.ai, read, inferName(read, url), { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
     await attachSite(db, session, site, host);
     return { site };
   });
@@ -188,7 +206,9 @@ export function buildServer(deps: Deps) {
   workspaceRoutes(app, deps);
   clientRoutes(app, deps);
   workRoutes(app, deps);
+  projectRoutes(app, deps);
   billingRoutes(app, deps);
+  aiRoutes(app, deps);
 
   return app;
 }

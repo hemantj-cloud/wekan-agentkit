@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { interpret } from '../ai/interpret';
 import {
   AddClientRequest, ImportRequest, ImportResponse, MutationResponse, PatchClientRequest, PutDraftRequest, SiteReadRequest, StartWorkRequest,
   blankClient, findClient, hostOf, sameSiteClients, importRows, liveRelease, needs, startBuilding, templateById, upsertClient, type Workspace,
@@ -6,13 +7,13 @@ import {
 import type { Deps } from '../server';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
 import { loadWorkspace, mutate, requireWorkspace, workspaceDto, type WorkspaceRow } from '../services/workspace';
-import { attachSite, getOrCreateDraft, intakeScope, putDraft, restartDraft, saveIntake } from '../services/onboarding';
+import { attachSite, getOrCreateDraft, intakeScope, putDraft, restartDraft, saveIntake, startSample } from '../services/onboarding';
 import { limit } from '../services/rateLimit';
 import { readSite } from '../services/siteReader';
 import { cachedRead } from '../services/siteCache';
 
 const needIds = new Set<string>(needs.map(n => n.id));
-const respond = (ws: WorkspaceRow, state: Workspace, extra: { clientId?: string; workId?: string | null; redirect?: string } = {}) => MutationResponse.parse({ ...workspaceDto(ws, state), ...extra });
+const respond = (ws: WorkspaceRow, state: Workspace, extra: { clientId?: string | null; workId?: string | null; projectId?: string | null; redirect?: string } = {}) => MutationResponse.parse({ ...workspaceDto(ws, state), ...extra });
 
 /** Neutralises spreadsheet formulas (=, +, -, @) and quotes cells for CSV. */
 export function csvCell(v: string) {
@@ -96,6 +97,7 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
     return { draft: await putDraft(db, (await intake(req)).scope, body.draft as never, body.activeMsDelta) };
   });
   app.post('/api/clients/intake/restart', async req => ({ draft: await restartDraft(db, (await intake(req)).scope) }));
+  app.post('/api/clients/intake/sample', async req => ({ draft: await startSample(db, (await intake(req)).scope) }));
   app.post('/api/clients/intake/site-read', async req => {
     const { url } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
@@ -147,6 +149,7 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
       if (!c) throw notFound('Client not found.');
       if (s.work.some(w => w.clientId === c.id && liveRelease(w))) throw conflict('CLIENT_LIVE', 'This client has a live solution. Retire it before removing the client.');
       s.work = s.work.filter(w => w.clientId !== c.id);
+      s.projects = (s.projects ?? []).filter(p => p.clientId !== c.id);
       s.expenses = (s.expenses ?? []).filter(e => e.clientId !== c.id);
       s.clients = s.clients.filter(x => x.id !== c.id);
     });
@@ -154,14 +157,14 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
   });
 
   app.post('/api/clients/:id/site-read', async req => {
-    const { ws } = await requireWorkspace(db, req);
+    const { user, ws } = await requireWorkspace(db, req);
     const before = (await loadWorkspace(db, ws.id))!;
     const c0 = before.clients.find(x => x.id === idOf(req));
     if (!c0) throw notFound('Client not found.');
     const host = hostOf(c0.website);
     if (!host) throw badRequest('This client has no website to read.');
     await limit(db, 'site:ws:' + ws.id, 10, 60_000);
-    const site = await read(host);
+    const site = await interpret(deps.ai, await read(host), c0.name, { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
     const { state } = await mutate(db, ws.id, s => {
       const c = s.clients.find(x => x.id === idOf(req));
       if (c && hostOf(c.website) === host) c.site = site;

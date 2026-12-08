@@ -80,6 +80,26 @@ Checked on 2026-12-04 against `Ui-inspiration/src/product/*` and `persona-ai/` (
 | S10 | Maintain: health, incidents, log, maintenance steps | Prototype | ✅ M13 | Usage starts empty; no simulators |
 | S11 | Billing counts only verified live releases | Prototype rule | ✅ M14 | Real rule |
 
+## 4a. v34 product layer (M32–M40)
+
+Source for all rows: prototype v34 (`../wekan-ai-studios-v34`, D18). Status ✅ = built and tested; otherwise the milestone that builds it.
+
+| # | Feature | v34 source | Status |
+|---|---|---|---|
+| V1 | Domain re-sync: projects, scope, proposals, decisions, revisions, sandboxes, finish lines | `src/product/*.ts` | ✅ M32 |
+| V2 | Design system v34 (tokens, primitives, CSS layers) | `DESIGN.md`, `studio.css`, `v34.css` | ✅ M32b |
+| V3 | Projects storage: projects, proposal versions (frozen once shared), append-only decisions and revisions, rates | New (v34 keeps them in the browser) | ✅ M33 |
+| V4 | Projects list, New project, project shell with four stages, `legacyPhase` links | `Workspace.tsx`, `Project.tsx` | ✅ M33 |
+| V5 | LLM service: findings, ranking, scope wording, revision analysis, brief prose; caps, `ai_calls`, fallbacks | Roadmap W3 (v34 has no AI) | M34 |
+| V6 | Onboarding: website only, findings, editor, picker, four-act experience, Why, reveal, Path A/B | `Onboarding.tsx`, `Experience.tsx`, `Explore.tsx`, `Stationery.tsx` | M35 |
+| V7 | Discovery: client, questions, understanding, solutions, scope (read-to-end confirm, fingerprint) | `Discover.tsx`, `scope.ts` | M36 |
+| V8 | Proposal: economics, four assets, share, decision with evidence, partial approval | `Sell.tsx`, `proposal.ts`, `brief.ts` | M37 |
+| V9 | Requested changes: describe, clarify, before/after, one write, guided review | `RevisionPage.tsx`, `revision.ts` | M37 |
+| V10 | Implementation: setup & access, build, test, review, deploy, verify; Production needs the current approval | `Deliver.tsx`, `Solution.tsx` | M38 |
+| V11 | Operations: eight views, Update solution | `Live.tsx` | M39 |
+| V12 | Workspace: Home, Clients, Templates, Billing, Settings tabs, Help | `Workspace.tsx` | M39 |
+| V13 | The 36 browser journeys as acceptance | `tests/browser.mjs` | M40 |
+
 ## 4b. Phase 2b: more opportunities (before Phase 3, D12)
 
 Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). All simulated and labelled like the original templates.

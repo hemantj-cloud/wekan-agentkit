@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { allowedStage, draftStages, type DraftStage } from '@agentkit/domain';
-import { Onboarding } from '../screens/Onboarding';
+import { Onboarding } from '../v34/Onboarding';
 import { intakeApi, saveIntake } from '../api/clients';
 import { Dialog } from '../screens/ui';
 import { useServerDraft } from './useServerDraft';
@@ -43,11 +43,11 @@ export function IntakeRoute() {
     await intakeApi.whenSaved();
     const r = await saveIntake();
     accept(r);
-    status(draft!.client.name + ' saved to your clients.');
+    status(draft!.client.sample ? 'Nothing from the sample business was saved.' : draft!.client.name + ' saved to your clients.');
     navigate(r.redirect!, { replace: true });
   }
   return <>
-    <Onboarding key="intake" variant="workspace" draft={draft} agency={data?.state.agency ?? {}} stage={stage} go={go} setDraft={fn => setDraft(fn)} save={save} readSite={intakeApi.readSite} clients={data?.state.clients}/>
+    <Onboarding key="intake" variant="workspace" draft={draft} agency={data?.state.agency ?? {}} stage={stage} go={go} setDraft={fn => setDraft(fn)} save={save} readSite={intakeApi.readSite} startSample={intakeApi.startSample} replace={replace}/>
     <SyncStatus sync={sync} retry={flush} onRestart={() => setDiscard(true)} canRestart={stage !== 'client' || Boolean(draft.client.name || draft.client.website)} restartLabel="Discard"/>
     <Dialog open={discard} onClose={() => setDiscard(false)} title="Discard this client?">
       <p className="muted">What you entered for this client will be cleared. Your saved clients and solutions stay as they are.</p>

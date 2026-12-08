@@ -3,14 +3,16 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details: Record<string, unknown> = {}) { super(message); }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+/** `keepalive` lets a small request finish after the tab closes (browsers cap it at 64 KB, so larger bodies are sent normally). */
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<T> {
   const method = init.method ?? 'GET';
+  const payload = init.body === undefined ? (method !== 'GET' ? '{}' : undefined) : JSON.stringify(init.body);
   let response: Response;
   try {
     response = await fetch('/api' + path, {
-      method, credentials: 'include', signal: init.signal,
+      method, credentials: 'include', signal: init.signal, keepalive: Boolean(init.keepalive && payload && payload.length < 60_000),
       headers: { Accept: 'application/json', ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-Requested-With': 'agentkit' } : {}) },
-      body: init.body === undefined ? (method !== 'GET' ? '{}' : undefined) : JSON.stringify(init.body),
+      body: payload,
     });
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;

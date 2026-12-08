@@ -1,21 +1,22 @@
 /*
  * Signed-in workspace checks, run by e2e.mjs for each viewport after the onboarding save.
- * The workspace holds what the e2e onboarding saved: "E2E Studio" with "Test Client desktop" and one solution.
+ * The workspace holds what the e2e onboarding saved: "E2E Studio" with the client read from SITE (its name inferred from the homepage) and one project.
  */
 /** Unique per run, so names never collide with data a kept (E2E_KEEP=1) run left behind. */
 const RUN = Date.now().toString(36).slice(-5);
 
-export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'stripe.com', signin }) {
+export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'stripe.com', signin, client = 'Stripe' }) {
+  const CLIENT = new RegExp(client.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const shot = name => page.screenshot({ path: `${OUT}/${label}-ws-${name}.png`, fullPage: true });
   const settle = async () => { await page.waitForTimeout(300); await page.waitForFunction(() => !document.querySelector('main [aria-busy=true], main[aria-busy=true]'), null, { timeout: 30_000 }); await page.waitForTimeout(400); };
   const noOverflow = async what => check(!(await overflow(page)), `${label}: ${what} has no horizontal overflow`);
-  const ctaCount = () => page.locator('.btn-primary:visible').count();
+  const ctaCount = () => page.locator('.btn-primary:visible:not(.side-new)').count();
 
   // M09 Home
   await page.goto(BASE + '/home');
   await settle();
   const home = await page.locator('main').innerText();
-  check(/What’s next/.test(home) && /Test Client desktop/.test(home), `${label}: home shows What’s next for the saved solution`);
+  check(/What’s next/.test(home) && CLIENT.test(home), `${label}: home shows What’s next for the saved solution`);
   check(/E2E Studio/.test((await page.locator('.ws-name').getAttribute('title')) ?? '') && (label === 'mobile' || /E2E Studio/.test(await page.locator('.sidebar').innerText())), `${label}: sidebar shows the agency name from the API`);
   check(await ctaCount() === 1, `${label}: home has one primary action`);
   await noOverflow('home');
@@ -27,25 +28,24 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   // M10 Clients list
   await page.goto(BASE + '/clients');
   await settle();
-  check(/Test Client desktop/.test(await page.locator('main').innerText()), `${label}: clients lists the saved client`);
+  check(CLIENT.test(await page.locator('main').innerText()), `${label}: clients lists the saved client`);
   check(await ctaCount() === 1, `${label}: clients has one primary action`);
   await noOverflow('clients');
   await shot('clients');
 
-  // Short form, then the duplicate guard
+  // The old add-client link now opens New project (v34); a client is added through the API here, then the duplicate guard (D15)
   const short = `Harbor E2E ${label} ${RUN}`;
-  await page.goto(BASE + '/clients/add');
-  await page.getByLabel('Client name').fill(short);
-  await shot('add-client');
-  await page.getByRole('button', { name: /Add client and find opportunities/ }).click();
-  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await page.goto(BASE + '/clients/add?template=leads');
+  await page.waitForURL(/\/projects\/new\?template=leads$/, { timeout: 30_000 });
+  check(true, `${label}: the old add-client link opens New project with the template`);
+  const post = body => page.evaluate(b => fetch('/api/clients', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'agentkit' }, body: JSON.stringify(b) }).then(async r => ({ status: r.status, body: await r.json() })), body);
+  const made = await post({ name: short, website: '' });
+  check(made.status === 200, `${label}: a client is added (${made.status})`);
+  await page.goto(BASE + '/clients/' + made.body.clientId);
   await settle();
-  check((await page.locator('h1').first().innerText()) === short, `${label}: short form opens the new client`);
-  await page.goto(BASE + '/clients/add');
-  await page.getByLabel('Client name').fill(short);
-  await page.getByRole('button', { name: /Add client and find opportunities/ }).click();
-  await page.getByRole('link', { name: 'Open it' }).waitFor({ timeout: 30_000 });
-  check(true, `${label}: duplicate client is refused with a link to the existing one`);
+  check((await page.locator('h1').first().innerText()) === short, `${label}: the client page opens the new client`);
+  const dup = await post({ name: short, website: '' });
+  check(dup.status === 409 && dup.body.error?.code === 'DUPLICATE', `${label}: a duplicate client is refused (${dup.status})`);
 
   // Import a real CSV (one new row, one duplicate, one without a name)
   await page.goto(BASE + '/clients');
@@ -91,30 +91,16 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     await settle();
     check(/Who’s your next client\?/.test(await page.locator('main').innerText()), 'intake: opens the workspace client step');
     await shot('intake-client');
-    await page.getByLabel('Client name').fill('Intake E2E ' + RUN);
-    // A different site from the onboarding client keeps this run independent (the same website with another name would be a separate client, D15).
-    await page.getByLabel('Client website').fill(process.env.SITE2 ?? 'vercel.com');
-    await page.getByRole('button', { name: /Find opportunities/ }).click();
-    await page.waitForURL(/\/clients\/new\/(reading|questions)/);
-    await page.waitForURL(/\/clients\/new\/questions/, { timeout: 40_000 }).catch(async () => { await page.getByRole('button', { name: /Answer a few questions/ }).click(); });
-    await answerQuestions(page);
-    await page.waitForURL(/\/clients\/new\/extra/, { timeout: 30_000 });
-    await page.locator('.step-dock').getByRole('button', { name: /See opportunities/ }).click();
-    await page.waitForURL(/\/clients\/new\/opportunities/);
-    await page.waitForTimeout(3000);
-    for (let i = 0; i < 6 && !/\/clients\/new\/save/.test(page.url()); i++) {
-      // The Dock tucks itself away (inert) while the same action is visible in the page, so click whichever is on screen.
-      const btn = page.locator('.step-dock:not(.tucked) button.btn-primary, main button.btn-primary:visible').first();
-      await btn.click({ timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(2000);
-    }
-    check(/\/clients\/new\/save/.test(page.url()), 'intake: reached the save step without sign-in');
-    await shot('intake-save');
-    await page.getByRole('button', { name: /Save and continue building/ }).click();
-    await page.waitForURL(u => !/\/clients\/new/.test(u.toString()), { timeout: 30_000 });
+    // A different site from the onboarding client keeps this run independent.
+    const { walk } = await import('./onboarding.e2e.mjs');
+    await walk(page, { at: '/clients/new', check, label: 'intake', site: process.env.SITE2 ?? 'vercel.com', shot: n => shot('intake-' + n) });
+    check(/\/clients\/new\/save/.test(page.url()), 'intake: reached the reveal without sign-in');
+    await page.getByRole('button', { name: /Continue with this opportunity/ }).click();
+    const opened = await page.waitForURL(/\/projects\/[^/]+\/discover\/client/, { timeout: 30_000 }).then(() => true).catch(() => false);
+    check(opened, 'intake: opens the new project at Discovery (' + page.url() + ')');
     await page.goto(BASE + '/clients');
     await settle();
-    check(new RegExp('Intake E2E ' + RUN).test(await page.locator('main').innerText()), 'intake: saved client appears in the list');
+    check(/Vercel/i.test(await page.locator('main').innerText()), 'intake: saved client appears in the list');
   }
 
   // M11 Templates
@@ -146,129 +132,36 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   check(await ask(), `${label}: template demo answers without a client`);
   await noOverflow('template detail');
   await shot('template-detail');
-  await page.locator('select').first().selectOption({ label: 'Test Client desktop' });
+  await page.locator('select').first().selectOption({ label: client });
   await settle();
-  check(/client=/.test(page.url()) && /Test Client desktop/.test(await page.locator('main').innerText()), `${label}: template demo switches to a real client`);
+  check(/client=/.test(page.url()) && CLIENT.test(await page.locator('main').innerText()), `${label}: template demo switches to a real client`);
   check(await ask(), `${label}: template demo answers for a client`);
   await page.goto(BASE + '/templates/nope');
   await settle();
   check(/Template not found/.test(await page.locator('main').innerText()), `${label}: unknown template shows not found`);
 
-  // M12 Solution: Economics → Build → Test
-  await page.goto(BASE + '/home');
-  await settle();
-  const href = await page.locator('.next-card').getAttribute('href');
-  const workId = href.split('/')[2];
-  await page.goto(BASE + '/solutions/' + workId);
-  await settle();
-  check(new RegExp('/solutions/' + workId + '/(build|test|economics)').test(page.url()), `${label}: /solutions/:id opens the current stage`);
-  await page.goto(BASE + '/solutions/' + workId + '/economics');
-  await settle();
-  check(/Client said yes: start building/.test(await page.locator('body').innerText()), `${label}: economics offers “Client said yes: start building”`);
-  check(await ctaCount() === 1, `${label}: economics has one primary action`);
-  await noOverflow('solution economics');
-  await shot('sol-economics');
-  await page.locator('.step-dock').getByRole('button', { name: /Client said yes/ }).click();
-  await page.waitForURL(/\/build$/);
-  await settle();
-  await noOverflow('solution build');
-  await shot('sol-build');
-  if (label === 'desktop') {
-    await page.getByRole('tab', { name: /Integrations/ }).click();
-    for (let i = 0; i < 6 && await page.getByRole('button', { name: 'Connect sandbox' }).count(); i++) {
-      const before = await page.getByText('Sandbox · simulated').count();
-      await page.getByRole('button', { name: 'Connect sandbox' }).first().click();
-      await page.waitForFunction(n => [...document.querySelectorAll('.status')].filter(e => /Sandbox · simulated/.test(e.textContent)).length > n, before, { timeout: 15_000 });
-    }
-    await page.getByRole('switch', { name: /approved this access/ }).click();
-    await page.getByRole('tab', { name: /Customize/ }).click();
-    await page.getByLabel(/Escalation email/).fill('ops@e2e-client.com');
-    await page.waitForTimeout(1500);
-    await shot('sol-build-ready');
-    await page.locator('.step-dock').getByRole('button', { name: /Run tests/ }).click();
-    await page.waitForURL(/\/test$/);
-    await page.locator('.step-dock').getByRole('button', { name: /^Run tests$/ }).click();
-    const passed = await page.waitForFunction(() => /All \d+ checks passed/.test(document.querySelector('.run-bar')?.textContent ?? ''), null, { timeout: 60_000 }).then(() => true).catch(() => false);
-    check(passed, 'solution: every check passes after connecting sandboxes, approval and escalation');
-    await page.waitForTimeout(1500);
-    check(await page.locator('.step-dock').getByRole('button', { name: /Preview the solution/ }).count() === 1, 'solution: Deploy path unlocks (Preview the solution)');
-    check(await page.locator('.lifecycle a.done', { hasText: 'Test' }).count() === 1, 'solution: Test is marked done in the stepper');
-    await shot('sol-test');
-    await page.reload();
+  // M36–M38 on the onboarding client's project: Discovery → Proposal v1 → changes → v2 → approved → Implementation →
+  // live and verified (desktop; replaces the per-solution pages, which now redirect into the project).
+  if (label === 'desktop') await (await import('./project.e2e.mjs')).journey({ page, label, BASE, OUT, check, overflow, client: CLIENT });
+  // The client's other answers: waiting, on hold, partial approval, a cancelled revision, delete after rejection (M40).
+  if (label === 'desktop') await (await import('./project.e2e.mjs')).decisions({ page, label, BASE, check, run: RUN });
+  const anyWork = (await (await page.request.get(BASE + '/api/workspace')).json()).workspace.work[0];
+  if (anyWork) {
+    await page.goto(BASE + '/solutions/' + anyWork.id + '/test');
+    await page.waitForURL(/\/projects\/[^/]+\/deliver\/test/, { timeout: 15_000 }).catch(() => {});
+    check(/\/deliver\/test/.test(page.url()), `${label}: an old /solutions link opens the same step in the project`);
     await settle();
-    check(/All \d+ checks passed/.test(await page.locator('.run-bar').innerText().catch(() => '')), 'solution: passing tests persist across a hard refresh');
-    // A fingerprint change (assistant name) makes the results stale.
-    await page.goto(BASE + '/solutions/' + workId + '/build?focus=customize');
-    await settle();
-    // Wait for the debounced save to reach the server (a fixed wait raced slow Neon round-trips).
-    const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && /\/api\/work\//.test(r.url()) && (r.request().postData() ?? '').includes('Renamed E2E assistant'), { timeout: 20_000 });
-    await page.getByLabel('Assistant name').fill('Renamed E2E assistant');
-    await saved;
-    await page.goto(BASE + '/solutions/' + workId + '/test');
-    await settle();
-    check(/configuration changed since the last run/.test(await page.locator('main').innerText()), 'solution: a configuration change marks results stale');
-    await page.locator('.step-dock').getByRole('button', { name: /Run tests again/ }).click();
-    await page.waitForFunction(() => /All \d+ checks passed/.test(document.querySelector('.run-bar')?.textContent ?? ''), null, { timeout: 60_000 }).catch(() => {});
-    await page.waitForTimeout(1500);
-
-    // M13 Preview → Deploy (practice failure, refresh, retry) → Verify → Maintain
-    await page.locator('.step-dock').getByRole('button', { name: /Preview the solution/ }).click();
-    await page.waitForURL(/\/preview$/);
-    await settle();
-    check(/Pre-deployment preview · draft · simulated/.test(await page.locator('main').innerText()), 'preview: labelled draft · simulated');
-    await noOverflow('solution preview');
-    await shot('sol-preview');
-    await page.locator('.step-dock').getByRole('button', { name: /Deploy solution/ }).click();
-    await page.waitForURL(/\/deploy$/);
-    await settle();
-    check(/Simulated deployment · nothing is published/.test(await page.locator('main').innerText()), 'deploy: labelled simulated');
-    await page.getByText('Practice: what a failure looks like').click();
-    await page.getByLabel('Fail at step').selectOption({ index: 3 });
-    await page.locator('.step-dock').getByRole('button', { name: /Deploy to Production/ }).click();
-    const retry = page.locator('.step-dock').getByRole('button', { name: /Retry from/ });
-    check(await retry.waitFor({ timeout: 60_000 }).then(() => true).catch(() => false), 'deploy: the practice failure stops at the chosen step');
-    await shot('sol-deploy-failed');
-    await page.reload();
-    await settle();
-    check(/Retry from “Apply connections and secrets”/.test(await page.locator('.step-dock').innerText()), 'deploy: a failed release survives a refresh and resumes at its failed step');
-    await retry.click();
-    const liveOk = await page.waitForFunction(() => /Version 1 is live on Production in simulation/.test(document.body.innerText), null, { timeout: 60_000 }).then(() => true).catch(() => false);
-    check(liveOk, 'deploy: retry reuses version 1 and goes live (simulated)');
-    await page.getByText(/Release history/).click();
-    check(!/v2 ·/.test(await page.locator('main').innerText()), 'deploy: no duplicate release after retry');
-    await shot('sol-deploy-live');
-    await page.locator('.step-dock').getByRole('button', { name: /Verify deployment/ }).click();
-    await page.waitForURL(/\/verify/);
-    await page.locator('.step-dock').getByRole('button', { name: /Run verification/ }).click();
-    check(await page.waitForFunction(() => /All checks passed ·/.test(document.body.innerText), null, { timeout: 60_000 }).then(() => true).catch(() => false), 'verify: every check passes on the deployed release');
-    await noOverflow('solution verify');
-    await shot('sol-verify');
-    await page.locator('.step-dock').getByRole('button', { name: /Start monitoring/ }).click();
-    await page.waitForURL(/\/maintain$/);
-    await settle();
-    const m = await page.locator('main').innerText();
-    check(/No usage recorded yet/.test(m) && /simulated deployment/.test(m), 'maintain: usage starts empty and the deployment is labelled simulated');
-    check(!/Simulate an incident|Simulate a week of traffic/.test(m), 'maintain: no incident or traffic simulators');
-    check(await page.locator('.lifecycle a.done', { hasText: 'Verify' }).count() === 1, 'maintain: Verify is marked done');
-    await noOverflow('solution maintain');
-    await shot('sol-maintain');
-  } else {
-    for (const st of ['test', 'preview', 'deploy', 'verify', 'maintain']) {
-      await page.goto(BASE + '/solutions/' + workId + '/' + st);
-      await settle();
-      await noOverflow('solution ' + st);
-      await shot('sol-' + st);
-    }
+    await noOverflow('deliver test');
   }
   await page.goto(BASE + '/solutions/00000000-0000-0000-0000-000000000000/build');
   await settle();
-  check(/Solution not found/.test(await page.locator('main').innerText()), `${label}: unknown solution shows not found`);
+  check(/couldn’t find that solution/.test(await page.locator('main').innerText()), `${label}: unknown solution shows not found`);
 
   // M14 Billing (desktop verified a live release above; the intake solution stays in the pipeline)
   await page.goto(BASE + '/billing');
   await settle();
   const bill = await page.locator('main').innerText();
-  check(/Test Client desktop/.test(await page.locator('.profit-rows').innerText().catch(() => '')), `${label}: billing counts the verified live client`);
+  check(CLIENT.test(await page.locator('.profit-rows').innerText().catch(() => '')), `${label}: billing counts the verified live client`);
   check(/Pipeline, not counted/.test(bill), `${label}: billing keeps the pipeline separate`);
   check(/How figures are labelled/.test(bill), `${label}: billing shows the basis legend`);
   await noOverflow('billing');
@@ -297,34 +190,66 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   await settle();
   check(/Client not found/.test(await page.locator('main').innerText()), `${label}: unknown billing client shows not found`);
 
-  // M15 Account
+  // M15 → M39 Settings (Profile, Agency, Branding, Commercial defaults, Security) and Help
   await page.goto(BASE + '/home');
   await settle();
   await page.locator('a.ws-name').click();
-  await page.waitForURL(/\/account$/);
+  await page.waitForURL(/\/settings\/profile$/);
   await settle();
   const acct = await page.locator('main').innerText();
-  check(/e2e@agentkit\.test/.test(acct), `${label}: account shows the signed-in Google account`);
-  check(await ctaCount() === 1, `${label}: account has one primary action`);
-  await page.getByLabel('Owner’s name').fill('E2E Owner ' + label);
+  check(/e2e@agentkit\.test/.test(acct), `${label}: settings shows the signed-in Google account`);
+  check(await ctaCount() === 1, `${label}: profile has one primary action`);
+  await page.getByLabel('Your name').fill('E2E Owner ' + label);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Saved.').waitFor({ timeout: 20_000 }).catch(() => {});
+  await page.getByRole('link', { name: 'Agency' }).click();
+  await settle();
   await page.getByLabel(/Developers on the team/).selectOption('some');
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByText('Saved.').waitFor({ timeout: 20_000 }).catch(() => {});
+  await page.getByRole('link', { name: 'Commercial defaults' }).click();
+  await settle();
+  await page.getByLabel('Proposals valid for').fill('45');
+  // Wait for the save itself: the “Saved.” flash from the Agency tab can still be showing.
+  const savedDefault = page.waitForResponse(r => r.url().endsWith('/api/workspace') && r.request().method() === 'PATCH', { timeout: 30_000 }).catch(() => null);
+  await page.getByLabel('Proposals valid for').blur();
+  await savedDefault;
   await page.reload();
   await settle();
-  check(await page.getByLabel('Owner’s name').inputValue() === 'E2E Owner ' + label && await page.getByLabel(/Developers on the team/).inputValue() === 'some', `${label}: account edits persist across a refresh`);
-  await noOverflow('account');
-  await shot('account');
+  check(await page.getByLabel('Proposals valid for').inputValue() === '45', `${label}: a commercial default persists across a refresh`);
+  await page.goto(BASE + '/account');
+  await settle();
+  check(/\/settings\/profile$/.test(page.url()) && await page.getByLabel('Your name').inputValue() === 'E2E Owner ' + label, `${label}: /account opens Settings → Profile and the name persisted`);
+  await page.getByRole('link', { name: 'Agency' }).click();
+  await settle();
+  check(await page.getByLabel(/Developers on the team/).inputValue() === 'some', `${label}: agency edits persist`);
+  await noOverflow('settings');
+  await shot('settings');
+  if (label === 'desktop') {
+    // v34: the sidebar collapses to an icon rail and remembers it (outside projects; projects keep their own choice)
+    await page.getByRole('button', { name: 'Collapse navigation' }).click();
+    await page.reload();
+    await settle();
+    check(await page.locator('.shell.rail').count() === 1, `${label}: the icon rail is remembered across a refresh`);
+    await page.getByRole('button', { name: 'Expand navigation' }).click();
+    check(await page.locator('.shell.rail').count() === 0, `${label}: the full sidebar comes back`);
+  }
+  await page.getByRole('link', { name: 'Help & support' }).click();
+  await settle();
+  check(/four stages/.test(await page.locator('main').innerText()) && !/NitroStack|NitroCloud/.test(await page.locator('main').innerText()), `${label}: Help explains the four stages and names no supplier`);
+  await noOverflow('help');
+  await page.goto(BASE + '/settings/profile');
+  await settle();
   if (label === 'mobile' && process.env.E2E_KEEP !== '1') {
     // Sign out from the sidebar: the workspace is no longer reachable.
     await page.getByRole('button', { name: 'Sign out' }).first().click();
-    await page.waitForURL(u => !/\/account/.test(u.pathname), { timeout: 30_000 });
+    await page.waitForURL(u => !/\/settings/.test(u.pathname), { timeout: 30_000 });
     await page.goto(BASE + '/home');
     await page.waitForTimeout(2500);
     check(!/\/home/.test(page.url()), 'sign-out: the workspace is no longer reachable (' + page.url() + ')');
     // Sign the new anonymous session back in (test-only helper), then delete the workspace as the last check of the run.
     signin((await page.context().cookies()).find(c => c.name === 'wk_sid').value);
-    await page.goto(BASE + '/account');
+    await page.goto(BASE + '/settings/profile');
     await settle();
     await page.getByRole('button', { name: 'Delete workspace' }).click();
     const del = page.getByRole('button', { name: 'Delete everything' });
@@ -332,7 +257,7 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     await page.getByLabel('Workspace name').fill('E2E Studio');
     await shot('account-delete');
     await del.click();
-    await page.waitForURL(u => !/\/account/.test(u.pathname), { timeout: 30_000 });
+    await page.waitForURL(u => !/\/settings/.test(u.pathname), { timeout: 30_000 });
     await page.goto(BASE + '/home');
     await page.waitForTimeout(2500);
     check(!/\/home/.test(page.url()), 'account: after deletion the workspace is gone (' + page.url() + ')');
