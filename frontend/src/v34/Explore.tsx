@@ -9,6 +9,7 @@ import { baseFacts, rankedFor, type Client } from '@agentkit/domain';
 import { Ask, Understand } from './Opportunity';
 import { signalFor, storyFor, valueFor } from '@agentkit/domain';
 import { Disclosure, reduceMotion } from './ui';
+import { AI_LABEL, byAI } from './aiLabel';
 
 type Props = {
   open: boolean; onClose: () => void; onExplored?: () => void; client: Client; t: Template; caps: string[]; onCaps: (ids: string[]) => void;
@@ -60,7 +61,7 @@ export function Explore({ open, onClose, onExplored, client, t, caps, onCaps, pr
   const toggleCap = (id: string, on: boolean) => onCaps(on ? [...new Set([...caps, id])] : caps.filter(x => x !== id));
   const observed = (client.findings ?? findingsFor(baseFacts(client))).slice(0, 2);
   const reasons = (match?.reasons ?? []).filter((e, i, a) => a.findIndex(x => x.label === e.label) === i).slice(0, 3);
-  const oneSource = observed.length > 0 && observed.every(f => f.source === observed[0].source && f.url === observed[0].url);
+  const oneSource = observed.length > 0 && observed.every(f => f.source === observed[0].source && f.url === observed[0].url && byAI(f) === byAI(observed[0]));
   const oneReason = reasons.length > 0 && reasons.every(e => sourceLabel(e, client.site) === sourceLabel(reasons[0], client.site));
 
   return <dialog ref={ref} className="xo why" aria-labelledby="xo-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
@@ -90,8 +91,8 @@ export function Explore({ open, onClose, onExplored, client, t, caps, onCaps, pr
             <div className="fit">
               <div className="fit-col">
                 <h4><Glyph kind="site" size={26}/> What the website shows</h4>
-                {observed.length ? <><ul className="why-obs">{observed.map((f, i) => <li key={f.text} className="s34" style={{ ['--i' as string]: i }}><strong>{f.title ?? f.text}</strong>{f.title && <span>{f.text}</span>}{!oneSource && <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}</small>}</li>)}</ul>
-                  {oneSource && <p className="why-src">{observed[0].url ? <a href={observed[0].url} target="_blank" rel="noreferrer noopener">{observed[0].source}</a> : observed[0].source}</p>}</>
+                {observed.length ? <><ul className="why-obs">{observed.map((f, i) => <li key={f.text} className="s34" style={{ ['--i' as string]: i }}><strong>{f.title ?? f.text}</strong>{f.title && <span>{f.text}</span>}{!oneSource && <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}{byAI(f) ? ' · ' + AI_LABEL : ''}</small>}</li>)}</ul>
+                  {oneSource && <p className="why-src">{observed[0].url ? <a href={observed[0].url} target="_blank" rel="noreferrer noopener">{observed[0].source}</a> : observed[0].source}{byAI(observed[0]) ? ' · ' + AI_LABEL : ''}</p>}</>
                   : <p className="xo-fine">Nothing was read from the website. The opportunity rests on what you added.</p>}
               </div>
               <div className="fit-arrow" aria-hidden="true"><svg viewBox="0 0 72 24"><path className="fa-line" d="M4 12h58" pathLength={1}/><path className="fa-head" d="m54 5 8 7-8 7"/></svg></div>

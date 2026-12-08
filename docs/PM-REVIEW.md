@@ -1,7 +1,7 @@
 # WeKan AI Studios (AgentKit): PM review pack
 
 **For:** Abhishek Dutta (PM) and his coding agent
-**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo
+**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3, branch `m41-review-gaps`): the AI label on findings, and the doc gaps in §8, are fixed; §8 says which rows are closed
 **Repository (public):** https://github.com/hemantj-cloud/wekan-agentkit
 **Live app:** https://wekan-agentkit.vercel.app (API: https://wekan-agentkit-api.vercel.app, health check `GET /api/health`)
 
@@ -57,7 +57,7 @@ Routes `/` and `/start/:step`. An anonymous server-side session stores the draft
 
 1. **Website only.** The visitor enters a client's website. An invalid address is refused with a message.
 2. **Reading the homepage.** The server fetches the public homepage (SSRF and DNS-rebinding guards, 10-minute cache shared across agencies because it's public data). The client's name is inferred and can be edited.
-3. **What we found.** Up to three findings, each with a title, one sentence and a source quote. An editor has three tabs: Client · What we found · Add information (notes, links, and text files read in the browser; links are never opened). Edited findings say "Edited by you".
+3. **What we found.** Up to three findings, each with a title, one sentence and a source quote. An editor has three tabs: Client · What we found · Add information (notes, links, and text files read in the browser; links are never opened). Findings the AI wrote say "Summarised by AI from the homepage" next to their source; edited findings say "Edited by you" instead.
 4. **Opportunities.** Templates ranked by evidence from the homepage (3+ signals = match, 5+ = strong). **No evidence, no recommendation:** an unreadable site gets an honest empty state, not a guess. The visitor picks one.
 5. **Experience.** A four-act interactive demo (scene, product, outcome, comparison) in a sandbox with sample data, labelled simulated. Completion is read from validated sandbox state, never assumed.
 6. **Why this solution.** A six-section explainer plus a scripted "Ask about this solution".
@@ -135,8 +135,8 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | Workspace | Home, Clients (import/export), Projects, Templates, Billing, Settings (5 tabs), Help | Live | `frontend/src/screens/workspace/` |
 | Billing | Actual = verified live Production only; pipeline separate; expenses | Live (no real invoicing) | `packages/domain/src/billing.ts`, `routes/billing.ts` |
 | AI | Provider (OpenRouter, model `anthropic/claude-haiku-5.5`), spend caps, `ai_calls` token ledger, shared cache for public text only | Live | `backend/src/ai/` |
-| AI | Website interpretation (findings) on both site reads, signed-in users only | Live | `ai/interpret.ts`, `server.ts:194`, `routes/clients.ts:167` |
-| AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro | Built, not wired | `ai/tasks.ts` (tested in `backend/test/ai.test.ts`) |
+| AI | Website interpretation (findings) on the onboarding read and a client's re-read, signed-in users only; each AI finding is labelled "Summarised by AI from the homepage" (M41). The Add client intake read (`POST /api/clients/intake/site-read`) doesn't call the model yet (§8 #13) | Live | `ai/interpret.ts`, `server.ts:194`, `routes/clients.ts:167`; label in `frontend/src/v34/aiLabel.ts` |
+| AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro | Built, not wired (waiting for §6 Q6; M34 now says so) | `ai/tasks.ts` (tested in `backend/test/ai.test.ts`) |
 | AI | Usage totals per workspace/day/project | API only, no screen | `GET /api/ai/usage` |
 | AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08 | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
 | Templates | Catalogue of seven v34 templates with demos, sandboxes, walkthroughs | Live, **to be replaced** (D26) | `packages/domain/src/catalogue.ts` and friends |
@@ -295,13 +295,13 @@ Ordered by impact. Each has our recommendation and what it changes.
 | Q2 | **Studios prices** for hosting and AI usage (D23, D27): per app or per workspace, USD, markup? | Until you set them: keep the illustrative, labelled figures (current behaviour). Set prices after ~4 weeks of `ai_calls` data. | Prices should come from measured cost. | Hide the hosting/AI lines until real prices exist. | Changes Economics, the estimate and the brief; the `rates` table is ready. |
 | Q3 | **Real hosting access (NitroCloud).** We need a Studios-owned production organisation, an `nsk_live_` API key and an app cap above 3 (one app per Production solution). | You ask the NitroStack team for these three things. | The key we have is a copied user session token for an unknown environment. | Git-based deploys through NitroStack's GitHub App. | Blocks every real deploy (Phase 3). Until then, deploy stays simulated and labelled. |
 | Q4 | **AI before sign-in.** The evaluation passed (95.8% well-formed, every kept quote exact, $0.007 for 24 sites). Switch it on for anonymous visitors? | **Yes, with the current caps** ($5/day total, 3 calls per visitor, 20 per IP). | Findings matter most on the first screen; worst-case cost is capped. | Keep off until launch traffic is known. | One env var (`AI_ANON_ENABLED=1`); production already has `AI_EVAL_PASSED=1`. |
-| Q5 | **AI label on findings.** AI-written findings currently show "Homepage" as their source, with no AI label (see §8). | Show "Summarised by AI from the homepage" next to the quote. | Honesty labels are a product rule. | No label (quotes are verbatim anyway). | Small frontend change. |
+| Q5 | ~~**AI label on findings.**~~ **Done (M41 A1, 2026-12-09).** AI-written findings now show "Summarised by AI from the homepage" next to their source, in onboarding, Discovery and "Why this solution". Editing one replaces the label with "Edited by you" / "Corrected by you". | Shout if you'd rather have no label. | Honesty labels are a product rule. | No label (quotes are verbatim anyway). | Done. |
 | Q6 | **AI suggestions in Discovery** (ranking, requirements from notes, scope wording) are built but hidden. | Keep Discovery rule-based for the first release; add labelled "AI suggestion" chips the agency accepts one by one in the next. | Lower risk; v34 doesn't have them. | Turn them on now. | Frontend only; the backend tasks and tests exist. |
 | Q7 | **Live solution after a scope change post-approval.** | Keep serving the approved version (current behaviour) **and** add a "needs re-approval" row on Home. | The client keeps a working service; the agency sees the gap. | Only one of the two. | Small Home change. |
 | Q8 | **Share link integrity.** Share links are unsigned URL parameters. | Sign them (HMAC) before anything price-related goes into a link. Today they carry no prices, so it's low risk. | Prevents edited links. | Store links server-side (tracked, revocable). | Backend + share page. |
 | Q9 | **Settings:** show Team as "Coming soon"? Use the brand colour anywhere? | No Team tab until members exist; keep the brand colour unused until there's an agency-branded page. | Don't advertise what isn't built. | Show "Coming soon". | Cosmetic. |
 | Q10 | **Live model in the interactive demo** (M37-5). | Not for this release. | The scripted sandbox is deterministic and validates finish lines. | Behind a flag for selected workspaces. | Cost and quality risk. |
-| Q11 | **Branch protection.** The repo is now public, so GitHub branch protection is free. | Turn it on for `master`: require CI and one review. | CI is advisory today. | – | Owner action, 2 minutes. |
+| Q11 | **Branch protection.** The repo is now public, so GitHub branch protection is free (TD-Q5 updated in M41). | Turn it on for `master`: require CI and one review. | CI is advisory today. | – | Owner action, 2 minutes. |
 | Q12 | **Google Drive verification** (for the Drive integration later). | Start Google's restricted-scope review now. | It takes weeks; starting costs nothing. | Wait until Phase 3. | Owner action. |
 | Q13 | **Decision corrections.** Decisions are append-only. Should a typo in the evidence be editable? | No. Record a new decision. | Audit trail. | Allow edits within 10 minutes. | None if kept. |
 
@@ -311,16 +311,16 @@ Ordered by impact. Each has our recommendation and what it changes.
 
 ### 7.1 Fully implemented (real)
 
-Google sign-in and sessions; anonymous drafts; workspace isolation; homepage reading with guards and cache; findings (rule-based for anonymous users, AI for signed-in users); evidence-ranked opportunities; Discovery with scope fingerprint; economics formula; versioned, frozen proposals; append-only decisions and server-recorded agreement; revisions; the Production gate (tests + review + current approval); billing rule (verified Production only); Settings; client import/export; AI ledger and caps; accessibility and keyboard checks; CI; production deploy on Vercel.
+Google sign-in and sessions; anonymous drafts; workspace isolation; homepage reading with guards and cache; findings (rule-based for anonymous users, AI for signed-in users, labelled as AI); evidence-ranked opportunities; Discovery with scope fingerprint; economics formula; versioned, frozen proposals; append-only decisions and server-recorded agreement; revisions; the Production gate (tests + review + current approval); billing rule (verified Production only); Settings; client import/export; AI ledger and caps; accessibility and keyboard checks; CI; production deploy on Vercel.
 
 ### 7.2 Partially implemented
 
 | Item | What's missing |
 |---|---|
-| AI layer | Only website findings are used by a screen. Six other tasks are built and tested but not wired (§6 Q6). No usage screen (API only). |
-| Proposal assets | The "interactive experience" link opens the **v18-era demo** (`screens/Demo.tsx`), not v34's four-act Experience (§8). The walkthrough videos were recorded from that older demo. |
+| AI layer | Only website findings are used by a screen, and the Add client intake read still uses the rule-based findings (§8 #13). Six other tasks are built and tested but not wired (§6 Q6). No usage screen (API only). |
+| Proposal assets | The "interactive experience" link opens the **v18-era demo** (`screens/Demo.tsx`), not v34's four-act Experience (§8 #3). The client detail page's opportunity panel uses the same older demo. The walkthrough videos were recorded from it. Planned inside the catalogue milestone (M41 Phase C). |
 | Studios rates | Figures are illustrative; `rates` table empty. |
-| Clean-up of v18 code | `packages/domain/src/v18.ts` and the legacy `POST /api/work` route remain (TD-V1, TD-V9). Templates and Share pages still call v18 helpers. |
+| Clean-up of v18 code | `packages/domain/src/v18.ts` and the legacy `POST /api/work` route remain (TD-V1, TD-V9). The Templates, Share and client detail pages still use v18 helpers (M41 Phase C). |
 | M40 acceptance | 28 of v34's 35 browser journeys covered, 4 not applicable, 3 partly covered (31 insurance multi-turn, 32 illustration motion, 33 guided takeover/reduced motion). |
 | Releases data model | Releases, usage and incidents live in `work.data` jsonb; they need their own tables before real deploys (TD-P3). |
 
@@ -349,22 +349,29 @@ Google sign-in and sessions; anonymous drafts; workspace isolation; homepage rea
 
 ## 8. Where the code differs from the plan
 
-Found while checking the code for this document (2026-12-09).
+Found while checking the code for this document (2026-12-09). **M41 Phase A** (PR #3) closed the rows marked "Fixed in M41"; the rest are deliberate, wait for your answers, or belong to the catalogue milestone (see [M41](screens_and_routes/M41-review-gaps.md)).
+
+| Status after M41 Phase A | Rows |
+|---|---|
+| Fixed in M41 | #1, #2, #4, #5, #6, #7, #10 (doc; the setting itself is the owner's), #12 |
+| Open | #3 (catalogue milestone), #11 (closes when CI on `master` is green after PR #3), #13 (new) |
+| Deliberate, no action | #8, #9 |
 
 | # | Plan or doc says | Code does | Severity |
 |---|---|---|---|
-| 1 | M34-5: AI findings are labelled "Summarised by AI from the homepage" | The backend marks them `by: 'ai'`, but no screen reads that field. They show source "Homepage" with no AI label | Medium: honesty-label rule. Fix proposed (§6 Q5) |
-| 2 | M34 lists eight AI tasks used across the product | One task (website findings) is used; six are built and tested but not called; the demo conversation task wasn't built | Low: deliberate (M36-3), but the M34 milestone reads as if they're live |
-| 3 | M37: the proposal's interactive experience is v34's experience | The share page and the Templates page use the older v18 demo component (`frontend/src/screens/Demo.tsx`); walkthrough videos were recorded from it (M35-6) | Medium: what the client sees differs from onboarding's Experience |
-| 4 | Tracker table (`docs/screens_and_routes/README.md`) lists M40 "Not started" and M32–M39 "Done locally" | All merged to `master` and live since 2026-12-08 (PR #1, merge `d18280f`); M40 is in progress. The "Current pointer" line in the same file is correct | Low: doc lag |
-| 5 | `CLAUDE.md` "Where the code is": screens are still v18 | Screens are v34 (`frontend/src/v34/`); only Templates/Share still use v18 helpers | Low: doc lag |
-| 6 | `03-feature-inventory.md` §4a: V5–V13 show milestone numbers, not done | Built and live | Low: doc lag |
-| 7 | M33: production migration unchecked | Applied 2026-12-08 (`pg_dump` backup, 0002–0005, backfill 0 left) | Low: doc lag |
+| 1 | M34-5: AI findings are labelled "Summarised by AI from the homepage" | The backend marks them `by: 'ai'`, but no screen reads that field. They show source "Homepage" with no AI label | **Fixed in M41** (A1): `frontend/src/v34/aiLabel.ts`, used by `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx`; tests in `frontend/src/app/__tests__/aiLabel.test.tsx` |
+| 2 | M34 lists eight AI tasks used across the product | One task (website findings) is used; six are built and tested but not called; the demo conversation task wasn't built | **Fixed in M41** (A4): M34 now says only website findings are used and the rest wait for §6 Q6. The behaviour is deliberate (M36-3) |
+| 3 | M37: the proposal's interactive experience is v34's experience | The share page, the Templates page and the client detail page's opportunity panel (`screens/workspace/Clients.tsx` → `screens/Opportunity.tsx`) use the older v18 demo component (`frontend/src/screens/Demo.tsx`); walkthrough videos were recorded from it (M35-6) | Medium: what the client sees differs from onboarding's Experience. Open: planned inside the catalogue milestone (M41 Phase C) |
+| 4 | Tracker table (`docs/screens_and_routes/README.md`) lists M40 "Not started" and M32–M39 "Done locally" | All merged to `master` and live since 2026-12-08 (PR #1, merge `d18280f`); M40 is in progress. The "Current pointer" line in the same file is correct | **Fixed in M41** (A2): M32–M39 Done, M40 and M41 In progress |
+| 5 | `CLAUDE.md` "Where the code is": screens are still v18 | Screens are v34 (`frontend/src/v34/`); only Templates, Share and the client detail page still use v18 helpers | **Fixed in M41** (A3) |
+| 6 | `03-feature-inventory.md` §4a: V5–V13 show milestone numbers, not done | Built and live | **Fixed in M41** (A2): V5–V13 ✅ with their milestone |
+| 7 | M33: production migration unchecked | Applied 2026-12-08 (`pg_dump` backup, 0002–0005, backfill 0 left) | **Fixed in M41** (A2): ticked in M33 |
 | 8 | M33 plan: rename `work` → `projects` | `projects` added beside `work` (M33-1) | None: deliberate |
 | 9 | M39: Settings with six tabs | Five tabs (Team and Notifications both out) | None: deliberate (M39-2) |
-| 10 | Tech-debt TD-Q5: branch protection needs GitHub Pro | The repo is public now, so it's free | Action: turn it on |
-| 11 | Last CI run on `master` (merge of PR #2, docs only) | **Cancelled**, not failed. The previous `master` run (PR #1 merge, all code) passed | Low: re-run to get a green badge |
-| 12 | Tracker README links `docs/phase2.md` | File doesn't exist (TD-Q7) | Low |
+| 10 | Tech-debt TD-Q5: branch protection needs GitHub Pro | The repo is public now, so it's free | **Doc fixed in M41** (A5). Owner action still open: require CI on `master` (§6 Q11) |
+| 11 | Last CI run on `master` (merge of PR #2, docs only) | **Cancelled**, not failed. The previous `master` run (PR #1 merge, all code) passed | Low: PR #3's CI and its merge to `master` produce a new run. Open until that run is green |
+| 12 | Tracker README links `docs/phase2.md` | File doesn't exist (TD-Q7) | **Fixed in M41** (A2): the link points to M17 and the tech-debt list |
+| 13 | §3 said website interpretation runs on "both site reads" | Found in M41 while checking the AI label: the model runs on the onboarding read (`server.ts:194`) and a client's re-read (`routes/clients.ts:167`), but not on the Add client intake read (`POST /api/clients/intake/site-read`), which gets rule-based findings | Low: a signed-in agency adding a client gets the older findings. A one-line change; not in Phase A, so it waits for your OK |
 
 ---
 
@@ -373,6 +380,7 @@ Found while checking the code for this document (2026-12-09).
 **https://github.com/hemantj-cloud/wekan-agentkit** (public, default branch `master`; verified 2026-12-09)
 
 - The v34 rebuild is merged: PR #1 (`d18280f`, "v34 rebuild: projects, proposals, implementation and operations (M32–M40)") and PR #2 (`aa15aca`, docs).
+- M41 Phase A (the AI label and the doc fixes from §8): PR #3, branch `m41-review-gaps`.
 - The v34 prototype this follows: https://github.com/abhishekd-afk/wekan-ai-studios at `4a03724`.
 
 ---
@@ -383,8 +391,8 @@ You are reviewing **WeKan AI Studios** (repo name AgentKit). Your job: check tha
 
 ### 10.1 Read first (in this order)
 
-1. `CLAUDE.md` (repo root): commands, layout, product invariants, design rules. Its "Where the code is" paragraph is out of date (§8 #5).
-2. `docs/screens_and_routes/README.md`: decision log (D1–D31) and tracker. Trust the "Current pointer" line over the status table.
+1. `CLAUDE.md` (repo root): commands, layout, product invariants, design rules. Its "Where the code is" paragraph was brought up to date in M41 (§8 #5).
+2. `docs/screens_and_routes/README.md`: decision log (D1–D31) and tracker (status table updated in M41).
 3. `docs/v34/00-scope-change.md`: plan and the deliberate differences from v34 (§3b).
 4. `docs/v34/m40-journey-map.md`: v34's browser journeys mapped to our tests.
 5. `docs/tech-debt.md`: known shortcuts.
@@ -407,6 +415,7 @@ You are reviewing **WeKan AI Studios** (repo name AgentKit). Your job: check tha
 | Frontend router | `frontend/src/app/App.tsx` | all routes |
 | Screens | `frontend/src/v34/*` (onboarding, Discover, Sell, Deliver, Solution, Live, RevisionPage, Experience), `frontend/src/screens/workspace/*`, `frontend/src/screens/project/Project.tsx` | |
 | Share page | `frontend/src/app/SharePage.tsx` | uses `screens/Demo.tsx` (v18-era, §8 #3) |
+| AI label | `frontend/src/v34/aiLabel.ts` | `byAI`, `AI_LABEL`; used by `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx` |
 
 ### 10.3 Setup
 
@@ -432,7 +441,7 @@ No secrets are in the repo. Without Google credentials you can still run everyth
 ```bash
 npm run typecheck                              # all three workspaces
 npm test -w packages/domain                    # expect 183 passed
-npm test -w frontend                           # expect 18 passed
+npm test -w frontend                           # expect 25 passed
 npm test -w backend                            # needs TEST_DATABASE_URL; 93 passed on 2026-12-08
 npm run build
 cd frontend && node tests/e2e.mjs              # signed-out e2e (onboarding, guard, share)
@@ -453,14 +462,14 @@ Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, front
 | One solution per project (§2.2) | `ONE_SOLUTION` in `projectSync.ts` |
 | Billing counts only verified Production (§2.6) | `packages/domain/src/billing.ts`, `backend/test/billing.test.ts` |
 | Cross-workspace access returns 404 (§3) | `backend/test/projects.test.ts`, `clients.test.ts`, `workspace.test.ts` |
-| Only website findings use the model (§3, §8 #2) | `grep -rn "interpret(" backend/src`; nothing else imports `ai/tasks` outside `ai/` |
-| AI findings have no AI label in the UI (§8 #1) | `grep -rn "\.by" frontend/src` finds nothing |
+| Only website findings use the model (§3, §8 #2) | `grep -rn "interpret(" backend/src` finds the call in `ai/interpret.ts` plus two callers, `server.ts:194` and `routes/clients.ts:167` (not the intake read, §8 #13); `grep -rln "ai/tasks" backend/src` finds nothing outside `ai/` |
+| AI findings carry the AI label (§2.1, §8 #1) | `grep -rn "by === 'ai'" frontend/src` finds `byAI` in `v34/aiLabel.ts`; `grep -rn "byAI" frontend/src/v34` shows it used in `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx`; `npx vitest run src/app/__tests__/aiLabel.test.tsx` (in `frontend/`) |
 | Model never sets prices or gates (§4.2) | `ai/tasks.ts` rule checks; `economics()` and gates take no AI input |
 | Anonymous AI refused in production unless evaluated (§5.2) | `backend/src/config/env.ts`, `backend/test/aiEnv.test.ts` |
 | Sample business never saved (§2.1) | `services/sample.ts`, `backend/test/onboarding.test.ts` |
 | No NitroStack/NitroCloud in user-facing text (§1) | `grep -rni nitro frontend/src packages/domain/src` (only a source comment in `pricing.ts`) |
 | No real deploy or email code (§4.5) | `grep -rniE "nitrocloud|mailersend" backend/src` finds env names only |
-| Share/Templates use the v18-era demo (§8 #3) | imports in `frontend/src/app/SharePage.tsx` and `screens/workspace/Templates.tsx` |
+| Share/Templates/client page use the v18-era demo (§8 #3) | `grep -rln "screens/Demo\|from '../Demo'\|from './Demo'" frontend/src` (outside `v34/`): `app/SharePage.tsx`, `screens/workspace/Templates.tsx`, `screens/Opportunity.tsx` (used by `screens/workspace/Clients.tsx`) |
 | Seven templates in the catalogue (§3) | `packages/domain/src/catalogue.ts` |
 
 ### 10.6 What to report back

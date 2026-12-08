@@ -24,6 +24,7 @@ import { acceptanceCriteria, assessRequirement, humanResponsibilities, weakFit }
 import { Dialog, Disclosure, Dock, reduceMotion, Toggle, useFlash } from './ui';
 import { Headline, fmtDate, now, type P, type PW } from '../screens/project/Project';
 import { SuccessMark, useReadToEnd, useTypedFindings } from './Craft';
+import { AI_LABEL, byAI, editedBy } from './aiLabel';
 
 export function Discover(x: P & { questions: Asked[] }) {
   if (x.step === 'questions') return <Questions {...x}/>;
@@ -196,8 +197,8 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
   const fix = (i: number, f: SiteFinding | undefined) => { const next = [...all]; if (f) next[i] = f; else next.splice(i, 1); editClient({ findings: next }); setEditing(-1); };
   const confirm = () => { editP(x => { x.problemConfirmed = now(); }); go('discover', 'solutions'); };
   const typed = useTypedFindings('project:' + p.id, reading ? [] : shown);
-  const oneSource = shown.length > 0 && shown.every(f => f.source === shown[0].source && !f.url);
-  const stamp = [read ? siteSource(client.site) : '', oneSource ? (read && shown[0].source === siteSource(client.site) ? 'findings verified from the source' : shown[0].source + ' · verified from the source') : ''].filter(Boolean).join(' · ');
+  const oneSource = shown.length > 0 && shown.every(f => f.source === shown[0].source && !f.url && byAI(f) === byAI(shown[0]));
+  const stamp = [read ? siteSource(client.site) : '', oneSource ? (read && shown[0].source === siteSource(client.site) ? 'findings verified from the source' : shown[0].source + (byAI(shown[0]) ? ' · ' + AI_LABEL : '') + ' · verified from the source') : ''].filter(Boolean).join(' · ');
   return <section className="p27-page narrow st-know p27-know">
     <div className="st-know-id"><span className="st-fav" aria-hidden="true">{client.name.charAt(0).toUpperCase()}</span><span>{hostOf(client.website) || 'No website'}</span>{stamp && <span className="st-stamp">{stamp}</span>}</div>
     <Headline title={<>Here’s what we understand about {client.name}.</>}/>
@@ -205,7 +206,7 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
       : shown.length > 0 ? <ul className="st-findings typed">{shown.map((f, i) => { const Icon = findingIcon[f.icon] ?? PenLine; return <li key={f.text + i} className={typed.started(i) ? 'on' : 'wait'}>
         <span className="st-f-ico" aria-hidden="true"><Icon size={18}/></span>
         {editing === i ? <FindingFix f={f} onSave={v => fix(i, v)} onCancel={() => setEditing(-1)}/>
-          : <div><strong>{typed.title(i)}</strong>{f.title && <span>{typed.text(i)}</span>}{!oneSource && <small className="p27-src">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.source}</a> : f.source} · verified from the source</small>}</div>}
+          : <div><strong>{typed.title(i)}</strong>{f.title && <span>{typed.text(i)}</span>}{!oneSource && <small className="p27-src">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.source}</a> : f.source}{byAI(f) ? ' · ' + AI_LABEL : ''} · verified from the source</small>}</div>}
         {editing !== i && <button type="button" className="icon-btn" aria-label={'Correct: ' + (f.title ?? f.text)} onClick={() => setEditing(i)}><PenLine size={14}/></button>}
       </li>; })}</ul>
       : <p className="st-empty">{read ? `The homepage didn’t say much about how ${client.name} works.` : 'Nothing was read from a website.'} Add what you know below.</p>}
@@ -234,7 +235,7 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
 function FindingFix({ f, onSave, onCancel }: { f: SiteFinding; onSave: (f?: SiteFinding) => void; onCancel: () => void }) {
   const [title, setTitle] = useState(f.title ?? '');
   const [text, setText] = useState(f.text);
-  return <form className="p27-fix" onSubmit={e => { e.preventDefault(); if (text.trim()) onSave({ ...f, title: title.trim() || undefined, text: text.trim(), source: 'Corrected by you', url: undefined }); }}>
+  return <form className="p27-fix" onSubmit={e => { e.preventDefault(); if (text.trim()) onSave(editedBy(f, { title: title.trim() || undefined, text: text.trim(), source: 'Corrected by you', url: undefined })); }}>
     <input value={title} maxLength={80} onChange={e => setTitle(e.target.value)} aria-label="Title"/>
     <textarea rows={2} value={text} maxLength={240} onChange={e => setText(e.target.value)} aria-label="What we found"/>
     <div className="actions"><button className="btn-ghost sm">Save</button><button type="button" className="btn-link sm" onClick={onCancel}>Cancel</button><button type="button" className="btn-link sm danger" onClick={() => onSave(undefined)}>Remove</button></div>

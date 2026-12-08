@@ -9,6 +9,7 @@ import { AppPreview, Experience } from './Experience';
 import { Explore } from './Explore';
 import { hasRun, savedTraces } from './Playground';
 import { Dialog, TopbarSlot } from './ui';
+import { AI_LABEL, AI_LABEL_INLINE, byAI, editedBy } from './aiLabel';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
 
@@ -223,7 +224,7 @@ function UnderstandingStep({ draft, updateClient, next, rewrite }: { draft: Draf
   const { strong } = useMemo(() => optionsFor(c), [c]);
   const strength = useMemo(() => evidenceStrength(c), [c]);
   const added = Boolean(c.note.trim() || c.files?.length || c.links?.length);
-  const note = c.site?.prepared ? 'Sample business · illustrative, not a real company' : read ? 'Read live from ' + hostOf(c.website) : '';
+  const note = c.site?.prepared ? 'Sample business · illustrative, not a real company' : read ? 'Read live from ' + hostOf(c.website) + (shown.some(byAI) ? ' · ' + AI_LABEL_INLINE : '') : '';
   return <section className="st-know">
     <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span>{note && <span className="st-stamp">{note}{added ? ' · including what you added' : ''}</span>}</div>
     <h1>{read ? <>Here’s what we learned about {c.name}.</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
@@ -296,7 +297,7 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
     onClose();
     if (hostOf(website) !== hostOf(c.website)) rewrite(website.trim());
   }
-  const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((x, j) => j === i ? { ...x, ...patch, source: x.source.startsWith('Edited') ? x.source : 'Edited by you · ' + x.source } : x));
+  const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((x, j) => j === i ? editedBy(x, { ...patch, source: x.source.startsWith('Edited') ? x.source : 'Edited by you · ' + x.source }) : x));
   const tabs: { id: EdTab; label: string }[] = [{ id: 'client', label: 'Client' }, { id: 'found', label: 'What we found' }, { id: 'add', label: 'Add information' }];
   const warn = credential.test(note);
   return <dialog ref={ref} className="ed2" aria-labelledby="ed2-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
@@ -316,7 +317,7 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
               <label className="ed2-field"><span>Detail</span><textarea rows={2} maxLength={300} value={f.text} aria-label={'Finding ' + (i + 1)} onChange={e => edit(i, { text: e.target.value })}/></label>
               <button type="button" className="btn-ghost sm" onClick={() => setEditAt(-1)}>Done</button>
             </div> : <div className="ed2-read"><strong>{f.title ?? f.text}</strong>{f.title && <span>{f.text}</span>}
-              <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}{i < 3 ? ' · shown' : ''}</small></div>}
+              <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}{byAI(f) ? ' · ' + AI_LABEL : ''}{i < 3 ? ' · shown' : ''}</small></div>}
             {editAt !== i && <div className="ed2-acts">
               <button type="button" className="icon-btn" aria-label={'Edit finding ' + (i + 1)} title="Edit" onClick={() => setEditAt(i)}><PenLine size={15}/></button>
               <button type="button" className="icon-btn" aria-label={'Remove finding ' + (i + 1)} title="Remove" onClick={() => { setItems(cur => cur.filter((_, j) => j !== i)); setEditAt(-1); }}><Trash2 size={15}/></button>
