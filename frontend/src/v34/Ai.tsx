@@ -1,0 +1,75 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Check, Sparkles, X } from 'lucide-react';
+import { getAiMode, projectAi, type AiAnswer, type AiFeature, type AiModeDTO, type AiPayloads } from '../api/ai';
+
+/** The task id behind each project feature (backend `ai/tasks.ts`), to read `GET /api/ai/mode`. */
+const taskOf: Record<AiFeature, string> = { ranking: 'ranking', requirements: 'requirements', configuration: 'configuration', 'scope-wording': 'scope-wording', intro: 'brief-intro', revision: 'revision-analysis' };
+
+let modeOnce: Promise<AiModeDTO> | undefined;
+/** For tests: forget the cached mode and answers. */
+export const resetAi = () => { modeOnce = undefined; answers.clear(); };
+
+/** Whether a project AI feature is on (AI_MODE=full and a model configured). Off until the server says otherwise. */
+export function useAiFeature(feature: AiFeature) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => { if (live) setOn(m.tasks.includes(taskOf[feature])); });
+    return () => { live = false; };
+  }, [feature]);
+  return on;
+}
+
+const answers = new Map<string, Promise<AiAnswer<unknown>>>();
+/**
+ * One AI answer per project, feature and input key (the key changes when what the server reads changes), asked once per
+ * page and cached for the session. Returns nothing while the feature is off, loading, or when the model fell back.
+ */
+export function useProjectAi<F extends AiFeature>(projectId: string, feature: F, key: string, opts: { body?: unknown; when?: boolean } = {}) {
+  const on = useAiFeature(feature);
+  const [answer, setAnswer] = useState<AiAnswer<AiPayloads[F]> | undefined>();
+  const [loading, setLoading] = useState(false);
+  const want = on && opts.when !== false;
+  useEffect(() => {
+    if (!want) { setAnswer(undefined); return; }
+    let live = true;
+    const id = [projectId, feature, key].join('|');
+    if (!answers.has(id)) answers.set(id, projectAi(projectId, feature, opts.body).catch(e => { answers.delete(id); throw e; }) as Promise<AiAnswer<unknown>>);
+    setLoading(true);
+    answers.get(id)!.then(a => { if (live) setAnswer(a as AiAnswer<AiPayloads[F]>); }, () => { if (live) setAnswer(undefined); }).finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [want, projectId, feature, key]);
+  return { on, loading, answer: answer?.source === 'model' ? answer : undefined };
+}
+
+export const AI_SUGGESTION = 'AI suggestion';
+export const AI_ORDERED = 'Ordered by AI from the evidence';
+
+/**
+ * A group of AI suggestions the agency accepts or dismisses one at a time (D32). Nothing here is saved until accepted.
+ * Reserves no space while empty so the page doesn't jump when the answer arrives.
+ */
+export function AiSuggestions({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
+  return <section className="ai-sugg" aria-label={title}>
+    <header><span className="st-stamp"><Sparkles size={13} aria-hidden="true"/> {AI_SUGGESTION}</span><strong>{title}</strong></header>
+    <ul>{children}</ul>
+    {note && <p className="fine">{note}</p>}
+  </section>;
+}
+
+/** One suggestion: its text, where it came from, Accept and Dismiss. */
+export function AiItem({ children, detail, onAccept, onDismiss, acceptLabel = 'Accept', label }: { children: ReactNode; detail?: ReactNode; onAccept: () => void; onDismiss: () => void; acceptLabel?: string; label: string }) {
+  return <li>
+    <span className="grow">{children}{detail && <small>{detail}</small>}</span>
+    <span className="ai-acts">
+      <button type="button" className="btn-ghost sm" aria-label={acceptLabel + ': ' + label} onClick={onAccept}><Check size={13} aria-hidden="true"/> {acceptLabel}</button>
+      <button type="button" className="icon-btn" aria-label={'Dismiss: ' + label} title="Dismiss" onClick={onDismiss}><X size={13}/></button>
+    </span>
+  </li>;
+}
+
+/** Local dismissals: a dismissed suggestion stays hidden for this visit. */
+export function useDismissed() {
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  return { has: (k: string) => gone.has(k), add: (k: string) => setGone(s => new Set(s).add(k)) };
+}

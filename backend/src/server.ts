@@ -25,6 +25,7 @@ import { aiService, defaultProvider, type Ai } from './ai/service';
 import type { Provider } from './ai/provider';
 import { interpret } from './ai/interpret';
 import { aiRoutes } from './routes/ai';
+import { projectAiRoutes } from './routes/projectAi';
 
 export type Deps = {
   db: Db;
@@ -209,6 +210,7 @@ export function buildServer(deps: Deps) {
   projectRoutes(app, deps);
   billingRoutes(app, deps);
   aiRoutes(app, deps);
+  projectAiRoutes(app, deps);
 
   return app;
 }

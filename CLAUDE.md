@@ -58,7 +58,7 @@ Databases (all on persona's Neon endpoint, never persona's own `neondb`): `agent
 ### Layout
 
 - `packages/domain`: product rules ported from the prototype (no sample data) plus zod API schemas. No I/O.
-- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping incl. projects/proposals/decisions/revisions, rate limit), `ai/` (M34: provider, tasks with schemas, rule checks and fallbacks, caps and the `ai_calls` ledger), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
+- `backend/src`: `server.ts` (`buildServer`, all routes), `auth/` (sessions, Google OAuth), `services/` (onboarding, site reader, workspace mapping incl. projects/proposals/decisions/revisions, rate limit), `ai/` (M34: provider, tasks with schemas, rule checks and fallbacks, caps and the `ai_calls` ledger; M42: `modes.ts`, the `AI_MODE` switch), `db/` (Drizzle schema + migrations). Secrets come only from `.env`/Vercel env; the server refuses to run against any database other than `agentkit`/`agentkit_test`.
 - `frontend/src`: `app/` (router, shell, OnboardingRoute, share page), `api/`, `auth/`, `screens/` (ported prototype components), `styles/`.
 
 ## Product (v34, from M32)
@@ -74,6 +74,7 @@ WeKan AI Studios helps an agency find which AI solution to sell each client, dem
 - **Operations:** health, incidents, usage, billing on verified live releases.
 - **Workspace:** Home · Clients · Projects · Templates · Billing · Settings (rebuilt in M39).
 - **LLM layer (M34, D19):** it only proposes; every rule and number comes from `packages/domain`.
+- **AI modes (M42, D32):** `AI_MODE` in the API's env: `rules` (no model calls), `partial` (website findings only; the default) or `full` (every AI feature). In `full`, display-only output (solution order, revision areas) is applied and labelled; anything that changes the scope or the proposal is an "AI suggestion" the agency accepts one at a time (`frontend/src/v34/Ai.tsx`). Gating lives only in `aiService` (`ai/modes.ts`); screens read `GET /api/ai/mode`. AI text never reaches a client-facing page unless the agency accepted it.
 
 **Where the code is (2026-12-09):** `packages/domain` follows v34 since M32, and the screens are v34 since M33–M39 (live since 2026-12-08): onboarding, Discover, Sell, Deliver, Solution, Live and RevisionPage in `frontend/src/v34/`, the workspace pages in `frontend/src/screens/workspace/`, the project shell in `frontend/src/screens/project/Project.tsx`. Only `screens/workspace/Templates.tsx` and `app/SharePage.tsx` still use the v18-era demo (`screens/Demo.tsx`) and v18 helpers (`demoClientForV18`), plus the client detail page in `screens/workspace/Clients.tsx` through the v18 `screens/Opportunity.tsx`. They move to v34's `Experience`, and `packages/domain/src/v18.ts` is deleted, in M41 Phase C, inside the D26 catalogue milestone. New code uses the v34 names (`saveDraft`, `stageFor`, `nextStep`, `stageLabel`), never `v18.ts` (TD-V1).
 

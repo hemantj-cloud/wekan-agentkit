@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AiItem, AiSuggestions, useDismissed, useProjectAi } from './Ai';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, CircleAlert, FileText, Link2, Paperclip, Plus, RotateCcw, X } from 'lucide-react';
 import { framingFor, templateById } from '@agentkit/domain';
 import { decisionOf, latestProposal, reviewLabel, type ReviewStep } from '@agentkit/domain';
@@ -55,7 +56,7 @@ export function Revision(x: P) {
       <span aria-hidden="true">{i < at ? <Check size={12}/> : i + 1}</span>{n}</li>)}</ol>
 
     {d.stage === 'capture' && <Capture d={d} set={set} client={client.name} version={d.fromVersion}/>}
-    {d.stage === 'clarify' && plan && <Clarify d={d} plan={plan} set={set} answer={answer} solution={solution}/>}
+    {d.stage === 'clarify' && plan && <Clarify d={d} plan={plan} set={set} answer={answer} solution={solution} projectId={p.id}/>}
     {d.stage === 'review' && plan && <Review d={d} plan={plan} answer={answer} client={client.name}/>}
     {d.stage === 'review' && shown.end}
 
@@ -102,9 +103,14 @@ function FilePick({ d, set, label, note }: { d: RevisionDraft; set: (p: Partial<
 
 type Plan = ReturnType<typeof planRevision>;
 
-function Clarify({ d, plan, set, answer, solution }: { d: RevisionDraft; plan: Plan; set: (p: Partial<RevisionDraft>) => void; answer: (id: string, v: RevisionAnswer) => void; solution: string }) {
+function Clarify({ d, plan, set, answer, solution, projectId }: { d: RevisionDraft; plan: Plan; set: (p: Partial<RevisionDraft>) => void; answer: (id: string, v: RevisionAnswer) => void; solution: string; projectId: string }) {
   const a = plan.analysis;
   const missing = allAreas.filter(x => !a.areas.includes(x));
+  // M42 A8 (D32): areas the model reads in the request that the word match missed; each is added only when accepted.
+  const request = [d.request, d.extra].filter(Boolean).join('\n\n');
+  const ai = useProjectAi(projectId, 'revision', request, { body: { request }, when: Boolean(request.trim()) });
+  const dismissed = useDismissed();
+  const suggested = (ai.answer?.areas ?? []).filter((x): x is Area => missing.includes(x as Area) && !(d.areas ?? []).includes(x as Area) && !dismissed.has(x));
   return <div className="rv30-clarify">
     <section className="rv30-found" aria-labelledby="rv30-found">
       <h2 id="rv30-found" className="p27-sub">What we matched <small>Against {solution}’s capabilities, rules, systems and prices. A word match, so check it.</small></h2>
@@ -115,6 +121,9 @@ function Clarify({ d, plan, set, answer, solution }: { d: RevisionDraft; plan: P
         <ul>{a.unsupported.map(u => <li key={u.clause}>“{u.clause}” · {u.reason}</li>)}</ul></div></div>}
     </section>
     {a.questions.length > 0 && <section className="rv30-qs" aria-label="Questions">{a.questions.map(q => <Ask key={q.id} q={q} d={d} set={set} answer={answer}/>)}</section>}
+    {suggested.length > 0 && <AiSuggestions title="The request may also affect" note="Read from the client's request. Adding an area only opens its questions; nothing changes until you review.">
+      {suggested.map(x => <AiItem key={x} label={areaLabel[x]} acceptLabel="Add" onAccept={() => set({ areas: [...new Set([...(d.areas ?? []), x])] })} onDismiss={() => dismissed.add(x)}>{areaLabel[x]}</AiItem>)}
+    </AiSuggestions>}
     {missing.length > 0 && <div className="rv30-more"><span>Anything else this affects?</span>
       <div>{missing.map(x => <button key={x} type="button" className="btn-ghost sm" onClick={() => set({ areas: [...new Set([...(d.areas ?? []), x])] })}><Plus size={13}/> {areaLabel[x]}</button>)}</div></div>}
   </div>;
