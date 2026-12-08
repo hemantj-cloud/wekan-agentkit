@@ -13,7 +13,7 @@ export function testEnv(): Env {
     NODE_ENV: 'test', PORT: 0, DATABASE_URL: process.env.TEST_DATABASE_URL!,
     SESSION_SECRET: 'test-secret-'.padEnd(64, 'x'), GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret',
     GOOGLE_REDIRECT_URI: 'http://localhost:5180/api/auth/google/callback', PUBLIC_APP_URL: 'http://localhost:5180',
-    AI_WORKSPACE_MONTHLY_USD: 20, AI_PREVIEW_MONTHLY_USD: 200, AI_ANON_SESSION_CALLS: 3, AI_ANON_IP_DAILY_CALLS: 20, AI_ANON_DAILY_USD: 5,
+    AI_MODE: 'full', AI_WORKSPACE_MONTHLY_USD: 20, AI_PREVIEW_MONTHLY_USD: 200, AI_ANON_SESSION_CALLS: 3, AI_ANON_IP_DAILY_CALLS: 20, AI_ANON_DAILY_USD: 5,
   };
 }
 

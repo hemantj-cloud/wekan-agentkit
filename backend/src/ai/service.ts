@@ -1,4 +1,5 @@
 import { and, eq, gte, sql } from 'drizzle-orm';
+import { enabledTasks } from './modes';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/client';
 import type { Env } from '../config/env';
@@ -44,6 +45,7 @@ export function aiService(db: Db, env: Env, provider: Provider | undefined, log?
   }
   /** Why the model can't be used for this call, if it can't. */
   async function blocked(task: Task<unknown, unknown>, ctx: AiContext): Promise<string | undefined> {
+    if (!enabledTasks(env.AI_MODE).includes(task.id)) return 'mode';
     if (!provider || !model) return 'no-model';
     if (task.private && model.endsWith(':free')) return 'free-model-private';
     if (!ctx.workspaceId) {

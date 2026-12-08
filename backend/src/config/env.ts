@@ -22,6 +22,8 @@ const Env = z.object({
   OPENROUTER_API_KEY: optional(z.string().min(1)),
   /** The model for AI tasks (D25), e.g. a paid model in production; an id ending in `:free` only for local work on public text. Unset: fallbacks only. */
   AI_MODEL: optional(z.string().min(1)),
+  /** Which AI features call the model (D32, M42): rules = none, partial = website findings only, full = all. */
+  AI_MODE: z.preprocess(v => v === '' ? undefined : v, z.enum(['rules', 'partial', 'full']).default('partial')),
   /** Comma-separated Google emails that get the CEO preview (D24): a higher monthly AI cap. Unset: nobody. */
   PREVIEW_EMAILS: optional(z.string()),
   /** 1 = the model also runs for visitors before sign-in (preview deployment only, D24, Q-V3). Refused in production until AI_EVAL_PASSED=1. */
@@ -48,11 +50,15 @@ let cached: Env | undefined;
 /** Validated environment. Throws on startup when a required value is missing; there are no defaults for secrets. */
 export function env(): Env {
   if (cached) return cached;
-  const parsed = Env.safeParse(process.env);
-  if (!parsed.success) throw new Error('Invalid environment: ' + parsed.error.issues.map(i => i.path.join('.') + ' ' + i.message).join('; '));
-  if (parsed.data.NODE_ENV === 'production' && parsed.data.AI_ANON_ENABLED === '1' && parsed.data.AI_EVAL_PASSED !== '1' && process.env.VERCEL_ENV === 'production')
-    throw new Error('Invalid environment: AI_ANON_ENABLED needs AI_EVAL_PASSED=1 on the production deployment (Q-V3). Use a preview deployment.');
-  cached = parsed.data;
+  cached = parseEnv(process.env);
   return cached;
+}
+/** Validates an environment (process.env or a test's object). Throws with every problem listed. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const parsed = Env.safeParse(source);
+  if (!parsed.success) throw new Error('Invalid environment: ' + parsed.error.issues.map(i => i.path.join('.') + ' ' + i.message).join('; '));
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.AI_ANON_ENABLED === '1' && parsed.data.AI_EVAL_PASSED !== '1' && source.VERCEL_ENV === 'production')
+    throw new Error('Invalid environment: AI_ANON_ENABLED needs AI_EVAL_PASSED=1 on the production deployment (Q-V3). Use a preview deployment.');
+  return parsed.data;
 }
 export const resetEnvForTests = () => { cached = undefined; };
