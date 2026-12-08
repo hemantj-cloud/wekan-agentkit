@@ -353,8 +353,8 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 
 | Status after M41 Phase A | Rows |
 |---|---|
-| Fixed in M41 | #1, #2, #4, #5, #6, #7, #10 (doc; the setting itself is the owner's), #12 |
-| Open | #3 (catalogue milestone), #11 (closes when CI on `master` is green after PR #3), #13 (new) |
+| Fixed in M41 | #1, #2, #4, #5, #6, #7, #10 (doc; the setting itself is the owner's), #11, #12 |
+| Open | #3 (catalogue milestone), #13 (new) |
 | Deliberate, no action | #8, #9 |
 
 | # | Plan or doc says | Code does | Severity |
@@ -369,7 +369,7 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 | 8 | M33 plan: rename `work` → `projects` | `projects` added beside `work` (M33-1) | None: deliberate |
 | 9 | M39: Settings with six tabs | Five tabs (Team and Notifications both out) | None: deliberate (M39-2) |
 | 10 | Tech-debt TD-Q5: branch protection needs GitHub Pro | The repo is public now, so it's free | **Doc fixed in M41** (A5). Owner action still open: require CI on `master` (§6 Q11) |
-| 11 | Last CI run on `master` (merge of PR #2, docs only) | **Cancelled**, not failed. The previous `master` run (PR #1 merge, all code) passed | Low: PR #3's CI and its merge to `master` produce a new run. Open until that run is green |
+| 11 | Last CI run on `master` (merge of PR #2, docs only) | **Cancelled**, not failed. The previous `master` run (PR #1 merge, all code) passed | **Fixed in M41** (A6): the PR #3 merge run on `master` (`e2ba127`) is green: check, backend, e2e ([run](https://github.com/hemantj-cloud/wekan-agentkit/actions/runs/48150522979), attempt 2; attempt 1 was cancelled by the shared test-database queue, TD-Q8) |
 | 12 | Tracker README links `docs/phase2.md` | File doesn't exist (TD-Q7) | **Fixed in M41** (A2): the link points to M17 and the tech-debt list |
 | 13 | §3 said website interpretation runs on "both site reads" | Found in M41 while checking the AI label: the model runs on the onboarding read (`server.ts:194`) and a client's re-read (`routes/clients.ts:167`), but not on the Add client intake read (`POST /api/clients/intake/site-read`), which gets rule-based findings | Low: a signed-in agency adding a client gets the older findings. A one-line change; not in Phase A, so it waits for your OK |
 
@@ -380,7 +380,7 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 **https://github.com/hemantj-cloud/wekan-agentkit** (public, default branch `master`; verified 2026-12-09)
 
 - The v34 rebuild is merged: PR #1 (`d18280f`, "v34 rebuild: projects, proposals, implementation and operations (M32–M40)") and PR #2 (`aa15aca`, docs).
-- M41 Phase A (the AI label and the doc fixes from §8): PR #3, branch `m41-review-gaps`.
+- M41 Phase A (the AI label and the doc fixes from §8): PR #3, merged as `e2ba127` and deployed to the web app on 2026-12-09; production e2e 45/45.
 - The v34 prototype this follows: https://github.com/abhishekd-afk/wekan-ai-studios at `4a03724`.
 
 ---

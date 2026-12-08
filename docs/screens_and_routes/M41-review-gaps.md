@@ -1,6 +1,6 @@
 # M41: Close the gaps found by the PM review pack
 
-**Status:** Phase A in progress (branch `m41-review-gaps`, PR #3) · **Started:** 2026-12-09 · **Completed:** –
+**Status:** Phase A done (PR #3, `e2ba127`, deployed 2026-12-09); Phase B waits for the PM, Phase C for the catalogue · **Started:** 2026-12-09 · **Completed:** –
 **Depends on:** M40 (live on `master`) · **Source:** [../PM-REVIEW.md](../PM-REVIEW.md) §6–§8 (written 2026-12-09)
 
 The PM review pack compared the code with the plan and found 12 differences (§8) and 13 open questions (§6). Not every gap should be closed now:
@@ -20,9 +20,9 @@ Every phase ends by updating `docs/PM-REVIEW.md`, so the document always matches
 | A3 ✅ | `CLAUDE.md` says the screens are v18 (§8 #5) | Rewrite "Where the code is": screens are v34 in `frontend/src/v34/`; only Templates and Share still use v18 helpers (until Phase C) | `CLAUDE.md` | Read through |
 | A4 ✅ | M34 reads as if all AI tasks are live (§8 #2) | Add a line to M34: only website findings are used; the six others wait for PM Q6 | `M34-llm-service.md` | Read through |
 | A5 ✅ | Branch protection "needs GitHub Pro" (§8 #10) | Update TD-Q5: the repo is public, so it's free. **Owner:** require CI on `master` | `docs/tech-debt.md`; GitHub settings | Settings page shows the rule |
-| A6 | Last `master` CI run cancelled (§8 #11) | Re-run it (the PR for this milestone does that anyway) | – | Green run on `master` |
+| A6 ✅ | Last `master` CI run cancelled (§8 #11) | Re-run it (the PR for this milestone does that anyway) | – | Green run on `master` |
 | A7 ✅ | **Update the review pack** | §3 (AI row), §6 Q5 → "Done", §7.2, §8 rows #1, #2, #4–#7, #10–#12 → "Fixed in M41 (commit …)", §10.5 (AI label check now `grep -rn "by === 'ai'" frontend/src`), header commit and date | `docs/PM-REVIEW.md` | Every §10.5 check passes as written |
-| A8 | Release | One branch and PR; CI green; merge; deploy web (A1 is a frontend change). No migration. | – | Production e2e: `BASE=https://wekan-agentkit.vercel.app node tests/e2e.mjs` |
+| A8 ✅ | Release | One branch and PR; CI green; merge; deploy web (A1 is a frontend change). No migration. | – | Production e2e: `BASE=https://wekan-agentkit.vercel.app node tests/e2e.mjs` |
 
 ✅ = done and verified on the branch. A6 and A8 close after the merge and deploy (owner go-ahead).
 
@@ -64,7 +64,7 @@ Journeys 32 and 33 (illustration motion, guided takeover and reduced motion) are
 - Releases in `work.data` jsonb (TD-P3), real deploy, integrations and email: Phase 3, blocked on NitroCloud access (§6 Q3).
 
 ## Done when
-- [ ] Phase A merged and deployed; production e2e passes; `docs/PM-REVIEW.md` §8 shows no open doc-lag rows.
+- [x] Phase A merged and deployed; production e2e passes; `docs/PM-REVIEW.md` §8 shows no open doc-lag rows. *(2026-12-09: `e2ba127`, web deployed, production e2e 45/45, `master` CI green.)*
 - [ ] Phase B: every PM answer recorded (README decision log + PM-REVIEW §5) and built where he said yes.
 - [ ] Phase C tasks moved into the catalogue milestone's file.
 
@@ -73,3 +73,5 @@ Journeys 32 and 33 (illustration motion, guided takeover and reduced motion) are
 |---|---|---|
 | 2026-12-09 | Plan written from the review pack's §6–§8. | Phase A. |
 | 2026-12-09 | Phase A on branch `m41-review-gaps`, PR #3: A1 AI label (`v34/aiLabel.ts`; onboarding, Discover, Why this solution; edits drop it), A2–A5 docs, A7 review pack (every §10.5 check re-run as written). Checks: typecheck; domain 183/183; frontend 25/25 (7 new in `aiLabel.test.tsx`); backend 93/93 (18 min); signed-out e2e 45/45; A1 browser check with the real model at 1440×900 and 390×844 (labels, axe, overflow, keyboard edit); `shots.mjs --all` 62 screenshots, no overflow, no axe violations; `keyboard.mjs` 23/23. Found: intake read doesn't call the model (PM-REVIEW §8 #13); client detail page uses the v18 demo (added to C1). | Owner go-ahead → merge, deploy web, production e2e, close A6/A8 and §8 #11. Owner: branch protection (TD-Q5). |
+| 2026-12-09 | PR #3 merged by the owner (`e2ba127`). Web deployed to production on the owner's go-ahead (`dpl_GpjBdWnoNdkwi2J6tcTNBo8Sba4c`, aliased to https://wekan-agentkit.vercel.app); no API deploy or migration. Production e2e: first run stalled at 30/45 (TD-Q6), rerun 45/45. | Green CI on `master` → A6 and PM-REVIEW §8 #11. |
+| 2026-12-09 | `master` CI on `e2ba127` green on re-run ([run](https://github.com/hemantj-cloud/wekan-agentkit/actions/runs/48150522979); attempt 1 cancelled by the shared test-DB concurrency group, TD-Q8). A6 closed, PM-REVIEW §8 #11 fixed. | Send the PR link and the Slack message to Dutta; Phase B on his answers. |
