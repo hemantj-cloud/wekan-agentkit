@@ -68,3 +68,15 @@ button, input, textarea, select { font-family: inherit; }
   .shell.rail .side-label { visibility: hidden; transition: none; }
   .shell.rail a:hover > .side-label, .shell.rail a:focus-visible > .side-label, .shell.rail button:hover > .side-label, .shell.rail button:focus-visible > .side-label { visibility: visible; transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 }
+
+/* AI suggestions (D32, M42): accepted or dismissed one at a time; tokens only. */
+.ai-sugg { display: grid; gap: var(--s-3); margin: 0 0 var(--s-5); padding: var(--s-4) var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--r-container); background: var(--mark-soft); }
+.ai-sugg header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.ai-sugg .st-stamp { gap: 5px; color: var(--mark-ink); }
+.ai-sugg ul { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.ai-sugg li { display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0; }
+.ai-sugg li .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ai-sugg li small { display: block; color: var(--muted); font-size: var(--fs-caption); }
+.ai-sugg .ai-acts { display: inline-flex; flex: none; align-items: center; gap: var(--s-2); }
+.ai-sugg .fine { margin: 0; }
+.ai-ordered { gap: 5px; color: var(--mark-ink); }

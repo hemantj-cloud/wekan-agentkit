@@ -12,6 +12,7 @@ import {
 } from '@agentkit/domain';
 import { economics, published, usd } from '@agentkit/domain';
 import { assetIds, applyPartialApproval, changedAssets, decisionLabel, draftProposal, generateProposal, recordDecision, shareProposal } from '@agentkit/domain';
+import { AiItem, AiSuggestions, useDismissed, useProjectAi } from './Ai';
 import { framesFrom, guidedFrames } from './Replay';
 import { assessRequirement, extrasFor } from '@agentkit/domain';
 import { SessionVideo } from './SessionVideo';
@@ -199,6 +200,7 @@ function ProposalStep(x: P) {
       </Disclosure>
     </section>
 
+    {editable && <IntroSuggestion x={x} current={latest.intro} version={latest.version} scope={latest.scope}/>}
     <div className="pack-title"><h2 className="p27-sub">Resources you can share with your client</h2><StampMark s={packStamp(shown, { old, stale: !old && Boolean(latest.sharedAt) && !current })}/></div>
     <div className={'pack' + (old ? ' old' : '')}><ul className="assets res28">
       <li><span className="res28-ico" aria-hidden="true"><PlayCircle size={18}/></span><div className="grow"><strong>{resourceLabel.video}</strong>{tag('video')}
@@ -380,3 +382,20 @@ function Approval(x: P) {
 }
 
 export type { Proposal };
+
+/**
+ * M42 A7 (D32): a suggested opening paragraph for the brief, only while the version is an unshared draft. Accepting it sets
+ * the project's intro and regenerates the draft in place; a shared version never changes.
+ */
+function IntroSuggestion({ x, current, version, scope }: { x: P; current: string; version: number; scope: string }) {
+  const { p, edit } = x;
+  const ai = useProjectAi(p.id, 'intro', [version, scope, p.problem ?? ''].join('|'));
+  const dismissed = useDismissed();
+  const text = ai.answer?.intro?.trim();
+  if (!text || text === current.trim() || dismissed.has(text)) return null;
+  return <AiSuggestions title="An opening paragraph for the brief" note="No prices or numbers: the brief adds those itself. The client sees it only after you accept and share.">
+    <AiItem label="the suggested opening paragraph" acceptLabel="Use in the brief" detail={<>Now: {current}</>}
+      onAccept={() => edit(s => { const pr = s.projects?.find(y => y.id === p.id); if (!pr || latestProposal(pr)?.sharedAt) return; pr.intro = text; generateProposal(s, pr); })}
+      onDismiss={() => dismissed.add(text)}>{text}</AiItem>
+  </AiSuggestions>;
+}
