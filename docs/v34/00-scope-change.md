@@ -52,7 +52,7 @@ v34's `PRODUCT.md` says its structure, journeys, features and business logic are
 | Seven templates | The Agency Templates PDF's 10 (Phase 2b, after M32) | PM answer | D22 |
 | Team & permissions tab | Left out for now (single owner) | Changes access checks everywhere | Q-V6 |
 | No AI | AI layer that only suggests, with rule-based fallbacks and caps | Roadmap | D19, Q-V3 |
-| – | CEO preview mode for Pablo | Approval demo | D24 |
+| – | ~~CEO preview mode for Pablo~~ (dropped, D31) | Approval demo | D24, D31 |
 | Clients matched by website | Same website **and** name = same client | Branches are separate clients | D15 |
 
 ## 3. Conflicts with our current docs and decisions
@@ -155,7 +155,7 @@ No effort estimates, as in the roadmap: the v34 source hasn't been seen, so M32 
 | Q-V14 | v34's Branding tab puts the agency's name (and colour) on proposals; D16 says client-facing demos carry only the client's branding. Where may the agency's name appear? | On the proposal brief only, never on demos or the share page | M37, M39 | **Answered 2026-12-08 (D28): yes, the agency’s name is on proposals.**
 | Q-V15 | v34's Notifications tab saves four preferences but sends nothing. Do agencies need real notifications at launch? | Preferences only; real agency alerts (spending, failures) with M24 | M39, M24 | **Answered 2026-12-08 (D29): not at launch.**
 
-### Slack paragraph: preview for Pablo (D24, 2026-12-08)
+### Slack paragraph: preview for Pablo (D24, 2026-12-08) — dropped (D31), don't send
 
 > *Preview for Pablo*
 > We'd like Pablo to see the full product without the cost limits. His Google account gets a preview mode: AI on from the first screen, the demo chat on the live model, and a higher spending cap, on a separate preview link so production isn't affected. The product's rules stay on, because they're what he's approving: AI suggests, but prices, approvals, tests and deploys always come from fixed rules. Deploys stay simulated and labelled until NitroStack confirms its production API. Best demo: Pablo enters the website of one of WeKan's real clients and watches it go from findings to a proposal. We'd aim for this once Discovery and Proposal are built (M37). Does that timing work, and which client would he like to use?
