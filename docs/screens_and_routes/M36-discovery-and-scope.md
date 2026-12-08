@@ -14,6 +14,8 @@
 - [ ] Architecture and interactive preview from the project config; integration requirements (unknown system = custom connector, 16 estimated hours).
 - [ ] Scope of work (`scope.ts`): acceptance criteria, responsibilities, limits, overlaps, custom requirements; confirm only after reading to the end; scope fingerprint.
 
+- [ ] Steps use v34's ids and order (v34 alignment check, 2026-12-08): client, questions, understanding, solutions, scope (see M33).
+
 ## Done when
 - [ ] Changing configuration after confirmation resets it and marks Economics and Proposal stale; a price edit doesn't change `scope_fp`.
 - [ ] The definition of done in 00-migration-rules.md §5 is met.

@@ -7,7 +7,7 @@
 
 ## 1. What changed, in one paragraph
 
-We ported prototype **v18**. The product is now **v34**, which adds 16 product modules (`Discover`, `Sell`, `Deliver`, `Live`, `Project`, `RevisionPage`, `Experience`, `Explore`, `scope`, `proposal`, `revision`, `scenarios`, `story`, `sandbox`, `brief`, `insurance`). The platform we built (M00–M04, M08, M16, M17) stays. The product layer is rebuilt on top of it. The unit of work becomes a **project** (one solution, one client). The seven-stage solution stepper becomes four stages: **Discovery → Proposal (Sell) → Implementation (Deliver) → Operations (Live)**. A recorded, versioned **proposal approval** replaces "Client said yes: start building". An **LLM layer** is added. It proposes and the domain decides: no model output ever sets a price, authorises an action or moves a state machine.
+We ported prototype **v18**. The product is now **v34**, which adds 19 screen files (among them `Discover`, `Sell`, `Deliver`, `Live`, `Project`, `RevisionPage`, `Experience`, `Explore`, `Artifacts`, `Craft`, `Playground`, `Stationery`, `Widgets`), 9 logic modules (`scope`, `proposal`, `revision`, `scenarios`, `story`, `sandbox`, `brief`, `insurance`, `clientBrand`) and 6 CSS layers (corrected 2026-12-08). The platform we built (M00–M04, M08, M16, M17) stays. The product layer is rebuilt on top of it. The unit of work becomes a **project** (one solution, one client). The seven-stage solution stepper becomes four stages: **Discovery → Proposal (Sell) → Implementation (Deliver) → Operations (Live)**. A recorded, versioned **proposal approval** replaces "Client said yes: start building". An **LLM layer** is added. It proposes and the domain decides: no model output ever sets a price, authorises an action or moves a state machine.
 
 ## 2. Keep, adapt, relocate, build new
 
@@ -37,6 +37,23 @@ We ported prototype **v18**. The product is now **v34**, which adds 16 product m
 | Billing, test suite, fingerprints, release resume | M12–M14 | Unchanged rules (keyed to projects) | **Keep** | – |
 
 Nothing in today's scope is removed outright. "Relocated" means the logic is kept and moves to another stage.
+
+## 3b. Deliberate differences from v34 (2026-12-08)
+
+v34's `PRODUCT.md` says its structure, journeys, features and business logic are final. We follow it except where listed here; each difference is a decision, and the PM should see them together.
+
+| v34 | Studios (agentkit) | Why | Decision |
+|---|---|---|---|
+| Simulated Google sign-in; data in the browser | Real Google sign-in, server sessions, Neon Postgres; rules re-checked on the server | Production app | D3–D5 |
+| Prepared Star Health scenario; insurance desk grounded on it | Left out; the insurance capability keeps labelled fictional sandbox data | Star Health is a real company | Q-V4, migration rules §2 |
+| Demo workspace, Prototype menu with three storage states, Fill demo data | Left out | Prototype tools; no sample data in production | D9 |
+| Medline sample via "Try a sample client" | Kept, as a fixed fictional "Sample business", never saved | | Q-V4 |
+| NitroStack named in technical and pricing contexts; "Trusted by · NitroStack customers" logo line | NitroStack and NitroCloud never named; no customer logos; one Studios bill | PM answer | D23 |
+| Seven templates | The Agency Templates PDF's 10 (Phase 2b, after M32) | PM answer | D22 |
+| Team & permissions tab | Left out for now (single owner) | Changes access checks everywhere | Q-V6 |
+| No AI | AI layer that only suggests, with rule-based fallbacks and caps | Roadmap | D19, Q-V3 |
+| – | CEO preview mode for Pablo | Approval demo | D24 |
+| Clients matched by website | Same website **and** name = same client | Branches are separate clients | D15 |
 
 ## 3. Conflicts with our current docs and decisions
 

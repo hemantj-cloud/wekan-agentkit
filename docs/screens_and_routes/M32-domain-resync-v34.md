@@ -4,7 +4,7 @@
 **Depends on:** – (v34 source available) · **Unlocks:** M33, M34, M35, Phase 2b re-plan
 **Plan:** [../v34/00-scope-change.md](../v34/00-scope-change.md) · **Roadmap:** W1 in [../v34/roadmap-2026-12-08.pdf](../v34/roadmap-2026-12-08.pdf)
 
-**Source:** `../wekan-ai-studios-v34` (read-only clone of `github.com/abhishekd-afk/wekan-ai-studios`, HEAD `4a03724` "v34: final UI/UX refinement", 2026-12-08). Read its `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md` and `QA_ACCEPTANCE.md` first. Every v34 product milestone depends on this one.
+**Source:** `../wekan-ai-studios-v34` (read-only clone of `github.com/abhishekd-afk/wekan-ai-studios`, HEAD `4a03724` "v34: final UI/UX refinement", 2026-12-08). Read its `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md` and `tests/browser.mjs` (36 journeys) first. **`QA_ACCEPTANCE.md` is stale** (the older AWL scenario with agreements, negotiation and an Inbox): don't use it as a source. Our deliberate differences from v34 are in [v34 plan §3b](../v34/00-scope-change.md). Every v34 product milestone depends on this one.
 
 ## Tasks
 - [ ] Put the v34 prototype in a read-only reference folder; read its `CLAUDE.md`/docs; diff `src/product/` against v18 to size the work.
@@ -19,6 +19,9 @@
 
 - [ ] `clientBrand.ts` (v34 UI check, 2026-12-08): v34 only has Star Health's colours, which stay out. Take a client's public colours (never a logo) from the homepage the site reader already fetches, or show no client branding. No hardcoded client data.
 - [ ] Copy from v34 that names NitroStack or NitroCloud (pricing notes, Security tab, Commercial defaults note) is rewritten when ported (D23).
+
+- [ ] Move v34 rules that live in screen files into `packages/domain`, with tests (v34 alignment check, 2026-12-08): `outcomeOf`, `artifactOf` (`Artifacts.tsx`: when the demo reached a real result), `archetypeOf` (`Stationery.tsx`), `summaryOf` (`Enquiry.tsx`), `tracesOf`, `heroOf` (`Playground.tsx`), `requestOf`, `responseOf` (`Inspector.tsx`), `nameOf` (`Project.tsx`). Screens only call them.
+- [ ] Not ported (prototype-only) (v34 alignment check, 2026-12-08): `session.ts` (browser storage, three prototype states), `legacy.ts` (earlier browser stores), `samples.ts` (Fill demo data, Star Health).
 
 ## Done when
 - [ ] `@agentkit/domain` passes the ported v34 suite plus agentkit's own tests; no sample data in production code.

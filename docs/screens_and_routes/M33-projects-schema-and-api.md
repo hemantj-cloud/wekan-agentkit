@@ -15,6 +15,9 @@ Migrate `work` → `projects` in place (each `work` row already is one template 
 
 - [ ] Workspace pages needed by the new routes (v34 UI check, 2026-12-08): Projects list, New project (`projects/new`, with `?template=` and `?first` for Path B).
 
+- [ ] Use v34's stage and step ids in routes (v34 alignment check, 2026-12-08): `discover/client|questions|understanding|solutions|scope`, `sell/economics|proposal|approval|revision`, `deliver/setup|build|test|review|deploy|verify`, `live/overview|analytics|versions|monitoring|configuration|access|usage|history` (labels Discovery, Proposal, Implementation, Operations).
+- [ ] Update `03-feature-inventory.md` for v34 (v34 alignment check, 2026-12-08): every v34 feature with its source and milestone.
+
 ## Done when
 - [ ] Existing work rows open as projects; every new route has a cross-workspace 404 test.
 - [ ] Production migrated and verified; the definition of done in 00-migration-rules.md §5 is met.

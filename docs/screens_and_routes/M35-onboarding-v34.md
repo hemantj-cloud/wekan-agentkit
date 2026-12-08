@@ -22,6 +22,8 @@ Public onboarding on `/`, `/start/*` with the anonymous session (unchanged platf
 - [ ] Workspace "Add client" (`clients/new`) (v34 UI check, 2026-12-08) runs the same journey without registration and makes one project per kept template, opening `projects/<id>/discover/client?welcome`.
 - [ ] Re-record the template walkthroughs (v34 UI check, 2026-12-08) when the demos change (`scripts/record-walkthroughs.mjs`, including extension clips such as `knowledge-data`); keep "Recorded simulation · sample data".
 
+- [ ] Interrupted sign-in keeps everything and can be resumed (v34 alignment check, 2026-12-08) (v34 journey; agentkit's draft already survives the Google round-trip, keep it covered by e2e).
+
 ## Done when
 - [ ] e2e: website → findings → edit → experience to finish line → sign-in → Discovery with nothing re-asked; failed/unreadable site keeps the honest empty state.
 - [ ] Both viewports, axe clean, keyboard pass; the definition of done in 00-migration-rules.md §5 is met.

@@ -15,6 +15,9 @@
 - [ ] Workspace pages (v34 UI check, 2026-12-08): Home, client detail, template detail with "start for this client" (`templates/<id>?client=`), Help.
 - [ ] Settings tabs (v34 UI check, 2026-12-08): Profile, Agency, Branding (name on proposals, brand colour; see Q-V14), Commercial defaults (M37), Notifications (four preferences, saved only, nothing sent until M24; Q-V15), Security (real facts: Google sign-in, server sessions; no NitroStack named). Team stays out (Q-V6): six tabs.
 
+- [ ] Sidebar collapses to an icon rail and remembers the choice (separately inside projects and elsewhere) (v34 alignment check, 2026-12-08).
+- [ ] Client import (CSV/XLSX) is staged for review before clients are added, with duplicates and skipped rows reported (v34 alignment check, 2026-12-08).
+
 ## Done when
 - [ ] e2e: live keeps serving during an update and after an abandoned one; the new version is live only after verify.
 - [ ] The definition of done in 00-migration-rules.md §5 is met.

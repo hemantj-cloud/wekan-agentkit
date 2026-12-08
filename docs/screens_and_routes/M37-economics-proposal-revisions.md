@@ -19,6 +19,9 @@
 
 - [ ] Commercial defaults from Settings (v34 UI check, 2026-12-08): hourly rate, target setup and monthly margins, proposal validity (days); new estimates start from them, existing projects keep their own figures; blank = illustrative defaults.
 
+- [ ] A shared proposal waiting for a decision shows on Home with its follow-up date; closing that question records nothing (v34 alignment check, 2026-12-08).
+- [ ] Cancelling a requested change discards the revision draft and changes nothing (v34 alignment check, 2026-12-08).
+
 ## Done when
 - [ ] e2e: Path B journey with two projects, v1 → changes requested ("send into their Salesforce CRM", "a weekly report") → v2 from Economics; revision atomicity test (injected failure applies nothing).
 - [ ] Every figure in the brief equals `economics()`; the definition of done in 00-migration-rules.md §5 is met.

@@ -13,6 +13,8 @@ The roadmap's §8 scenarios, run in CI, then release.
 
 - [ ] Use v34's browser suite (`tests/browser.mjs`) as a checklist (v34 UI check, 2026-12-08): every flow it covers has a scenario here.
 
+- [ ] Acceptance = v34's 36 browser journeys (`tests/browser.mjs`) minus the deliberate differences in [v34 plan §3b](../v34/00-scope-change.md) (v34 alignment check, 2026-12-08); each has a scenario or is listed as not applicable.
+
 ## Done when
 - [ ] All scenarios green in CI; axe clean; keyboard pass; production smoke test passes.
 
