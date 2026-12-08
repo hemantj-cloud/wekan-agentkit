@@ -1,6 +1,6 @@
 # M42: AI modes (rules · partial · full) and the six unwired AI features
 
-**Status:** In progress · **Started:** 2026-12-09 · **Completed:** –
+**Status:** Done (PR #5, `c5c92dc`, API and web deployed 2026-12-09; production `AI_MODE` unset = `partial`) · **Started:** 2026-12-09 · **Completed:** 2026-12-09
 **Depends on:** M34 (AI service, tasks, caps), M41 Phase A (AI label) · **Decision:** D32 · **Unlocks:** M43 (new AI summaries)
 
 The owner wants most screens to use AI to present data, switchable in `.env` between full AI, partial AI and rules only (D32, 2026-12-09). This answers PM-REVIEW §6 Q6 on the owner's side; Dutta is told (Slack note below) and production stays on `partial` until the owner switches it.
@@ -54,13 +54,14 @@ Paste-ready Slack note for the PM (Dutta):
 > Hi Dutta, quick heads-up on your Q6 (AI suggestions in Discovery): the owner has asked for it, behind a switch. `AI_MODE=rules` turns AI off everywhere, `partial` is today (homepage findings only), `full` adds AI ordering of opportunities, requirement and capability suggestions, clearer scope wording, a suggested proposal intro and revision analysis, then AI summaries on Home, Operations and Billing. Anything that changes the scope or the proposal is a labelled suggestion the agency accepts one at a time; prices, approvals, tests and deploys stay rule-based. Production stays on `partial` until we agree. Anything you'd want different?
 
 ## Done when
-- [ ] The three modes behave as in the table, tested.
-- [ ] A3–A8 on their screens in `full`, labelled, with the rule-based result in `rules`/`partial` and on any fallback.
+- [x] The three modes behave as in the table, tested.
+- [x] A3–A8 on their screens in `full`, labelled, with the rule-based result in `rules`/`partial` and on any fallback.
 - [ ] Typecheck, domain, frontend, backend, e2e (signed out and signed in with the fake provider), axe and keyboard pass.
-- [ ] Docs and PM-REVIEW updated.
+- [x] Docs and PM-REVIEW updated.
 
 ## Session log
 | Date | Done | Next |
 |---|---|---|
 | 2026-12-09 | Plan written from the owner's answers (tiers, labelled suggestions, the existing six plus new summaries in M43). | A1 switch. |
 | 2026-12-09 | A1–A8, A10 on branch `m42-ai-modes`. Backend: `ai/modes.ts`, `GET /api/ai/mode`, `POST /api/projects/:id/ai/:feature` (`test/aiModes.test.ts` 5, `test/projectAi.test.ts` 4). Frontend: `v34/Ai.tsx`, suggestions on scope, solutions, proposal and revision (`aiSuggestions.test.tsx` 6). Browser check with the real model in `full` at 1440×900 and 390×844: requirements from notes, clearer wording, solution order, proposal intro shown; axe clean, no overflow; keyboard accept adds the requirement. Not browser-checked: revision areas (needs a shared proposal with a "changes" decision; backend-tested), capabilities (the model suggested none on the test client; component-tested). Left out: AI ordering in the onboarding picker (no project yet; would need an onboarding endpoint and the anonymous caps). Model quality note: one requirement suggestion restated the problem ("Calls may go unanswered…"); the agency dismisses it. | Full backend suite, e2e, PR. Then M43. |
+| 2026-12-09 | Released. Local backend 102/102 (19 files). PR #5 CI: push run green on `323d88e` (the pull_request run was cancelled by the test-DB group, TD-Q8). Merged as `c5c92dc`; API and web deployed; `GET /api/ai/mode` in production → `partial`, findings only; production e2e 45/45. full signed-in e2e (`E2E_SIGNIN=1`, local) 189/189. `master` CI on `c5c92dc` green on attempt 3 ([run](https://github.com/hemantj-cloud/wekan-agentkit/actions/runs/48160289046); attempt 1 cancelled by TD-Q8, attempt 2 a click on the moving onboarding nudge, TD-Q6) | M43 (summaries) when the owner wants it; switching production to `full` is the owner's call. |
