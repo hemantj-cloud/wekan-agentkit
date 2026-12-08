@@ -131,6 +131,13 @@ No effort estimates, as in the roadmap: the v34 source hasn't been seen, so M32 
 > 1. **Which templates exactly?** Today's seven are Knowledge & Action, Lead Qualification & Booking, Reactivation, Client Onboarding, Briefing, Requests and Shopify. The PDF's 10 overlap with five of them, add four new ones (Self-Service & Resolution, Sales & CRM, Collections, Document Review) and #10 "AI-Native SaaS Integration". Should we (a) keep the seven and add the four new ones, so all ten PDF use cases are covered (11 templates), or (b) ship exactly the PDF's ten, dropping Reactivation and Client Onboarding and adding #10? *(Default: (a), with #10 left out because it reads as our own pitch rather than something an agency sells to a client.)*
 > 2. **What does Studios charge?** With one Studios bill, the hosting and AI-usage prices are Studios' prices, not NitroStack's. Are they the same figures as NitroStack's per-app plans and token rates, or a markup? Per app or per workspace, and in USD? *(Default: today's figures, shown as Studios rates labelled "illustrative" until you confirm.)*
 
+### From the v34 UI check (2026-12-08)
+
+| Id | Question | Default until answered | Applies to |
+|---|---|---|---|
+| Q-V14 | v34's Branding tab puts the agency's name (and colour) on proposals; D16 says client-facing demos carry only the client's branding. Where may the agency's name appear? | On the proposal brief only, never on demos or the share page | M37, M39 |
+| Q-V15 | v34's Notifications tab saves four preferences but sends nothing. Do agencies need real notifications at launch? | Preferences only; real agency alerts (spending, failures) with M24 | M39, M24 |
+
 ### Slack paragraph: preview for Pablo (D24, 2026-12-08)
 
 > *Preview for Pablo*

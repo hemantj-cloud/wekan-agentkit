@@ -111,7 +111,7 @@ These modules hold the product rules. The screens only read them and never dupli
 
 ## Design system
 
-`../Ui-inspiration/DESIGN.md` is binding for every frontend change. Tokens are in the `v16`/`v17`/`v18` blocks at the end of `src/product/wekan.css`. Port them as the token layer and extend them rather than adding one-off values. Key rules:
+From M32b on, `../wekan-ai-studios-v34/DESIGN.md` (v34) is binding and replaces Ui-inspiration's; until M32b lands, `../Ui-inspiration/DESIGN.md` is binding for every frontend change. Tokens are in the `v16`/`v17`/`v18` blocks at the end of `src/product/wekan.css`. Port them as the token layer and extend them rather than adding one-off values. Key rules:
 
 - **Primary action:** the red-orange `--cta` (#CF3F14) is reserved for the primary action, one per screen. It is full-width in forms and bottom-right in the floating `<Dock>` for sequential steps.
 - **Brand gradient:** `--grad` is for small marks only, never on buttons or large surfaces.

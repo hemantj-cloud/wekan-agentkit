@@ -17,6 +17,9 @@
 - [ ] Re-synced `pricing.ts`/`catalogue.ts` copy must not name NitroStack or NitroCloud in anything a user sees (D23); the catalogue stays at seven templates here, the PDF's templates come in Phase 2b (D22).
 - [ ] Rewrite the "Product" section of `agentkit/CLAUDE.md` for v34 (lifecycle, in-scope proposals).
 
+- [ ] `clientBrand.ts` (v34 UI check, 2026-12-08): v34 only has Star Health's colours, which stay out. Take a client's public colours (never a logo) from the homepage the site reader already fetches, or show no client branding. No hardcoded client data.
+- [ ] Copy from v34 that names NitroStack or NitroCloud (pricing notes, Security tab, Commercial defaults note) is rewritten when ported (D23).
+
 ## Done when
 - [ ] `@agentkit/domain` passes the ported v34 suite plus agentkit's own tests; no sample data in production code.
 - [ ] The definition of done in [00-migration-rules.md](00-migration-rules.md) §5 is met; CI green.

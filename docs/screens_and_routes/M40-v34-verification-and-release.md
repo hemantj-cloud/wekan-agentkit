@@ -11,6 +11,8 @@ The roadmap's §8 scenarios, run in CI, then release.
 - [ ] `shots.mjs --all` and `keyboard.mjs` on every new route at both viewports.
 - [ ] Production: migrations applied (C1 `0002`, then M33), deploy, production e2e.
 
+- [ ] Use v34's browser suite (`tests/browser.mjs`) as a checklist (v34 UI check, 2026-12-08): every flow it covers has a scenario here.
+
 ## Done when
 - [ ] All scenarios green in CI; axe clean; keyboard pass; production smoke test passes.
 

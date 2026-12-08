@@ -13,6 +13,8 @@ Migrate `work` → `projects` in place (each `work` row already is one template 
 - [ ] Update `02-api-contract.md` and `01-route-map.md`.
 - [ ] Production: Neon branch backup, dry run against a copy, verify script, then migrate (M19 pattern). **Owner go-ahead required.**
 
+- [ ] Workspace pages needed by the new routes (v34 UI check, 2026-12-08): Projects list, New project (`projects/new`, with `?template=` and `?first` for Path B).
+
 ## Done when
 - [ ] Existing work rows open as projects; every new route has a cross-workspace 404 test.
 - [ ] Production migrated and verified; the definition of done in 00-migration-rules.md §5 is met.

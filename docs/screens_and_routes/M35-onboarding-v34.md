@@ -16,6 +16,12 @@ Public onboarding on `/`, `/start/*` with the anonymous session (unchanged platf
 - [ ] Findings and ranking for anonymous visitors use the deterministic fallback until M34's evaluation passes ([Q-V3](../v34/00-scope-change.md)).
 - [ ] Don't copy `public/brand/nitrostack-customers/` or show NitroStack's customers as Studios customers (product scope §5).
 
+- [ ] Website-only start (v34 UI check, 2026-12-08): the client's name is inferred (v34 `inferName`); the founder confirms or edits it before save, so "same client = same site and name" (D15) still holds.
+- [ ] Onboarding craft (v34 UI check, 2026-12-08): start-screen illustrations (`Stationery.tsx`: enquiry-to-outcome loop; pause control for keyboard users; still under reduced motion), findings that type in one after another (`useTypedFindings`, full text for screen readers, instant under reduced motion), the decorative Researcher, the picker's inert product preview (`AppPreview`), the reveal emblem (`ProductEmblem`, "Prepared preview · not run" when nothing ran). The intro's NitroStack customer logo reel is not ported.
+- [ ] Experience parts (v34 UI check, 2026-12-08): chat widgets (`Widgets.tsx`: calendar, confirmation dialog, appointment, cover cards, sourced policy information, enquiry panel), non-chat sandboxes (`sandbox.ts`), Technical view (`Inspector.tsx`), guided walkthrough (`guideFor` / `sandboxTour`), Playground, Replay and session video, "Ask about this solution" on the Why page (scripted, then M34). Outcome completion read from validated state only (`scenarioOf`, `outcomeOf`).
+- [ ] Workspace "Add client" (`clients/new`) (v34 UI check, 2026-12-08) runs the same journey without registration and makes one project per kept template, opening `projects/<id>/discover/client?welcome`.
+- [ ] Re-record the template walkthroughs (v34 UI check, 2026-12-08) when the demos change (`scripts/record-walkthroughs.mjs`, including extension clips such as `knowledge-data`); keep "Recorded simulation · sample data".
+
 ## Done when
 - [ ] e2e: website → findings → edit → experience to finish line → sign-in → Discovery with nothing re-asked; failed/unreadable site keeps the honest empty state.
 - [ ] Both viewports, axe clean, keyboard pass; the definition of done in 00-migration-rules.md §5 is met.

@@ -17,6 +17,8 @@
 - [ ] Rates (D23, answers [Q-V11](../v34/01-product-scope.md)): one WeKan AI Studios bill for hosting and AI usage; never name NitroStack or NitroCloud. Until the PM gives Studios' prices, today's figures are Studios rates labelled illustrative (not "published"), with their "checked on" date. Remove Earnings' three NitroStack mentions (TD-D5).
 - [ ] CEO preview for Pablo (D24), once Discovery and Proposal work end to end: a separate preview deployment (own env: `PREVIEW_EMAILS`, `AI_ANON_ENABLED=1`, its own database, not production), a written 15-minute demo script through all four stages starting from a real WeKan client's website (one or two backup sites ready), a dry run, then the session with Pablo. State up front that deploy is simulated and labelled (Q-V7). Record his decision in the README.
 
+- [ ] Commercial defaults from Settings (v34 UI check, 2026-12-08): hourly rate, target setup and monthly margins, proposal validity (days); new estimates start from them, existing projects keep their own figures; blank = illustrative defaults.
+
 ## Done when
 - [ ] e2e: Path B journey with two projects, v1 → changes requested ("send into their Salesforce CRM", "a weekly report") → v2 from Economics; revision atomicity test (injected failure applies nothing).
 - [ ] Every figure in the brief equals `economics()`; the definition of done in 00-migration-rules.md §5 is met.

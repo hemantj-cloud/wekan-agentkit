@@ -27,7 +27,7 @@ The scope document describes the v34 prototype's product: who it's for, the publ
 | **Don't show NitroStack's customers as Studios customers** (§5). The v34 repo has `public/brand/nitrostack-customers/` | Don't copy those logos into agentkit or use them as social proof | M35 |
 | Prepared summaries (Star Health, fictional Medline) must be labelled as prepared (§2) | Star Health is a real company: stays out (migration rules §2). Use the prototype's **fictional Medline** scenario as the Path B sample, labelled "Sample business" (refines Q-V4) | M35 |
 | Custom connectors out of scope, only estimated at 16 build hours (§5) | Already in M36; keep it a line item, never a build | M36, M38 |
-| Settings: agency profile, branding, team, commercial defaults, notifications (§3) | Team stays out for now (Q-V6); the other four tabs in M39 | M39 |
+| Settings: agency profile, branding, team, commercial defaults, notifications (§3) | Team stays out for now (Q-V6); the other five tabs (Profile, Agency, Branding, Commercial defaults, Notifications) plus Security in M39 | M39 |
 
 ## 3. New open questions (gaps table, §6)
 
