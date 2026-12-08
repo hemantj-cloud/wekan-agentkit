@@ -39,7 +39,7 @@ Every milestone follows [00-migration-rules.md](00-migration-rules.md). Routes a
 
 ## Phase 2: workspace screens (after Phase 1 is live)
 
-Full write-up of what Phase 2 delivered, what stays simulated and what's open: [../phase2.md](../phase2.md).
+What Phase 2 delivered, what stays simulated and what's open: [M17](M17-closeout-and-phase3-readiness.md) (Phase 2 close-out) and the simulated-on-purpose list in [../tech-debt.md](../tech-debt.md) §S.
 
 | # | Milestone | Routes | Status |
 |---|---|---|---|
@@ -59,16 +59,17 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 
 | # | Milestone | Scope (roadmap workstream) | Status |
 |---|---|---|---|
-| M32 | [Domain re-sync to v34](M32-domain-resync-v34.md) | W1: port v34 domain modules and tests | Done locally 2026-12-08 on branch `m32-domain-resync`, waiting for review and CI |
-| M32b | [Design system v34](M32b-design-system-v34.md) | v34 `DESIGN.md`, tokens and shared primitives (`studio.css`, `v34.css`); added 2026-12-08 from the v34 UI check | Done locally 2026-12-08 (same working tree as M32), waiting for review and CI |
-| M33 | [Projects: schema, API, routes](M33-projects-schema-and-api.md) | W2: `work` → `projects`, proposals, decisions, revisions, rates | Done locally 2026-12-08 (branch `m33-projects`); production migration waits for the owner |
-| M34 | [LLM service](M34-llm-service.md) | W3: `ai/` service, spend caps, evaluation (absorbs M22's model plumbing) | Done locally 2026-12-08; evaluation passed on Claude Haiku 5.5 |
-| M35 | [Onboarding rebuild](M35-onboarding-v34.md) | W4: findings, picker, experience, Path A/B | Done locally 2026-12-08 |
-| M36 | [Discovery and scope](M36-discovery-and-scope.md) | W5 part 1 | Done locally 2026-12-08 |
-| M37 | [Economics, proposal, approval, revisions](M37-economics-proposal-revisions.md) | W5 part 2 (supersedes most of M31) | Done locally 2026-12-08 (CEO session pending) |
-| M38 | [Implementation](M38-implementation-v34.md) | W6: setup, build, review, production gate | Done locally 2026-12-08 (real MCP verification waits for M19) |
-| M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Done locally |
-| M40 | [v34 verification and release](M40-v34-verification-and-release.md) | W12: roadmap §8 scenarios, release | Not started |
+| M32 | [Domain re-sync to v34](M32-domain-resync-v34.md) | W1: port v34 domain modules and tests | Done (merged in PR #1, live 2026-12-08) |
+| M32b | [Design system v34](M32b-design-system-v34.md) | v34 `DESIGN.md`, tokens and shared primitives (`studio.css`, `v34.css`); added 2026-12-08 from the v34 UI check | Done (merged in PR #1, live 2026-12-08) |
+| M33 | [Projects: schema, API, routes](M33-projects-schema-and-api.md) | W2: `work` → `projects`, proposals, decisions, revisions, rates | Done (merged in PR #1; production migrations 0002–0005 applied 2026-12-08) |
+| M34 | [LLM service](M34-llm-service.md) | W3: `ai/` service, spend caps, evaluation (absorbs M22's model plumbing) | Done (merged in PR #1; evaluation passed on Claude Haiku 5.5; only website findings are wired, see M34) |
+| M35 | [Onboarding rebuild](M35-onboarding-v34.md) | W4: findings, picker, experience, Path A/B | Done (merged in PR #1, live 2026-12-08) |
+| M36 | [Discovery and scope](M36-discovery-and-scope.md) | W5 part 1 | Done (merged in PR #1, live 2026-12-08) |
+| M37 | [Economics, proposal, approval, revisions](M37-economics-proposal-revisions.md) | W5 part 2 (supersedes most of M31) | Done (merged in PR #1, live 2026-12-08; CEO session dropped, D31) |
+| M38 | [Implementation](M38-implementation-v34.md) | W6: setup, build, review, production gate | Done (merged in PR #1, live 2026-12-08; real MCP verification waits for M19) |
+| M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Done (merged in PR #1, live 2026-12-08) |
+| M40 | [v34 verification and release](M40-v34-verification-and-release.md) | W12: roadmap §8 scenarios, release | In progress: released 2026-12-08; 3 v34 journeys partly covered (31–33) |
+| M41 | [Close the review-pack gaps](M41-review-gaps.md) | Gaps from [../PM-REVIEW.md](../PM-REVIEW.md) §6–§8: fix now, after the PM's answers, or inside the D26 catalogue | In progress: Phase A (2026-12-09, branch `m41-review-gaps`) |
 
 ## Phase 2b: the Templates Agency Kit catalogue (D26; replaces the seven templates; M27–M30 below are void)
 

@@ -11,7 +11,7 @@ Migrate `work` → `projects` in place (each `work` row already is one template 
 - [x] Drop `work_client_template_idx` (partial approval can create a second project for the same client and template); keep the rule in the domain. *(Replaced by a plain `work_client_idx`; `createProject` reopens the existing project for a client and template.)*
 - [x] Routes `projects/:id/*` with `legacyPhase`-style redirects from `/solutions/:workId/*`; every new route scoped through `requireWorkspace`/`mutate()` with cross-workspace 404 tests. *(API: `GET/PATCH/DELETE /api/projects/:id`, `POST /api/projects`, cross-workspace 404 on every verb. Frontend: `/projects/:id/:phase/:step` with v34's shell and `legacyPhase` mapping. `/solutions/:workId/*` keeps the v18 solution view until M38 rebuilds Implementation, then redirects (M33-2); project steps not yet rebuilt link to it.)*
 - [x] Update `02-api-contract.md` and `01-route-map.md`.
-- [ ] Production: Neon branch backup, dry run against a copy, verify script, then migrate (M19 pattern). **Owner go-ahead required.** *(Ready: `npm run db:migrate -- --prod` (applies C1's 0002 too), then `scripts/backfill-projects.ts --prod --dry-run`, then without `--dry-run`; it prints the solutions still without a stored project (expect 0). Reads already show every solution as a project, so the backfill only completes the table. Listed under the owner's actions in the README.)*
+- [x] Production: Neon branch backup, dry run against a copy, verify script, then migrate (M19 pattern). **Owner go-ahead required.** **Done 2026-12-08** (owner go-ahead; `pg_dump` backup, 0002–0005 applied, backfill 1 project, 0 left; see the M40 session log). *(Was ready: `npm run db:migrate -- --prod` (applies C1's 0002 too), then `scripts/backfill-projects.ts --prod --dry-run`, then without `--dry-run`; it prints the solutions still without a stored project (expect 0). Reads already show every solution as a project, so the backfill only completes the table. Listed under the owner's actions in the README.)*
 
 - [x] Workspace pages needed by the new routes (v34 UI check, 2026-12-08): Projects list, New project (`projects/new`, with `?template=` and `?first` for Path B). *(`screens/workspace/Projects.tsx`: v34's list (search, stage filter, archived) and New project (existing or new client, `?template=`, `?client=`, `?first`); no Fill demo data. Sidebar gains Projects.)*
 
@@ -32,7 +32,7 @@ Paste-ready Slack question for the PM (Dutta):
 
 ## Done when
 - [x] Existing work rows open as projects; every new route has a cross-workspace 404 test. *(Backend `test/projects.test.ts`, 8 tests.)*
-- [ ] Production migrated and verified; the definition of done in 00-migration-rules.md §5 is met.
+- [x] Production migrated and verified; the definition of done in 00-migration-rules.md §5 is met. *(2026-12-08, M40: migrations applied, production e2e 45/45.)*
 
 ## Session log
 | Date | Done | Next |

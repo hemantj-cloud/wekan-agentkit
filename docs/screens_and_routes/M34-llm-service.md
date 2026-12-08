@@ -6,6 +6,8 @@
 
 One backend `ai/` service. **The LLM proposes, the domain decides**: every output is a schema-validated input to an `@agentkit/domain` function. Never used for economics, test verdicts, deploy gating, approval state, authorisation, billing or access.
 
+> **What the product uses today (2026-12-09, M41 A4):** only website interpretation (`ai/interpret.ts`, findings on both site reads, signed-in users) is used by the product. The six other tasks in `ai/tasks.ts` (ranking, requirements, configuration, scope wording, revision analysis, proposal intro) are built and tested (`backend/test/ai.test.ts`) but no screen or route calls them: Discovery stays rule-based (M36-3) until the PM answers question Q6 in [../PM-REVIEW.md](../PM-REVIEW.md) §6 (M41 Phase B1). The demo conversation task wasn't built (M34-2). Where the task list below says the others "are called by M35–M37 screens", read "were planned for".
+
 ## Tasks
 - [x] Provider adapter (OpenRouter, key from M17 A2); per-task prompt templates; zod output schemas. *(`backend/src/ai/provider.ts` (JSON mode, usage with cost, reasoning off for these short tasks), `tasks.ts`.)*
 - [x] `ai_calls` table (workspace, task, model, input hash, tokens, cost, validity, latency). *(Migration `0004_ai_usage`: also `ai_cache` (public text only) and `ai_alerts`.)*
@@ -26,7 +28,7 @@ One backend `ai/` service. **The LLM proposes, the domain decides**: every outpu
 | M34-2 | Live demo conversation (D19 hybrid, D24 preview) | Built with the experience in M35, behind the same service and caps | It runs on the sandbox's validated state, which M35 brings to the server |
 | M34-3 | Anonymous caps | 3 model calls per session, 20 per IP a day, $5 a day for all anonymous use, all env-configurable | Q-V3's figures; the measured cost per homepage is ~$0.0003, so $5 covers ~15,000 reads |
 | M34-4 | Switch the model on before sign-in now that the evaluation passed? | No: `AI_EVAL_PASSED=1` and `AI_ANON_ENABLED=1` stay the owner's switch; production refuses the second without the first | Q-V3 says after the evaluation; it's a cost decision |
-| M34-5 | AI-written findings in the UI | Marked `by: 'ai'` with their quote; screens label them "Summarised by AI from the homepage" (M35) | Honesty labels: AI suggestions are labelled |
+| M34-5 | AI-written findings in the UI | Marked `by: 'ai'` with their quote; screens label them "Summarised by AI from the homepage" (M35) | Honesty labels: AI suggestions are labelled. *(Screens didn't read `by` until M41 A1 (2026-12-09), which added the label in onboarding, Discovery and Why this solution.)* |
 
 Paste-ready Slack question for the PM (Dutta):
 

@@ -75,7 +75,7 @@ WeKan AI Studios helps an agency find which AI solution to sell each client, dem
 - **Workspace:** Home · Clients · Projects · Templates · Billing · Settings (rebuilt in M39).
 - **LLM layer (M34, D19):** it only proposes; every rule and number comes from `packages/domain`.
 
-**Where the code is (2026-12-08):** `packages/domain` follows v34 since M32. The screens are still v18 (onboarding → opportunities → seven-stage solution stepper, "Client said yes: start building", no proposals) until M33–M39 rebuild them; the v18 rules they call live in `packages/domain/src/v18.ts` under their own names (`saveDraftToWork`, `workStageFor`, `workNextStep`, `workStageLabel`, …). New screens use the v34 names (`saveDraft`, `stageFor`, `nextStep`, `stageLabel`), never `v18.ts` (TD-V1).
+**Where the code is (2026-12-09):** `packages/domain` follows v34 since M32, and the screens are v34 since M33–M39 (live since 2026-12-08): onboarding, Discover, Sell, Deliver, Solution, Live and RevisionPage in `frontend/src/v34/`, the workspace pages in `frontend/src/screens/workspace/`, the project shell in `frontend/src/screens/project/Project.tsx`. Only `screens/workspace/Templates.tsx` and `app/SharePage.tsx` still use the v18-era demo (`screens/Demo.tsx`) and v18 helpers (`demoClientForV18`), plus the client detail page in `screens/workspace/Clients.tsx` through the v18 `screens/Opportunity.tsx`. They move to v34's `Experience`, and `packages/domain/src/v18.ts` is deleted, in M41 Phase C, inside the D26 catalogue milestone. New code uses the v34 names (`saveDraft`, `stageFor`, `nextStep`, `stageLabel`), never `v18.ts` (TD-V1).
 
 ### Domain modules (`packages/domain/src`)
 
