@@ -9,7 +9,8 @@
 ## Tasks
 - [ ] Economics moved into the project (`economics()`, `Earnings`); published rates from the versioned `rates` table; extras off by default; never LLM.
 - [ ] Proposal versions: walkthrough, interactive experience link, solution brief (Markdown + PDF, `brief.ts`), estimate; regenerate in place before sharing, a new version after; `changedAssets`. Client view never shows cost or margin.
-- [ ] Client-facing resources: share page + version-scoped interactive experience; client branding only (D16).
+- [ ] Client-facing resources: share page + version-scoped interactive experience; client branding only in the demo (D16).
+- [ ] The agency's name (from Settings → Branding) on the proposal document and share page header (D28, 2026-12-08).
 - [ ] Decisions (append-only): approved, approved in part (approved part = new version, rest = its own project), changes requested, postponed, declined (hold, or delete with typed confirmation, not while live); evidence and follow-up date. Replaces "Client said yes".
 - [ ] Revisions (`revision.ts`): describe → clarify → before/after → one atomic `mutate()` write → guided review Solution → Scope → Economics → Proposal; implementation locked until the new version is approved; anything live keeps serving.
 - [ ] Asset rendering ([Q-V9](../v34/00-scope-change.md), decided): brief as Markdown plus a browser-made PDF (print stylesheet on the same template); walkthrough stays a recorded video; each version's assets frozen once shared. Server-side PDF/video only if clients need it later.
