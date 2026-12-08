@@ -69,7 +69,7 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M39 | [Operations and Update solution](M39-operations-v34.md) | W7: eight Live views, navigation, Settings, Help | Not started |
 | M40 | [v34 verification and release](M40-v34-verification-and-release.md) | W12: roadmap §8 scenarios, release | Not started |
 
-## Phase 2b: more opportunities from the Agency Templates PDF (paused until after M32, D20)
+## Phase 2b: more opportunities from the Agency Templates PDF (paused until after M32, D20; the PM's product scope says seven templates, Q-V10)
 
 **Paused 2026-12-08:** to be re-planned on the v34 catalogue after M32, so templates aren't built twice. Decided by the owner on 2026-12-08 ([v34 plan §7](../v34/00-scope-change.md)).
 

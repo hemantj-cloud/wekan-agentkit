@@ -13,6 +13,7 @@
 - [ ] Test suite unchanged (fingerprint-bound, critical tests gate deploy).
 - [ ] Review step recorded per fingerprint.
 - [ ] Production gate: critical tests **and** approval of the current proposal version; staleness on scope or price change.
+- [ ] Post-deploy verification against the real MCP endpoint once M19 lands (health, tool list, one scenario), recorded by `verifyRelease()` ([core flow Q5](../v34/02-core-flow-answers.md)).
 
 ## Done when
 - [ ] Production deploy refused without an approved current version (backend test); Dev/Staging allowed.

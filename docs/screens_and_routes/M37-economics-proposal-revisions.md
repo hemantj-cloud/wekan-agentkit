@@ -13,6 +13,8 @@
 - [ ] Decisions (append-only): approved, approved in part (approved part = new version, rest = its own project), changes requested, postponed, declined (hold, or delete with typed confirmation, not while live); evidence and follow-up date. Replaces "Client said yes".
 - [ ] Revisions (`revision.ts`): describe → clarify → before/after → one atomic `mutate()` write → guided review Solution → Scope → Economics → Proposal; implementation locked until the new version is approved; anything live keeps serving.
 - [ ] Asset rendering ([Q-V9](../v34/00-scope-change.md), decided): brief as Markdown plus a browser-made PDF (print stylesheet on the same template); walkthrough stays a recorded video; each version's assets frozen once shared. Server-side PDF/video only if clients need it later.
+- [ ] Out of scope (product scope §5): Studios never emails or messages the client, no contracts, e-signature, CRM, payments, client portal or client-side approval. Assets are shared by link or download.
+- [ ] Hosting rates: per-app pricing with its "checked on" date; assistance rates labelled illustrative until published ([Q-V11](../v34/01-product-scope.md)).
 
 ## Done when
 - [ ] e2e: Path B journey with two projects, v1 → changes requested ("send into their Salesforce CRM", "a weekly report") → v2 from Economics; revision atomicity test (injected failure applies nothing).

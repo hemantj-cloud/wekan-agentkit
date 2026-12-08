@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studios core flow</title>
+<meta name="claude:search" content="A one-page swimlane of the WeKan AI Studios core flow for engineers: five lanes (agency, client, domain, LLM, NitroStack) across onboarding, discovery, proposal, implementation and operations, with the gates that hold the flow together. Below it, a split between the product rules that stay fixed and the choices left to engineering, and questions to answer back. Like a service blueprint or responsibility map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: engineering datasheet, calm and exact; a briefing, not a spec.
+   IDEA: a service blueprint pinned to a wall: lanes of responsibility, gates as checkpoints.
+   PICTURE: the swimlane itself, five lanes by five stages, gate markers between stages.
+   COLOUR and TYPE: cobalt title strip, white, black, pale cobalt zones; Space Grotesk + Inter.
+   LAYOUT: title strip, swimlane first, then fixed vs your call, then questions back. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--mute:light-dark(#4a5266,#9aa3ba);
+--line:light-dark(#d6dcec,#232a40);--zone:light-dark(#eef2ff,#121933);--cobalt:#1240e0;--cobalt-ink:light-dark(#1240e0,#7d9bff);
+--gate:light-dark(#0b0d12,#e9ecf5);--target:light-dark(#f6f7fb,#0f1322)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.strip{background:var(--cobalt);color:#fff;padding:28px max(5vw,16px) 26px}
+.strip h1{font-size:clamp(28px,4vw,44px);max-width:22ch}
+.strip p{margin:10px 0 0;max-width:68ch;color:#dfe6ff}
+.strip a{color:#fff}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h2{font-size:26px;margin-bottom:6px}
+.lede{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.lane{display:grid;grid-template-columns:150px repeat(5,minmax(170px,1fr));min-width:1020px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.lane>div{padding:10px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.lane>div:nth-child(6n){border-right:0}
+.hd{background:var(--zone);font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:15px!important}
+.hd small{display:block;font-family:Inter,sans-serif;font-weight:400;color:var(--mute);font-size:13px}
+.who{font-weight:600;background:var(--zone)}
+.who small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:2px}
+.t{background:var(--target)}
+.t .who,.lane .who.t{background:var(--zone)}
+.na{color:var(--mute)}
+.gates{display:grid;grid-template-columns:150px repeat(5,minmax(170px,1fr));min-width:1020px;margin-top:10px}
+.g{font-size:13px;line-height:1.4;padding:8px 10px 8px 30px;position:relative;border-left:2px solid var(--gate);margin-right:10px}
+.g::before{content:"";position:absolute;left:10px;top:12px;width:9px;height:9px;background:var(--gate);transform:rotate(45deg)}
+.g b{display:block;font-size:13px}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:13px;color:var(--mute)}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid var(--line)}
+.key .k1::before{background:var(--bg)}.key .k2::before{background:var(--target)}
+.key .k3::before{background:var(--gate);transform:rotate(45deg) scale(.75);border:0}
+.loop{margin-top:16px;padding:12px 14px;border:1px dashed var(--cobalt-ink);border-radius:6px;font-size:14px;max-width:900px}
+.loop b{color:var(--cobalt-ink)}
+.zone{background:var(--zone)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:18px 20px}
+.box h3{font-size:19px;margin-bottom:4px}
+.box p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.box ul{margin:0;padding-left:18px}.box li{margin:6px 0;font-size:15px}
+.box code{font-size:13px;background:var(--zone);padding:1px 4px;border-radius:3px}
+ol.q{padding-left:22px;max-width:80ch}ol.q li{margin:10px 0}
+ol.q li span{display:block;color:var(--mute);font-size:14px}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px;margin-top:24px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lane,.gates{min-width:900px;grid-template-columns:110px repeat(5,minmax(150px,1fr))}}
+</style>
+</head>
+<body>
+<header class="strip">
+  <h1>Studios core flow: who does what, and what must hold</h1>
+  <p>One page to sit beside the Product Scope and the Technical Assessment. It shows the core flow only, not the UI or the finer features. The lanes say who acts at each stage. The gates are the few rules the whole product depends on. Everything else is open to engineering judgment.</p>
+</header>
+
+<section class="band">
+<div class="wrap">
+  <h2>The flow in five lanes</h2>
+  <p class="lede">Read across for one actor’s journey and down for what happens at a stage. Shaded lanes are the target architecture: the v34 prototype simulates them with scripts, and that is how they are labelled.</p>
+  <div class="scroll" role="region" aria-label="Swimlane, scrolls sideways" tabindex="0">
+    <div class="lane" id="lane"></div>
+    <div class="gates" id="gates"></div>
+  </div>
+  <div class="key"><span class="k1">In the prototype today (simulated where it touches the outside world)</span><span class="k2">Target: not built in the prototype</span><span class="k3">Gate: the flow cannot pass until this holds</span></div>
+  <p class="loop"><b>The change loop.</b> In Operations, or at any point after approval, a change request reopens Proposal. The domain classifies it (for example a new integration, a data source, a deliverable or a commercial-only change) and applies it in one write. A guided review follows: Solution → Scope → Economics → Proposal. A new, unshared proposal version is generated from Economics. Implementation stays locked until the client approves that version.</p>
+</div>
+</section>
+
+<section class="band zone">
+<div class="wrap">
+  <h2>Fixed, and your call</h2>
+  <p class="lede">The left column is the product. The right column is engineering’s to decide, and different choices from the prototype’s are expected there. The prototype shows one way to do things, not the only way.</p>
+  <div class="cols">
+    <div class="box">
+      <h3>Fixed: product rules</h3>
+      <p>Keep these however the code is shaped.</p>
+      <ul id="fixed"></ul>
+    </div>
+    <div class="box">
+      <h3>Your call: implementation</h3>
+      <p>Choose freely, and write down why, so the reasoning can be reviewed.</p>
+      <ul id="open"></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>Questions to answer back</h2>
+  <p class="lede">These have no single right answer. Answering them in your own words will show where the plans already line up and where the scope needs refining.</p>
+  <ol class="q" id="q"></ol>
+  <p class="foot">The gates come from the v34 prototype’s domain modules: <code>model.ts</code> (approved, agreementStale, deployable, verified, liveRelease), <code>Deliver.tsx</code> (the Production block), <code>Discover.tsx</code> (the read-to-end check before Confirm scope) and <code>revision.ts</code>. The NitroStack lane follows NitroCloud’s public documentation as of December 2026. The LLM lane is a recommendation, not a decision.</p>
+</div>
+</section>
+
+<script>
+{
+const stages=[
+ ['Onboarding','public, before sign-in'],
+ ['Discovery','client, questions, understanding, solution, scope'],
+ ['Proposal','economics, proposal, client approval'],
+ ['Implementation','setup, build, test, review, deploy, verify'],
+ ['Operations','health, usage, versions, changes']];
+const lanes=[
+ {who:'Agency user',sub:'the person using Studios',cells:[
+  'Enters a client’s website, picks one opportunity and tries it in the sandbox. Signs in to keep it.',
+  'Corrects the findings, answers the open questions, picks one solution per project and confirms the scope.',
+  'Reviews the economics, prepares the four assets (video, interactive experience, brief, estimate) and records the client’s decision.',
+  'Requests access, builds, runs the tests, reviews and deploys to Development, Staging, then Production.',
+  'Watches health and usage, and starts a revision when the client asks for a change.']},
+ {who:'Client',sub:'offline: the app sends nothing to them',cells:[
+  '<span class="na">Not involved. Only their public homepage is read.</span>',
+  'Answers questions through the agency.',
+  'Approves, approves part, asks for changes, declines or postpones. The agency records the decision.',
+  'Grants data access, through simulated OAuth or a “request from the client” message. The app never asks for real credentials.',
+  'Asks for changes.']},
+ {who:'Studios domain',sub:'decides: the rules live here',cells:[
+  'Reads the site through an SSRF-guarded reader, ranks the templates deterministically and detects success from validated sandbox state.',
+  'Fingerprints the scope, checks feasibility and overlaps, and never preselects extras.',
+  'Computes economics, versions proposals and marks an approval stale when the scope or prices change.',
+  'Runs the build steps and the critical tests, and keeps a deploy state machine for each environment.',
+  'Verifies releases, tracks health, and counts only verified Production releases in billing.']},
+ {t:1,who:'LLM',sub:'proposes; target',cells:[
+  'Summarises the site into findings. The domain validates them before they are shown.',
+  'Suggests answers and scope wording. The agency accepts them, and the domain checks them.',
+  'Drafts the brief’s text. Prices and totals stay with the domain.',
+  'Runs inside the deployed assistant as its runtime model.',
+  'Could classify change requests, which the prototype does with rules in <code>revision.ts</code>.']},
+ {t:1,who:'NitroStack',sub:'runs; target',cells:[
+  '<span class="na">Not involved.</span>',
+  '<span class="na">Not involved.</span>',
+  'Its published plan rates can feed the estimate. Everything else stays labelled illustrative.',
+  'Hosts the solution as an MCP server. Deploys run through the dashboard, by Git or ZIP. No deploy API is documented.',
+  'Shows runtime metrics in its dashboard, with export. Organisations are capped at 10 apps by default.']}];
+const gates=[
+ ['Saved','A signed-in agency user owns the project. The sample client saves nothing.'],
+ ['Scope confirmed','The whole scope was shown. The confirmation resets if the scope changes.'],
+ ['Current approval','The recorded decision matches today’s scope fingerprint and today’s setup and monthly prices.'],
+ ['Deployable, then verified','Every critical test passes. Production also needs the current approval. Development and Staging stay open.'],
+ ['Counts in billing','Only a verified release live in Production counts.']];
+const esc=s=>s;
+let h='<div class="hd">Lane</div>'+stages.map(s=>`<div class="hd">${s[0]}<small>${s[1]}</small></div>`).join('');
+for(const l of lanes){h+=`<div class="who">${l.who}<small>${l.sub}</small></div>`+l.cells.map(c=>`<div class="${l.t?'t':''}">${esc(c)}</div>`).join('')}
+document.getElementById('lane').innerHTML=h;
+document.getElementById('gates').innerHTML='<div class="g" style="border:0;padding-left:0"><b>Gates</b></div>'+gates.map(g=>`<div class="g"><b>${g[0]}</b>${g[1]}</div>`).join('');
+const fixed=[
+ 'One solution per project, and any number of projects per client.',
+ 'The domain computes the rules: pricing, scope, staleness, test gating and verification. Screens and the LLM never duplicate them.',
+ 'An approval is tied to one proposal version, its scope fingerprint and its prices. Changing any of them makes it stale.',
+ 'Critical tests must pass before any deploy. Production also needs the client’s current approval.',
+ 'Only a verified release live in Production counts in billing, health and maintenance.',
+ 'A change runs through a revision and a new proposal version. Implementation stays locked until that version is approved.',
+ 'Estimated, sample and production data stay separate and labelled. Simulated things are never presented as real.',
+ 'Nothing is sent to the client from the app, and the app never asks for real credentials.'];
+const open=[
+ 'The framework, routing and state management, and how the screens are composed.',
+ 'The data model: keeping <code>work</code> with jsonb, or moving to a <code>projects</code> table.',
+ 'Where the domain runs: a shared package, the backend only, or both.',
+ 'How the LLM is orchestrated: the provider, the prompts, structured outputs and retries.',
+ 'The deploy mechanism behind NitroCloud: Git, ZIP or a future API, and job queues.',
+ 'The test stack, CI shape and environments.',
+ 'Caching, rate limits and observability.',
+ 'Anything the prototype does in the browser that belongs on a server.'];
+document.getElementById('fixed').innerHTML=fixed.map(x=>`<li>${x}</li>`).join('');
+document.getElementById('open').innerHTML=open.map(x=>`<li>${x}</li>`).join('');
+const q=[
+ ['Which of the five gates exist in your build today, and where is each one enforced?','Name the function or table. If a gate lives only in the UI, say so.'],
+ ['What exactly makes an approval stale in your model?','The prototype compares a scope fingerprint and rounded setup and monthly prices.'],
+ ['Which LLM outputs do you persist, and what validates them before the domain uses them?','This is the line between “proposes” and “decides”.'],
+ ['How does a tested build get to NitroCloud without a documented deploy API?','Git push to a repo the GitHub App watches, a ZIP upload, or something else?'],
+ ['What evidence marks a release verified, and who or what records it?',''],
+ ['How do sample, demo and real client data stay apart in storage?','The prototype uses three separate local scopes.'],
+ ['Where has your plan already diverged from the prototype, and why?','Those differences are welcome. Writing them down lets the scope follow the better choice.']];
+document.getElementById('q').innerHTML=q.map(x=>`<li><b>${x[0]}</b>${x[1]?`<span>${x[1]}</span>`:''}</li>`).join('');
+}
+</script>
+</body>
+</html>
