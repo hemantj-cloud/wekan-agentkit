@@ -7,29 +7,37 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import * as k from '../src';
-import { insurerRead } from './fixtures';
 
 const t = id => k.templateById(id);
-const insurer = () => k.demoClientFor({ ...k.blankClient(), name: 'Harbourline Health', website: 'harbourline.example', site: insurerRead() });
 const general = { name: 'Lakeshore', host: 'lakeshore.example', kind: 'general' };
 const step = (ctx, d, s) => ({ ...d, chat: k.act(ctx, d.chat, { action: s.action, label: s.label }) });
 
 describe('outcomeOf and artifactRan', () => {
-  test('a confirmed booking is an outcome and an artifact; the enquiry alone is not an outcome', () => {
-    const tpl = t('leads');
-    const x = { t: tpl, client: insurer(), caps: k.defaultCapabilities(tpl), approval: true };
+  test('an approved change is an outcome; a change waiting on its approval card is not', () => {
+    const tpl = t('servicing-desk');
+    const x = { t: tpl, client: general, caps: k.defaultCapabilities(tpl), approval: true };
     const ctx = { ...x, assistantName: 'A' };
-    const guide = k.guideFor(ctx);
-    let d = step(ctx, k.fresh(x, 'A'), guide[0]);
-    assert.equal(k.outcomeOf(tpl, x.caps, d, x.client), undefined, 'the enquiry is not a finish line');
-    d = step(ctx, d, { action: 'ins:book', label: 'Talk to an advisor' });
-    d = step(ctx, d, { action: 'slot:0', label: 'Pick' });
-    assert.equal(k.outcomeOf(tpl, x.caps, d, x.client), undefined, 'a time waiting for confirmation is not an outcome');
-    d = step(ctx, d, { action: 'confirm:booking', label: 'Confirm' });
+    let d = step(ctx, k.fresh(x, 'A'), { action: 'moved', label: 'Maria Lopez moved' });
+    assert.equal(k.outcomeOf(tpl, x.caps, d, x.client), undefined, 'a question about which customer is not a finish line');
+    d = step(ctx, d, { action: 'pick:1', label: 'Maria Lopez' });
+    assert.equal(k.outcomeOf(tpl, x.caps, d, x.client), undefined, 'an endorsement waiting for the licensed agent is not an outcome');
+    d = step(ctx, d, { action: 'confirm:endorse', label: 'Approve' });
     const o = k.outcomeOf(tpl, x.caps, d, x.client);
-    assert.equal(o?.label, 'Consultation booked');
+    assert.equal(o?.label, 'Endorsement submitted');
     assert.ok(o.traces.length > 0, 'the outcome carries the traces that made it');
     assert.equal(k.artifactRan(x, d), true);
+  });
+
+  test('a rejected approval and a failed approval leave no outcome', () => {
+    const tpl = t('approved-actions');
+    const x = { t: tpl, client: general, caps: k.defaultCapabilities(tpl), approval: true };
+    const ctx = { ...x, assistantName: 'A' };
+    let d = step(ctx, k.fresh(x, 'A'), { action: 'change', label: 'Move the delivery' });
+    const rejected = step(ctx, d, { action: 'cancel:change', label: 'Reject' });
+    assert.equal(k.outcomeOf(tpl, x.caps, rejected, general), undefined);
+    const failed = { ...d, chat: k.act(ctx, d.chat, { action: 'confirm:change', label: 'Approve' }, { fail: true }) };
+    assert.equal(k.outcomeOf(tpl, x.caps, failed, general), undefined, 'a failed execution commits nothing');
+    assert.ok(failed.chat.memory['pending:change'], 'the approval still stands after a failure');
   });
 
   test('nothing run means no outcome and an empty, unrun artifact, for every template', () => {
@@ -42,14 +50,16 @@ describe('outcomeOf and artifactRan', () => {
     }
   });
 
-  test('a non-chat walkthrough reaches an outcome only once its scenario completes, and the artifact follows the run', () => {
-    for (const tpl of k.templates.filter(x => k.playgroundKind(x) !== 'chat')) {
+  test('every template’s guided walkthrough reaches its main finish line', () => {
+    for (const tpl of k.templates) {
       const x = { t: tpl, client: general, caps: k.defaultCapabilities(tpl), approval: true };
+      const ctx = { ...x, assistantName: 'A' };
       let d = k.fresh(x, 'A');
-      for (const s of k.sandboxTour(x)) d = s.apply(d);
-      const o = k.outcomeOf(tpl, x.caps, d, general);
-      assert.equal(Boolean(o), k.scenarioOf(x, d).complete, tpl.id + ': outcome iff the scenario is complete');
-      assert.equal(k.artifactRan(x, d), true, tpl.id + ' produced its artifact');
+      for (const g of k.guideFor(ctx)) d = step(ctx, d, g);
+      const sc = k.scenarioOf(x, d);
+      assert.equal(sc.reached?.id, sc.finish[0].id, tpl.id + ' reaches ' + sc.finish[0].label);
+      assert.ok(k.outcomeOf(tpl, x.caps, d, general), tpl.id + ' has an outcome');
+      assert.equal(k.artifactRan(x, d), true, tpl.id);
     }
   });
 });
@@ -62,49 +72,27 @@ describe('tracesOf and heroOf', () => {
       assert.equal(k.heroOf(k.fresh(x, 'A')), undefined, tpl.id);
     }
     assert.deepEqual(k.tracesOf(undefined), []);
-    const x = { t: t('requests'), client: general, caps: k.defaultCapabilities(t('requests')), approval: true };
-    const failed = { ...k.fresh(x, 'A'), requestRun: k.submitRequest(x, k.requestDefaults(), { fail: true }) };
+    const tpl = t('operations-desk');
+    const ctx = { t: tpl, client: general, caps: k.defaultCapabilities(tpl), approval: true, assistantName: 'A' };
+    const failed = { kind: 'chat', chat: k.act(ctx, k.startDemo(ctx), { action: 'picture', label: 'Picture' }, { fail: true }) };
     assert.equal(k.heroOf(failed), undefined);
   });
 
-  test('approval runs are listed oldest first, and an approved request is the hero', () => {
-    const x = { t: t('requests'), client: general, caps: k.defaultCapabilities(t('requests')), approval: true };
+  test('runs are listed oldest first, and the last successful one is the hero', () => {
+    const tpl = t('quote-desk');
+    const x = { t: tpl, client: general, caps: k.defaultCapabilities(tpl), approval: true };
+    const ctx = { ...x, assistantName: 'A' };
     let d = k.fresh(x, 'A');
-    for (const s of k.sandboxTour(x)) d = s.apply(d);
+    for (const g of k.guideFor(ctx)) d = step(ctx, d, g);
     const ids = k.tracesOf(d).map(tr => tr.id);
     assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
-    assert.match(k.heroOf(d).label, /^Request approved/);
+    assert.equal(k.heroOf(d).label, 'Result card');
   });
 });
 
 describe('archetypeOf', () => {
-  test('each template maps to one business object; extensions change it only where they change the object', () => {
-    assert.equal(k.archetypeOf(t('leads'), ['book']), 'consult');
-    assert.equal(k.archetypeOf(t('leads'), []), 'profile');
-    assert.equal(k.archetypeOf(t('requests'), ['quote']), 'quote');
-    assert.equal(k.archetypeOf(t('requests'), []), 'approval');
-    assert.deepEqual(['knowledge', 'shopify', 'reactivation', 'briefing', 'onboarding'].map(id => k.archetypeOf(t(id), [])), ['knowledge', 'shop', 'outreach', 'briefing', 'document']);
-  });
-});
-
-describe('summaryOf', () => {
-  test('a structured enquiry reads as one line of labels, leaving out hidden and empty fields', () => {
-    const tpl = t('leads');
-    const ctx = { t: tpl, client: insurer(), caps: k.defaultCapabilities(tpl), assistantName: 'A', approval: true };
-    const fields = k.enquiryForm(ctx);
-    const values = Object.fromEntries(fields.map(f => [f.id, f.value]));
-    const line = k.summaryOf(fields, values);
-    assert.ok(line.length > 0 && !line.includes(' ·  · '));
-    const first = fields.find(f => f.type !== 'stepper' && f.options.length);
-    assert.ok(line.includes(first.options.find(o => o.value === values[first.id])?.label ?? values[first.id]), 'values read as their labels');
-    const hidden = fields.find(f => f.when);
-    if (hidden) {
-      const other = Object.fromEntries(fields.map(f => [f.id, f.value]));
-      other[hidden.when.field] = '__none__';
-      other[hidden.id] = hidden.options[0]?.value ?? '';
-      const label = hidden.options[0]?.label;
-      if (label) assert.ok(!k.summaryOf(fields, other).split(' · ').includes(label), 'a field hidden by an earlier answer is left out');
-    }
+  test('each template maps to one business object', () => {
+    assert.deepEqual(k.templates.map(x => k.archetypeOf(x, [])), ['briefing', 'knowledge', 'approval', 'profile', 'knowledge', 'approval', 'document', 'profile', 'quote', 'document']);
   });
 });
 
@@ -126,13 +114,11 @@ describe('requestOf and responseOf', () => {
 });
 
 describe('nameOf', () => {
-  test('a solution is named by its template, reframed by its extensions', () => {
+  test('a solution is named by its template', () => {
     const s = k.emptyWorkspace();
     const c = k.upsertClient(s, { ...k.blankClient(), name: 'Lakeshore', website: 'lakeshore.example' });
-    const w = k.startWork(s, c.id, t('requests'));
-    assert.equal(k.nameOf(w), 'Request & Approval Desk');
-    w.config.capabilities = [...w.config.capabilities, 'quote'];
-    assert.equal(k.nameOf(w), 'Quote & Proposal Desk');
+    const w = k.startWork(s, c.id, t('quote-desk'));
+    assert.equal(k.nameOf(w), 'Quote and Proposal Desk');
   });
 });
 
@@ -182,16 +168,5 @@ describe('v34 record schemas', () => {
     assert.ok(k.RecordDecisionRequest.safeParse({ status: 'postponed', followUp: '2027-01-15' }).success);
     assert.ok(!k.RecordDecisionRequest.safeParse({ status: 'awaiting' }).success);
     assert.ok(!k.RecordDecisionRequest.safeParse({ status: 'postponed', followUp: 'next week' }).success);
-  });
-});
-
-describe('v18 screens until M35', () => {
-  test('insurers run the general demo scripts on the v18 chat, which has no widgets for the insurance desk', async () => {
-    const { insurerRead } = await import('./fixtures');
-    const c = { ...k.blankClient(), name: 'Harbourline Health', website: 'harbourline.example', site: insurerRead() };
-    assert.equal(k.demoClientFor(c).kind, 'insurance');
-    assert.equal(k.demoClientForV18(c).kind, 'general');
-    const other = { ...k.blankClient(), name: 'Maple', website: 'mapleandmain.example' };
-    assert.deepEqual(k.demoClientForV18(other), k.demoClientFor(other));
   });
 });

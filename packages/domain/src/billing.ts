@@ -1,6 +1,5 @@
 import { templateById } from './catalogue';
-import { liveRelease, verified, type Expense, type Workspace } from './model';
-import { workStageFor, workStageLabel } from './v18';
+import { liveRelease, stageFor, stageLabel, verified, type Expense, type Workspace } from './model';
 import { economics } from './pricing';
 
 /** Every solution's economics. Actual means a verified live Production release; everything else is projected. */
@@ -64,7 +63,7 @@ export function projectLedger(state: Workspace, projectId: string) {
 /* ---------------- Plain views for the API ---------------- */
 
 /** Why a solution isn't counted yet. */
-const notCounted = (x: ReturnType<typeof portfolio>['pipeline'][number]) => { const l = liveRelease(x.w); return l ? 'Live v' + l.version + ', not verified' : workStageLabel[workStageFor(x.w)]; };
+const notCounted = (x: ReturnType<typeof portfolio>['pipeline'][number]) => { const l = liveRelease(x.w); return l ? 'Live v' + l.version + ', not verified' : stageLabel[stageFor(x.w)]; };
 
 /** One client's ledger as plain data (no records), for `GET /api/billing/:clientId`. */
 export function ledgerView(state: Workspace, clientId: string) {
@@ -104,7 +103,7 @@ export function billingView(state: Workspace) {
     })),
     pipeline: p.pipeline.map(x => ({
       workId: x.w.id, clientId: x.w.clientId, clientName: state.clients.find(c => c.id === x.w.clientId)?.name ?? 'Client', name: x.t.name,
-      setupPrice: x.r.setupPrice, monthlyPrice: x.r.monthlyPrice, stage: workStageFor(x.w), why: notCounted(x),
+      setupPrice: x.r.setupPrice, monthlyPrice: x.r.monthlyPrice, stage: stageFor(x.w), why: notCounted(x),
     })),
   };
 }

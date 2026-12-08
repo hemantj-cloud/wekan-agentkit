@@ -710,7 +710,7 @@ export function runTests(w: Work, t: Template): TestResult[] {
   const conn = (needs?: string) => needs ? c.connections[needs] ?? 'none' : 'sandbox';
   const integrationName = (needs?: string) => t.integrations.find(i => i.id === needs)?.name ?? '';
   const results: TestResult[] = [];
-  const ctx = suiteContext(t, c.capabilities, c.assistantName, c.approval);
+  const ctx = suiteContext(t, c.capabilities, c.assistantName, c.approval, c.rules);
   const seen = exercised(ctx);
   const scenarios = runScenarios(ctx);
   const journey = scenarios.find(x => x.id === 'scenario-journey')!;
@@ -763,7 +763,7 @@ export function runTests(w: Work, t: Template): TestResult[] {
 }
 
 /** ChatGPT apps are reviewed by OpenAI after deployment; that can't be tested locally. */
-export const needsAppReview = (t: Template, caps: string[]) => t.id === 'shopify' || caps.includes('chatgpt');
+export const needsAppReview = (t: Template, _caps: string[] = []) => t.surface === 'directory';
 
 export const blocking = (results: TestResult[]) => results.filter(r => r.critical && !r.passed);
 export const currentTests = (w: Work) => w.tests && w.tests.fingerprint === fingerprint(w) ? w.tests : undefined;
@@ -841,7 +841,7 @@ export function advanceDeploy(w: Work, version: number, fail: boolean) {
 /** Checks the deployed configuration itself, not the draft. */
 export function verifyRelease(w: Work, t: Template, release: Release) {
   const c = release.config;
-  const journey = runScenarios(suiteContext(t, c.capabilities, c.assistantName, c.approval)).find(x => x.id === 'scenario-journey')!;
+  const journey = runScenarios(suiteContext(t, c.capabilities, c.assistantName, c.approval, c.rules)).find(x => x.id === 'scenario-journey')!;
   const needed = requiredIntegrations(t, c.capabilities);
   const results: Check[] = [
     { name: 'Health check', passed: release.status === 'live', actual: release.status === 'live' ? 'Passed as the last deployment step.' : 'The release isn’t live.' },
@@ -887,7 +887,7 @@ export function demoClientFor(c: Client): DemoClient {
   return { name: c.name || 'Your client', host: hostOf(c.website), kind: clientKind(c), products: c.site?.products, productSource: c.site?.productSource, themeColor: c.site?.themeColor, url: c.site?.url };
 }
 
-/** All seven templates ranked for a client; only those with enough evidence count as recommended. */
+/** Every catalogue template ranked for a client; only those with enough evidence count as recommended. */
 export function rankedFor(c: Client) {
   const all = rank(clientFacts(c));
   return { all, recommended: all.filter(m => m.score >= 3 || (m.score >= 2 && m.reasons.length > 0)) };

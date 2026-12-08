@@ -1,9 +1,9 @@
-import { isOn, requiredIntegrations, type Template } from './catalogue';
+import { requiredIntegrations, type Template } from './catalogue';
 
 /**
  * The standard fields every template's demo is described by. The playground reveal, the “Why this solution?” overlay
  * and the reveal read these instead of writing their own copy. Nothing here is generated: each field is
- * written once per template (and per extension that reframes it) and names only what the sandbox actually does.
+ * written once per template and names only what the sandbox actually does.
  */
 export type Story = {
   /** Who does the work today. */
@@ -29,145 +29,88 @@ export type Story = {
 type Base = Omit<Story, 'prerequisites'>;
 
 const stories: Record<string, Base> = {
-  quote: {
-    actor: 'A sales coordinator preparing business quotations',
-    trigger: 'A business customer sends its requirements: headcount, products and services',
-    before: ['Customer requirements', 'Find products', 'Check pricing', 'Prepare quotation'],
-    action: 'Change the workstations, quantities or discount, then price the quote',
-    logic: 'Looks up each line in the price book, applies the discount rules, routes a discount above the rep’s limit to a manager and drafts the quotation',
-    artifact: 'Draft quotation',
-    after: ['Customer requirements', 'Ready-to-review quotation'],
-    human: 'A sales manager approves any discount above the rep’s limit, and a person reviews the quotation before anything reaches the customer.',
+  'database-connector': {
+    actor: 'Operations, finance and support staff', trigger: 'A question about jobs, orders, invoices or tickets',
+    before: ['Ask someone to run a query', 'Wait for an export', 'Filter the spreadsheet', 'Answer the question'],
+    action: 'Ask a question in plain words, or open a record', logic: 'Searches only the approved entities with the person’s row filter and field masks, and never runs free SQL',
+    artifact: 'Answer from approved data', after: ['Question', 'Filtered answer, table or chart'], human: 'The client decides which entities, fields and reports each role may use.',
   },
-  requests: {
-    actor: 'Employees raising requests, and the managers who approve them',
-    trigger: 'Someone needs a licence, a purchase or access',
-    before: ['Email the request', 'Chase missing details', 'Find the approver', 'Ask for status'],
-    action: 'Fill in a request and submit it, then approve it as the manager',
-    logic: 'Validates the fields and cost centre, looks up the approver for the amount and records each decision',
-    artifact: 'Reviewed request',
-    after: ['Complete request', 'Routed and tracked'],
-    human: 'The approver decides. Nothing is carried out without a recorded approval.',
+  'api-connector': {
+    actor: 'Operations and service staff', trigger: 'A question that lives in a system with an API',
+    before: ['Open the other system', 'Search for the reference', 'Copy the details', 'Answer the question'],
+    action: 'Ask about a shipment, a work order or an account', logic: 'Calls only the curated endpoints, follows pagination, trims the response and reports outages plainly',
+    artifact: 'Answer from the system’s API', after: ['Question', 'Answer from the system, in one place'], human: 'The client chooses the tools; nothing outside them can be called.',
   },
-  knowledge: {
-    actor: 'Staff who need an answer from company documents',
-    trigger: 'A question about a policy, a process or a system',
-    before: ['Search shared drives', 'Ask a colleague', 'Wait for a reply', 'Switch tools to act'],
-    action: 'Ask a question, or pick a suggested one',
-    logic: 'Searches only the documents the person may see, cites the passage and offers an action that needs approval',
-    artifact: 'Grounded answer',
-    after: ['Question', 'Cited answer, with the next step ready'],
-    human: 'People approve every action, such as a ticket, before it is created.',
+  'approved-actions': {
+    actor: 'Staff who change records, and the people who approve them', trigger: 'A change someone needs made in a connected system',
+    before: ['Find the record', 'Ask for approval by email', 'Make the change by hand', 'Note who approved it'],
+    action: 'Ask for a change, then approve it on the card', logic: 'Validates and previews the change, waits for a person’s approval, runs it once with an idempotency key and logs every step',
+    artifact: 'Approved change, executed once', after: ['Request', 'Approved, executed and logged'], human: 'A person approves every change; a second person above the threshold.',
   },
-  data: {
-    actor: 'Sales and service teams answering product and stock questions',
-    trigger: 'A customer asks about availability, alternatives or pricing',
-    before: ['Customer question', 'Ask the supply team', 'Check several systems', 'Reply to the customer'],
-    action: 'Ask about stock, substitutes or pricing',
-    logic: 'Reads product and inventory data read-only, filtered by role, and cites the source and time of each figure',
-    artifact: 'Grounded answer',
-    after: ['Customer question', 'Cited answer from live data'],
-    human: 'Restricted data stays with the people allowed to see it, and follow-up actions wait for approval.',
+  'saas-app': {
+    actor: 'The SaaS company’s customers', trigger: 'A customer working in ChatGPT or Claude needs something from the product',
+    before: ['Leave the assistant', 'Log into the product', 'Find the project', 'Come back with the answer'],
+    action: 'Ask about projects, or create a task', logic: 'Reads only the signed-in customer’s workspace and asks the customer to confirm every write',
+    artifact: 'Task created from the conversation', after: ['Request in the assistant', 'Answer or task, confirmed'], human: 'The customer confirms every change in the host.',
   },
-  leads: {
-    actor: 'Visitors who want to book, and the team that takes the bookings',
-    trigger: 'Someone asks a question or wants an appointment',
-    before: ['Enquiry', 'Collect information', 'Qualify', 'Route to the right person'],
-    action: 'Say what you need, send the enquiry, then pick a time',
-    logic: 'Scores the enquiry against the qualifying rules, routes it to the right person and books only after the visitor confirms',
-    artifact: 'Qualified lead and booking',
-    after: ['Enquiry', 'Qualified lead, booked with the right person'],
-    human: 'The team handles anything the assistant can’t answer, and pricing questions follow approved answers.',
+  'saas-readonly': {
+    actor: 'The SaaS company’s customers', trigger: 'A customer wants to check what’s scheduled',
+    before: ['Leave the assistant', 'Log into the product', 'Open the calendar', 'Find the post'],
+    action: 'Ask what’s scheduled, or find a post', logic: 'Reads the customer’s calendar and items with read-only tools, and logs changes it can’t make',
+    artifact: 'Answer from the customer’s schedule', after: ['Question in the assistant', 'Answer, read-only'], human: 'Changes stay in the product; unmet requests show the team what to build next.',
   },
-  consult: {
-    actor: 'Visitors looking for health cover, and the advisors who call them',
-    trigger: 'Someone wants to explore cover and asks to talk to an advisor',
-    before: ['Enquiry', 'Collect information', 'Qualify', 'Route to an advisor'],
-    action: 'Choose who needs cover, send the enquiry, then pick a time',
-    logic: 'Scores the enquiry against the qualifying rules, matches the advisor for that kind of cover and offers free times from their calendar',
-    artifact: 'Qualified lead and booked consultation',
-    after: ['Enquiry', 'Qualified lead ready for an advisor'],
-    human: 'The advisor gives the advice and recommends a plan. The assistant only collects details and books the call.',
+  'servicing-desk': {
+    actor: 'Servicing staff, with licensed agents approving', trigger: 'A customer asks for a policy change',
+    before: ['Find the customer', 'Open each policy', 'Re-key the change', 'Write the reply'],
+    action: 'Describe the request, then approve as the licensed agent', logic: 'Finds the customer without guessing, prepares the endorsement on every affected policy and drafts the reply from tool results; a licensed agent approves both',
+    artifact: 'Approved endorsement', after: ['Customer request', 'Approved change and reply'], human: 'A licensed agent approves every change and every message; advice, binding and claims stay with people.',
   },
-  policy: {
-    actor: 'Advisors and service teams answering questions about cover',
-    trigger: 'A customer asks what their policy covers',
-    before: ['Customer question', 'Open the policy wording', 'Search for the clause', 'Explain and follow up'],
-    action: 'Ask about cover, waiting periods or exclusions',
-    logic: 'Searches only the approved policy wordings, cites the clause and prepares a follow-up for approval',
-    artifact: 'Cited answer',
-    after: ['Customer question', 'Answer with the clause cited'],
-    human: 'Advisors confirm the answer against the customer’s own schedule, and a person approves every follow-up.',
+  'carrier-pack': {
+    actor: 'Servicing staff, through the servicing desk', trigger: 'A policy detail or change that lives with the carrier',
+    before: ['Log into the carrier portal', 'Find the policy', 'Read it in the carrier’s terms', 'Submit the change there'],
+    action: 'Read a carrier policy, then submit an approved change', logic: 'Maps each carrier to one shape, submits endorsements only with a licensed approval and gives the manual route when a carrier can’t',
+    artifact: 'Endorsement submitted to the carrier', after: ['Request', 'Carrier updated, status tracked'], human: 'A licensed agent approves every submission.',
   },
-  shopify: {
-    actor: 'Shoppers deciding what to buy',
-    trigger: 'A shopper asks for help choosing',
-    before: ['Browse the catalogue', 'Email a question', 'Wait for a reply', 'Decide'],
-    action: 'Ask for a recommendation or a comparison',
-    logic: 'Searches the product catalogue, compares options and checks stock before suggesting anything',
-    artifact: 'Product recommendations',
-    after: ['Shopper question', 'Recommendations with stock shown'],
-    human: 'Refunds and exceptions go to a person.',
+  'operations-desk': {
+    actor: 'Customer service and operations staff', trigger: 'A customer calls about an order',
+    before: ['Open the CRM', 'Open the ERP', 'Check stock', 'Change the order by hand'],
+    action: 'Ask for the customer picture, then change an order', logic: 'Matches the customer across the CRM and ERP, answers in one picture and routes order changes for approval',
+    artifact: 'Approved order change', after: ['Customer call', 'One picture, approved change'], human: 'A second person approves changes to large orders; prices and credit stay with finance.',
   },
-  reactivation: {
-    actor: 'The owner or marketer following up with past customers',
-    trigger: 'A schedule, or a decision to win customers back',
-    before: ['Export customers', 'Filter by hand', 'Write one email', 'Send to everyone'],
-    action: 'Set the inactivity window and run the workflow',
-    logic: 'Finds customers inactive in that window, removes anyone without consent and drafts a personal message',
-    artifact: 'Prioritized follow-ups',
-    after: ['Customer list', 'Consented, prioritized follow-ups'],
-    human: 'A person approves every batch before anything is sent.',
+  'quote-desk': {
+    actor: 'Salespeople, with sales managers approving', trigger: 'A customer asks for a quote',
+    before: ['Find each product', 'Check the price list', 'Calculate the totals', 'Email for discount approval'],
+    action: 'Describe the quote, set a discount, then approve as the manager', logic: 'Prices each line from the price book, totals in code, checks the discount policy and routes larger discounts to a manager',
+    artifact: 'Approved quote', after: ['Customer request', 'Priced, approved quote'], human: 'A sales manager approves discounts above the limit; nothing above the maximum is allowed.',
   },
-  onboarding: {
-    actor: 'The office manager onboarding new people',
-    trigger: 'A new client, hire or contractor starts',
-    before: ['Email documents', 'Check by hand', 'Chase what’s missing', 'File everything'],
-    action: 'Provide or change documents, then process them',
-    logic: 'Reads each document, checks the required fields and expiry dates and lists what is missing',
-    artifact: 'Validated checklist',
-    after: ['Documents', 'Validated checklist with gaps flagged'],
-    human: 'Staff review flagged and expiring documents and decide what happens next.',
-  },
-  briefing: {
-    actor: 'Leaders who need a weekly picture of the business',
-    trigger: 'Monday morning, or a question about the numbers',
-    before: ['Export from each system', 'Paste into a sheet', 'Build a slide', 'Explain the changes'],
-    action: 'Ask for the briefing or for anything unusual',
-    logic: 'Reads each metric, compares it with the period before and flags unusual days for review',
-    artifact: 'Briefing report',
-    after: ['Business data', 'Briefing with changes flagged'],
-    human: 'Flags are signals to review; people decide what they mean.',
+  'legal-intake': {
+    actor: 'Intake staff, with lawyers approving', trigger: 'A new enquiry arrives by email',
+    before: ['Read the enquiry', 'Chase missing facts', 'Run the conflict check', 'Write the fee proposal'],
+    action: 'Classify the enquiry, then draft and approve the proposal', logic: 'Suggests the practice area with its sentences, lists missing facts, shows conflict hits without a verdict and drafts the proposal from the fee table',
+    artifact: 'Approved fee proposal', after: ['Enquiry', 'Draft matter and approved proposal'], human: 'A lawyer approves anything outbound and decides on every conflict hit.',
   },
 };
 
-/** The story for a template as configured. An extension that reframes the template brings its own story. */
-const keyOf = (t: Template, caps: string[]) => t.id === 'requests' && isOn(t, caps, 'quote') ? 'quote' : t.id === 'knowledge' && isOn(t, caps, 'policy') ? 'policy' : t.id === 'knowledge' && isOn(t, caps, 'data') ? 'data' : t.id === 'leads' && isOn(t, caps, 'consult') ? 'consult' : t.id;
-
 export function storyFor(t: Template, caps: string[]): Story {
-  const key = keyOf(t, caps);
-  const base = stories[key] ?? stories.knowledge;
+  const base = stories[t.id];
   return { ...base, prerequisites: [...requiredIntegrations(t, caps).map(i => i.name + ' (' + i.scope.charAt(0).toLowerCase() + i.scope.slice(1) + ')'), ...t.prerequisites] };
 }
 
 const signals: Record<string, (name: string) => string> = {
-  policy: n => `AI could help ${n}’s advisors answer questions about cover from the policy wordings, with the clause cited.`,
-  consult: n => `AI could help ${n} qualify enquiries and book the right advisor.`,
-  quote: n => `AI could help connect ${n}’s product information with customer requirements and business quotation preparation.`,
-  requests: n => `AI could help ${n}’s requests arrive complete and reach the right approver.`,
-  knowledge: n => `AI could help ${n}’s people get cited answers from their own documents, then act on them.`,
-  data: n => `AI could help ${n}’s teams answer product and stock questions from their own data, with sources.`,
-  leads: n => `AI could help ${n} answer enquiries and book appointments as they arrive.`,
-  shopify: n => `AI could help ${n}’s shoppers find the right product, with stock checked.`,
-  reactivation: n => `AI could help ${n} follow up with past customers who have consented.`,
-  onboarding: n => `AI could help ${n} collect and check onboarding documents.`,
-  briefing: n => `AI could help ${n}’s leaders get a weekly briefing from their own data.`,
+  'database-connector': n => `AI could help ${n}’s staff ask their own database questions, with their role’s access respected.`,
+  'api-connector': n => `AI could help ${n}’s staff reach the system they work in from Claude or ChatGPT.`,
+  'approved-actions': n => `AI could help ${n}’s staff make changes from the assistant, with a person approving each one.`,
+  'saas-app': n => `AI could put ${n}’s product inside ChatGPT and Claude for its customers.`,
+  'saas-readonly': n => `AI could let ${n}’s customers check their schedule from ChatGPT and Claude, read-only.`,
+  'servicing-desk': n => `AI could help ${n}’s servicing team prepare changes and replies for a licensed agent to approve.`,
+  'carrier-pack': n => `AI could help ${n}’s servicing team read and update carrier policies without each portal.`,
+  'operations-desk': n => `AI could give ${n}’s team one picture of each customer across their CRM and ERP.`,
+  'quote-desk': n => `AI could help ${n}’s salespeople build quotes from the price book, with discounts approved.`,
+  'legal-intake': n => `AI could help ${n}’s intake team turn enquiries into draft matters for a lawyer to approve.`,
 };
 
 /** The one-line opportunity signal on the understanding screen, framed as a possibility. */
-export function signalFor(t: Template, caps: string[], name: string) {
-  return (signals[keyOf(t, caps)] ?? signals.knowledge)(name);
-}
+export const signalFor = (t: Template, _caps: string[], name: string) => signals[t.id](name);
 
 /**
  * The narration for the full-screen experience: what arrives (act 1), what the person does (act 2), what runs (act 3) and
@@ -181,19 +124,18 @@ export type Scene = {
   experience: string; guidance: string; execution: string; outcome: string;
 };
 const scenes: Record<string, (n: string) => Scene> = {
-  consult: n => ({ title: 'A new insurance enquiry arrives.', detail: 'A customer wants to explore health insurance for their family.', item: { label: 'New enquiry · just now', title: 'Health cover for a family of four', detail: 'From ' + n + '’s website · after hours' }, experience: 'See how the assistant handles the enquiry.', guidance: 'You’re the customer. Choose who needs cover, then send the enquiry.', execution: 'The assistant is preparing the enquiry for the right advisor.', outcome: 'The advisor now has an actionable enquiry.' }),
-  leads: n => ({ title: 'A new enquiry arrives.', detail: 'Someone on ' + n + '’s website wants to book, after hours.', item: { label: 'New enquiry · just now', title: 'Wants to book an appointment', detail: 'From ' + n + '’s website · after hours' }, experience: 'See how the assistant handles the enquiry.', guidance: 'You’re the visitor. Say what you need, then send it.', execution: 'The assistant is qualifying the enquiry and finding a time.', outcome: 'The team now has a qualified, booked enquiry.' }),
-  policy: n => ({ title: 'A customer asks about their cover.', detail: 'An advisor is on the phone and needs the answer from the policy wording.', item: { label: 'Customer call · in progress', title: '“Is maternity covered on my family plan?”', detail: 'Taken by an advisor at ' + n }, experience: 'See how the advisor gets the answer.', guidance: 'You’re the advisor. Ask a question, or pick one.', execution: 'The assistant is searching the approved policy wordings.', outcome: 'The advisor has a cited answer for the customer.' }),
-  data: n => ({ title: 'A customer asks about stock.', detail: 'A sales rep at ' + n + ' needs to know what’s available before replying.', item: { label: 'Customer email · 2 min ago', title: '“Can you ship this week?”', detail: 'To a sales rep at ' + n }, experience: 'See how the rep gets the answer.', guidance: 'You’re the rep. Ask about stock, substitutes or pricing.', execution: 'The assistant is reading product and stock data.', outcome: 'The rep has a grounded answer to send.' }),
-  knowledge: n => ({ title: 'A colleague needs an answer.', detail: 'Someone at ' + n + ' would usually search the drives or ask around.', item: { label: 'Question · just now', title: '“What can I expense on a trip?”', detail: 'From a colleague at ' + n }, experience: 'See how they get the answer.', guidance: 'You’re the employee. Ask a question, or pick one.', execution: 'The assistant is searching the documents they may see.', outcome: 'They have a cited answer, and the next step ready.' }),
-  quote: n => ({ title: 'A business customer asks for a quote.', detail: 'Their requirements arrive: headcount, products and services.', item: { label: 'Quote request · just now', title: 'Workstations for a new office', detail: 'For a sales coordinator at ' + n }, experience: 'See how the desk builds the quotation.', guidance: 'You’re the coordinator. Adjust the lines or the discount, then price it.', execution: 'The desk is pricing each line and checking the discount rules.', outcome: 'A quotation is ready for review.' }),
-  requests: n => ({ title: 'A new request comes in.', detail: 'An employee at ' + n + ' needs a software licence approved.', item: { label: 'Request · just now', title: 'Design software licence', detail: 'From an employee at ' + n }, experience: 'See how the request is captured and approved.', guidance: 'You’re the requester, then the approver.', execution: 'The desk is validating the request and finding the approver.', outcome: 'The request is decided, with every step recorded.' }),
-  shopify: n => ({ title: 'A shopper needs help choosing.', detail: 'They’re comparing products on ' + n + ' and about to leave.', item: { label: 'Shopper · browsing now', title: '“Which one should I get?”', detail: 'On ' + n + '’s store' }, experience: 'See how the assistant helps them decide.', guidance: 'You’re the shopper. Ask for a recommendation.', execution: 'The app is searching the catalogue and checking stock.', outcome: 'The shopper has recommendations they can buy.' }),
-  reactivation: n => ({ title: 'Past customers have gone quiet.', detail: 'Some of ' + n + '’s customers haven’t been back for months.', item: { label: 'Monthly check · scheduled', title: 'Who should we win back?', detail: n + '’s customer list' }, experience: 'See how the workflow finds who to contact.', guidance: 'Set the inactivity window, then run it.', execution: 'The workflow is finding customers and checking consent.', outcome: 'Consented, prioritised follow-ups are ready to approve.' }),
-  onboarding: n => ({ title: 'A new customer sends their documents.', detail: 'Some are missing, and one is close to expiring.', item: { label: 'Documents · just now', title: '4 documents received', detail: 'For onboarding at ' + n }, experience: 'See how the desk checks them.', guidance: 'Change what was provided, then process the documents.', execution: 'The desk is reading each document and checking the requirements.', outcome: 'A validated checklist, with the gaps flagged.' }),
-  briefing: n => ({ title: 'It’s Monday morning.', detail: n + '’s leaders want to know how last week went.', item: { label: 'Weekly briefing · due 9:00', title: 'How did last week go?', detail: 'For ' + n + '’s leadership team' }, experience: 'See how the briefing comes together.', guidance: 'Ask for the briefing, or for anything unusual.', execution: 'The assistant is reading each metric and comparing it with the week before.', outcome: 'The briefing is ready, with changes flagged.' }),
+  'database-connector': n => ({ title: 'A question about the week’s jobs.', detail: 'Someone at ' + n + ' needs to know what’s overdue.', item: { label: 'Question · just now', title: '“Which jobs are overdue?”', detail: 'From the operations team at ' + n }, experience: 'See how the connector answers.', guidance: 'You’re on the operations team. Ask, or pick a question.', execution: 'The connector is searching the approved entities with your role’s filter.', outcome: 'An answer from approved data.' }),
+  'api-connector': n => ({ title: 'A customer asks where their shipment is.', detail: 'The answer lives in ' + n + '’s dispatch system.', item: { label: 'Customer call · now', title: '“Where is shipment 4471?”', detail: 'To the service team at ' + n }, experience: 'See how the connector finds it.', guidance: 'You’re on the service team. Ask about a shipment or work order.', execution: 'The connector is calling the dispatch system’s API.', outcome: 'An answer from the system.' }),
+  'approved-actions': n => ({ title: 'A customer wants their delivery moved.', detail: 'The change needs approval at ' + n + '.', item: { label: 'Change request · now', title: 'Move order 88213 to Friday', detail: 'For the operations team at ' + n }, experience: 'See how the change is approved.', guidance: 'You request the change, then approve it on the card.', execution: 'The pack is validating the change and waiting for approval.', outcome: 'An approved change, executed once.' }),
+  'saas-app': n => ({ title: 'A customer is working in ChatGPT.', detail: 'They need something from ' + n + ' without leaving.', item: { label: 'In ChatGPT · now', title: '“What’s due this week?”', detail: 'A customer of ' + n }, experience: 'See the product inside the assistant.', guidance: 'You’re the customer. Ask, or create a task.', execution: 'The app is reading your workspace.', outcome: 'A task created after you confirmed.' }),
+  'saas-readonly': n => ({ title: 'A customer wants to check their schedule.', detail: 'They’re in ChatGPT, not in ' + n + '.', item: { label: 'In ChatGPT · now', title: '“What’s scheduled next week?”', detail: 'A customer of ' + n }, experience: 'See the read-only app answer.', guidance: 'You’re the customer. Ask what’s scheduled.', execution: 'The app is reading your calendar.', outcome: 'An answer from your schedule.' }),
+  'servicing-desk': n => ({ title: 'A customer has moved.', detail: 'Her address must change on every policy at ' + n + '.', item: { label: 'Customer email · 10 min ago', title: '“I’ve moved to 418 Alder Street”', detail: 'To the servicing team at ' + n }, experience: 'See how the desk prepares the change.', guidance: 'You’re on the servicing team, then the licensed agent.', execution: 'The desk is finding the customer and her policies.', outcome: 'An approved endorsement and reply.' }),
+  'carrier-pack': n => ({ title: 'A policy detail lives with the carrier.', detail: n + '’s servicing desk needs it without a portal login.', item: { label: 'Servicing request · now', title: 'Policy 77120 at Summit Mutual', detail: 'For the servicing team at ' + n }, experience: 'See the carrier connection at work.', guidance: 'You’re on the servicing team. Read the policy, then submit a change.', execution: 'The pack is reading the carrier’s policy.', outcome: 'A change submitted to the carrier.' }),
+  'operations-desk': n => ({ title: 'A customer is on the phone.', detail: 'Delta Supplies wants its delivery moved.', item: { label: 'Customer call · now', title: 'Delta Supplies, order 88213', detail: 'To customer service at ' + n }, experience: 'See one picture of the customer.', guidance: 'You’re in customer service. Ask, then change the order.', execution: 'The desk is matching the customer across the CRM and ERP.', outcome: 'An approved order change.' }),
+  'quote-desk': n => ({ title: 'A customer wants a quote today.', detail: 'Northgate Traders asks ' + n + ' for two products.', item: { label: 'Quote request · just now', title: '200 × K-220, 50 × K-310', detail: 'For a salesperson at ' + n }, experience: 'See how the desk builds the quote.', guidance: 'You’re the salesperson, then the sales manager.', execution: 'The desk is pricing each line from the price book.', outcome: 'An approved quote.' }),
+  'legal-intake': n => ({ title: 'A new enquiry arrives.', detail: 'A company writes to ' + n + ' about a lease deposit.', item: { label: 'Email · this morning', title: 'Grupo Arena · deposit not returned', detail: 'To the intake team at ' + n }, experience: 'See how intake prepares the matter.', guidance: 'You’re on the intake team, then the partner.', execution: 'The desk is classifying the enquiry.', outcome: 'A fee proposal approved by a lawyer.' }),
 };
-export const sceneFor = (t: Template, caps: string[], name: string): Scene => (scenes[keyOf(t, caps)] ?? scenes.knowledge)(name);
+export const sceneFor = (t: Template, _caps: string[], name: string): Scene => scenes[t.id](name);
 
 /**
  * Why the result matters, per template: the line for the context modal, what the business receives, why it matters, and the
@@ -205,61 +147,46 @@ export type Value = {
   friction: string; handles: string[]; outcome: string; value: string;
 };
 const values: Record<string, Value> = {
-  consult: { intro: 'Experience how an AI assistant could understand your requirements and help you reach the right advisor.', happened: 'A customer enquiry became a qualified consultation.',
-    receives: [['Customer requirements', ' are collected before the consultation.'], ['Structured information', ' reaches the right advisor.'], ['A confirmed time', ' the customer chose themselves.']],
-    why: ['The team can focus on advising', ', rather than repeatedly collecting basic details.'],
-    friction: 'Details are gathered by phone and email, then passed along by hand', handles: ['Collects requirements', 'Answers general questions, with sources', 'Books the consultation'],
-    outcome: 'A qualified consultation, ready for an advisor', value: 'Advisors receive better-prepared enquiries and can focus on customer consultations.' },
-  leads: { intro: 'Experience how an AI assistant could answer a visitor, qualify the enquiry and book a time.', happened: 'A website enquiry became a qualified, booked appointment.',
-    receives: [['The visitor’s needs', ' are captured in one place.'], ['A qualified enquiry', ' arrives with nothing left to chase.'], ['A confirmed booking', ' is made with the right person.']],
-    why: ['The team spends its time with customers', ', not chasing details across messages.'],
-    friction: 'Enquiries wait for someone to reply, ask questions and find a time', handles: ['Replies at any hour', 'Qualifies the enquiry', 'Offers and books a time'],
-    outcome: 'A qualified, booked enquiry', value: 'Enquiries arrive qualified and booked, so the team can focus on the visit itself.' },
-  policy: { intro: 'Experience how an AI assistant could find the answer in the policy wording and cite it.', happened: 'A customer’s question became a cited answer.',
-    receives: [['An answer', ' drawn from the approved wording.'], ['The source', ' is cited, so it can be checked.'], ['A follow-up', ' is prepared for a person to approve.']],
-    why: ['Advisors answer with confidence', ', and every answer can be traced to its source.'],
-    friction: 'Advisors search long policy documents while the customer waits', handles: ['Searches the approved wordings', 'Cites the clause', 'Prepares the follow-up'],
-    outcome: 'A cited answer the advisor can share', value: 'Advisors give answers they can check and explain, without searching documents mid-call.' },
-  knowledge: { intro: 'Experience how an AI assistant could answer from company documents, with the source cited.', happened: 'A question became a cited answer, with the next step ready.',
-    receives: [['An answer', ' from the documents the person may see.'], ['Citations', ' so the answer can be checked.'], ['The next step', ' is ready for approval.']],
-    why: ['People get answers they can trust', ' without searching drives or waiting on colleagues.'],
-    friction: 'People search shared drives and wait on colleagues for answers', handles: ['Searches permitted documents', 'Cites the passage', 'Prepares the next action'],
-    outcome: 'A grounded answer', value: 'Staff find answers they can trust on their own, with the source one click away.' },
-  data: { intro: 'Experience how an AI assistant could answer stock and pricing questions from the business’s own data.', happened: 'A customer’s question became a grounded answer.',
-    receives: [['Current stock and pricing', ' read from the source data.'], ['Substitutes', ' when an item is short.'], ['A reply', ' ready for the rep to send.']],
-    why: ['Reps answer from the data itself', ', not from memory or a chain of emails.'],
-    friction: 'Reps check several systems and ask other teams before replying', handles: ['Reads product and stock data', 'Suggests substitutes', 'Drafts the reply'],
-    outcome: 'A grounded answer to send', value: 'Reps reply with answers drawn from the data, and specialists handle only the exceptions.' },
-  shopify: { intro: 'Experience how a shopping assistant could recommend products and build a cart.', happened: 'A shopper’s question became recommendations they can buy.',
-    receives: [['Recommendations', ' matched to what the shopper asked.'], ['Stock', ' checked before anything is suggested.'], ['A cart', ' built from the conversation.']],
-    why: ['Shoppers get help while they’re deciding', ', instead of leaving to wait for an email reply.'],
-    friction: 'Shoppers email questions and wait, or leave without deciding', handles: ['Searches the catalogue', 'Checks stock', 'Compares and adds to the cart'],
-    outcome: 'A cart ready for checkout', value: 'Shoppers get answers while they decide, and the team keeps refunds and exceptions.' },
-  reactivation: { intro: 'Experience how a workflow could find past customers to contact and prepare the follow-ups.', happened: 'A customer list became consented, prioritised follow-ups.',
-    receives: [['Who to contact', ', prioritised by inactivity.'], ['Consent', ' checked for every customer.'], ['Personal messages', ' ready for approval.']],
-    why: ['The team reaches the right past customers', ', and only those who agreed to hear from them.'],
-    friction: 'Lists are exported, filtered by hand and one email goes to everyone', handles: ['Finds inactive customers', 'Checks consent', 'Drafts each follow-up'],
-    outcome: 'Follow-ups ready to approve', value: 'Follow-ups are targeted and consented, and a person still approves every batch.' },
-  onboarding: { intro: 'Experience how a document desk could read, check and flag a new customer’s documents.', happened: 'A set of documents became a validated checklist.',
-    receives: [['Each document', ' read and matched to a requirement.'], ['Gaps and expiries', ' flagged clearly.'], ['A checklist', ' the team can act on.']],
-    why: ['Staff focus on the flagged exceptions', ', not on checking every page by hand.'],
-    friction: 'Documents arrive by email and are checked and chased by hand', handles: ['Reads each document', 'Checks the requirements', 'Flags what’s missing or expiring'],
-    outcome: 'A validated checklist', value: 'Staff review only what’s flagged, and every decision stays with them.' },
-  briefing: { intro: 'Experience how an assistant could prepare a weekly briefing from business data.', happened: 'Last week’s data became a briefing with the changes flagged.',
-    receives: [['Key metrics', ' read from the business data.'], ['Changes', ' compared with the week before.'], ['Unusual movements', ' flagged for review.']],
-    why: ['Leaders start the week with what changed', ', instead of assembling it from exports.'],
-    friction: 'Data is exported, pasted into sheets and turned into slides', handles: ['Reads each metric', 'Compares with last week', 'Flags unusual changes'],
-    outcome: 'A briefing, ready to read', value: 'Leaders get a consistent briefing, and people decide what the flags mean.' },
-  quote: { intro: 'Experience how a quote desk could price a business customer’s requirements.', happened: 'A customer’s requirements became a draft quotation.',
-    receives: [['Every line priced', ' from the price book.'], ['Discount rules', ' applied and checked.'], ['A draft quotation', ' ready for review.']],
-    why: ['Coordinators review and send quotations', ' instead of assembling them line by line.'],
-    friction: 'Coordinators find products, check pricing and build quotes by hand', handles: ['Looks up each product', 'Applies the discount rules', 'Drafts the quotation'],
-    outcome: 'A quotation ready for review', value: 'Quotations follow the price book, and managers approve only the exceptions.' },
-  requests: { intro: 'Experience how a request desk could capture a request and route it for approval.', happened: 'A request was captured, routed and decided.',
-    receives: [['A complete request', ' with nothing to chase.'], ['The right approver', ', found from the amount.'], ['A recorded decision', ', with every step tracked.']],
-    why: ['Approvers decide on complete requests', ', and everyone can see where each one stands.'],
-    friction: 'Requests arrive by email, incomplete, and someone has to find the approver', handles: ['Validates the request', 'Finds the approver', 'Records each decision'],
-    outcome: 'A decided, tracked request', value: 'Requests arrive complete and reach the right approver, who still makes every decision.' },
+  'database-connector': { intro: 'Experience how staff could ask their own database questions in Claude or ChatGPT, safely.', happened: 'A question became an answer from approved data.',
+    receives: [['An answer', ' from the approved entities only.'], ['Role filters and masks', ' applied before anything is shown.'], ['Tables, records and charts', ' instead of exports.']],
+    why: ['Staff answer routine questions themselves', ', without free SQL or a spreadsheet export.'],
+    friction: 'Staff wait for someone who can query the database', handles: ['Searches approved entities', 'Applies role filters', 'Draws tables and charts'], outcome: 'An answer from approved data', value: 'Staff answer routine questions themselves, and access follows their role.' },
+  'api-connector': { intro: 'Experience how staff could reach a system with an API from Claude or ChatGPT.', happened: 'A question became an answer from the system’s API.',
+    receives: [['Curated tools', ' instead of a generic API call.'], ['Pages and trimming', ' handled by the connector.'], ['Plain errors', ' when the system is down.']],
+    why: ['Staff stop copying reference numbers between systems', ', and outages are reported, not guessed around.'],
+    friction: 'Staff switch to another system for every look-up', handles: ['Calls curated endpoints', 'Handles pages', 'Reports errors plainly'], outcome: 'An answer from the system', value: 'Staff get answers from the system they rely on, without switching screens.' },
+  'approved-actions': { intro: 'Experience how a change could be proposed in the assistant and approved by a person.', happened: 'A request became an approved change, executed once.',
+    receives: [['A preview', ' of the change before anything is written.'], ['A person’s approval', ', with a second person above the threshold.'], ['An audit log', ' of every step.']],
+    why: ['Changes are made where the work happens', ', and every one has an approver and a record.'],
+    friction: 'Approvals happen over email and changes are made by hand', handles: ['Validates and previews', 'Waits for approval', 'Executes once and logs it'], outcome: 'An approved, logged change', value: 'Changes are faster and safer, and a person approves every one.' },
+  'saas-app': { intro: 'Experience the product inside ChatGPT and Claude, as its customers would.', happened: 'A customer’s request became a confirmed task.',
+    receives: [['The customer’s own data', ', through their own sign-in.'], ['Cards', ' inside the conversation.'], ['Writes', ' only after the customer confirms.']],
+    why: ['Customers use the product where they already work', ', which keeps it part of their day.'],
+    friction: 'Customers leave the assistant to open the product', handles: ['Reads the workspace', 'Shows cards', 'Creates after confirmation'], outcome: 'A confirmed task', value: 'The product is present in the assistants its customers use every day.' },
+  'saas-readonly': { intro: 'Experience a read-only app inside ChatGPT and Claude.', happened: 'A question became an answer from the customer’s schedule.',
+    receives: [['The schedule', ' from the customer’s own account.'], ['One card', ' for an item.'], ['Unmet requests', ' logged for the team.']],
+    why: ['Customers check their work without opening the product', ', with no risk of changes.'],
+    friction: 'Customers open the product just to check a date', handles: ['Reads the calendar', 'Finds items', 'Refuses and logs changes'], outcome: 'An answer, read-only', value: 'A safe first presence in the assistants, with a clear list of what to build next.' },
+  'servicing-desk': { intro: 'Experience how a servicing request could be prepared for a licensed agent in minutes.', happened: 'A customer’s request became an approved endorsement.',
+    receives: [['The right customer', ', never a guessed match.'], ['The change on every policy', ' prepared once.'], ['A reply', ' built only from tool results.']],
+    why: ['Servicing staff stop re-keying the same details', ', and a licensed agent approves every change.'],
+    friction: 'Staff re-key changes across the agency system, portals and email', handles: ['Finds customer and policies', 'Prepares the endorsement', 'Drafts the reply'], outcome: 'An approved endorsement and reply', value: 'Servicing requests are handled faster, and licensed agents keep every decision.' },
+  'carrier-pack': { intro: 'Experience how carrier policies could be read and updated without each carrier’s portal.', happened: 'A policy change reached the carrier after approval.',
+    receives: [['One shape', ' for every carrier.'], ['Approved submissions', ' with status tracked.'], ['The manual route', ' where a carrier can’t.']],
+    why: ['Staff stop learning each carrier’s portal', ', and unsupported cases are clear.'],
+    friction: 'Staff log into a different portal for every carrier', handles: ['Reads the carrier policy', 'Submits approved changes', 'Gives the manual route'], outcome: 'A change submitted to the carrier', value: 'Carrier work happens from one desk, with approvals kept.' },
+  'operations-desk': { intro: 'Experience one picture of a customer across the CRM and ERP.', happened: 'A customer call became an approved order change.',
+    receives: [['One customer picture', ' across both systems.'], ['Orders and stock', ' while the customer waits.'], ['Changes', ' approved before the ERP is written.']],
+    why: ['Staff answer in one place', ', and changes follow the approval rules.'],
+    friction: 'Staff open three screens to answer one customer', handles: ['Matches the customer', 'Reads orders and stock', 'Routes changes for approval'], outcome: 'An approved order change', value: 'Customers get answers on the first call, and changes follow the rules.' },
+  'quote-desk': { intro: 'Experience how a quote could be priced, approved and generated in the assistant.', happened: 'A customer’s request became an approved quote.',
+    receives: [['Prices', ' from the price book, with the rule shown.'], ['Totals', ' calculated in code, to the cent.'], ['Discounts', ' checked against the policy.']],
+    why: ['Salespeople quote in minutes', ', and managers approve only what needs them.'],
+    friction: 'Quotes are rebuilt by hand and discounts approved over email', handles: ['Prices from the price book', 'Checks the discount policy', 'Routes to the manager'], outcome: 'An approved quote', value: 'Quotes are consistent and fast, and managers keep control of discounts.' },
+  'legal-intake': { intro: 'Experience how an enquiry could become a draft matter and fee proposal for a lawyer to approve.', happened: 'An enquiry became a fee proposal approved by a lawyer.',
+    receives: [['A practice area', ' with the sentences behind it.'], ['Conflict hits', ' for a lawyer to judge.'], ['A fee proposal', ' from the firm’s own table.']],
+    why: ['Intake moves from first email to proposal quickly', ', and lawyers keep every judgement.'],
+    friction: 'Intake reads, chases and drafts every enquiry by hand', handles: ['Classifies the enquiry', 'Searches conflicts', 'Drafts the matter and proposal'], outcome: 'A proposal approved by a lawyer', value: 'New enquiries get a faster, consistent response, and lawyers approve everything that goes out.' },
 };
 /**
  * The visual impact and comparison screens: one value statement (emphasis, rest), the result the new process ends in,
@@ -267,29 +194,24 @@ const values: Record<string, Value> = {
  */
 export type Visual = { impact: [string, string]; result: string; person: string; gain: string };
 const visuals: Record<string, Visual> = {
-  consult: { impact: ['The advisor receives a qualified customer', ' with their requirements already captured.'], result: 'Qualified consultation', person: 'Advisors give the advice and recommend the plan.', gain: 'Less repetitive enquiry handling. More focus on customer consultations.' },
-  leads: { impact: ['The team receives a qualified, booked visitor', ' with their needs already captured.'], result: 'Booked appointment', person: 'Staff run the visit and handle the exceptions.', gain: 'Fewer back-and-forth messages. More time with customers.' },
-  policy: { impact: ['The advisor receives an answer they can cite', ', with the follow-up already prepared.'], result: 'Cited answer', person: 'Advisors confirm the wording and approve follow-ups.', gain: 'Less searching mid-call. More answers advisors can stand behind.' },
-  knowledge: { impact: ['The employee receives an answer they can check', ', and the next step is already raised.'], result: 'Answer and next step', person: 'Document owners keep approvals and judgement calls.', gain: 'Less searching and waiting. More answers people can trust.' },
-  data: { impact: ['The rep receives an answer from the data itself', ', ready to send.'], result: 'Grounded answer', person: 'Specialists handle the exceptions.', gain: 'Fewer internal hand-offs. More replies grounded in the data.' },
-  shopify: { impact: ['The store receives a ready cart', ' built from what the shopper asked for.'], result: 'Cart ready for checkout', person: 'The team keeps refunds and exceptions.', gain: 'Less waiting for answers. More help while shoppers decide.' },
-  reactivation: { impact: ['The team receives consented, personal follow-ups', ' ready to approve.'], result: 'Approved follow-ups', person: 'A person approves every batch.', gain: 'Less list work by hand. More relevant, consented outreach.' },
-  onboarding: { impact: ['Staff receive a validated checklist', ' with only the exceptions flagged.'], result: 'Validated checklist', person: 'Staff decide every exception.', gain: 'Less checking page by page. More attention on the exceptions.' },
-  briefing: { impact: ['Leaders receive the week’s changes', ' with the unusual days flagged.'], result: 'Weekly briefing', person: 'People decide what the flags mean.', gain: 'Less assembling reports. More time on what changed.' },
-  quote: { impact: ['The coordinator receives a priced, checked quotation', ' ready for review.'], result: 'Draft quotation', person: 'Managers approve discounts; nothing is sent automatically.', gain: 'Less building quotes line by line. More time for customers.' },
-  requests: { impact: ['The approver receives a complete request', ', routed to them automatically.'], result: 'Decided request', person: 'Approvers make every decision.', gain: 'Less chasing approvals. More visibility into every request.' },
+  'database-connector': { impact: ['Staff receive answers from their own data', ', filtered by their role.'], result: 'Answer from approved data', person: 'The client decides who may see what.', gain: 'Less waiting on queries. More answers people can check.' },
+  'api-connector': { impact: ['Staff receive answers from the system they rely on', ' without switching screens.'], result: 'Answer from the system', person: 'The client chooses the tools.', gain: 'Less copying between systems. Clearer answers when something is down.' },
+  'approved-actions': { impact: ['The change is made once, with an approver', ' and a complete audit log.'], result: 'Approved change', person: 'A person approves every change.', gain: 'Less approval by email. Every change on record.' },
+  'saas-app': { impact: ['Customers act on the product', ' without leaving the assistant.'], result: 'Confirmed task', person: 'Customers confirm every change.', gain: 'Less switching for customers. More presence where they work.' },
+  'saas-readonly': { impact: ['Customers check their work', ' from the assistant, read-only.'], result: 'Answer from the schedule', person: 'Changes stay in the product.', gain: 'Fewer logins just to check a date. A clear list of what to build next.' },
+  'servicing-desk': { impact: ['The licensed agent receives a prepared change', ' and a reply ready to approve.'], result: 'Approved endorsement', person: 'Licensed agents approve every change and message.', gain: 'Less re-keying. More time for customers.' },
+  'carrier-pack': { impact: ['The carrier receives an approved change', ' without a portal login.'], result: 'Submitted to the carrier', person: 'Licensed agents approve every submission.', gain: 'Fewer portals. Clear manual routes when needed.' },
+  'operations-desk': { impact: ['Staff see the whole customer', ' and change orders with approval.'], result: 'Approved order change', person: 'A second person approves large orders.', gain: 'Fewer screens per call. Changes that follow the rules.' },
+  'quote-desk': { impact: ['The manager receives a priced, checked quote', ' ready to approve.'], result: 'Approved quote', person: 'Managers approve discounts above the limit.', gain: 'Less building quotes by hand. Discounts that follow policy.' },
+  'legal-intake': { impact: ['The lawyer receives a prepared matter', ' and a proposal ready to approve.'], result: 'Approved fee proposal', person: 'Lawyers approve everything outbound and judge every conflict.', gain: 'Less reading and drafting. Faster first responses.' },
 };
-export const valueFor = (t: Template, caps: string[]): Value & Visual => ({ ...(values[keyOf(t, caps)] ?? values.knowledge), ...(visuals[keyOf(t, caps)] ?? visuals.knowledge) });
+export const valueFor = (t: Template, _caps: string[]): Value & Visual => ({ ...values[t.id], ...visuals[t.id] });
 
 /** The kind of business object a template's emblem shows (moved from v34's `Stationery.tsx`, M32). */
-export type Archetype = 'consult' | 'profile' | 'knowledge' | 'document' | 'briefing' | 'approval' | 'quote' | 'shop' | 'outreach';
+export type Archetype = 'knowledge' | 'document' | 'briefing' | 'approval' | 'quote' | 'profile';
 
-export function archetypeOf(t: Template, caps: string[]): Archetype {
-  if (t.id === 'leads') return caps.includes('book') || caps.includes('consult') ? 'consult' : 'profile';
-  if (t.id === 'knowledge') return 'knowledge';
-  if (t.id === 'shopify') return 'shop';
-  if (t.id === 'reactivation') return 'outreach';
-  if (t.id === 'briefing') return 'briefing';
-  if (t.id === 'requests') return caps.includes('quote') ? 'quote' : 'approval';
-  return 'document';
-}
+const archetypes: Record<string, Archetype> = {
+  'database-connector': 'briefing', 'api-connector': 'knowledge', 'approved-actions': 'approval', 'saas-app': 'profile', 'saas-readonly': 'knowledge',
+  'servicing-desk': 'approval', 'carrier-pack': 'document', 'operations-desk': 'profile', 'quote-desk': 'quote', 'legal-intake': 'document',
+};
+export const archetypeOf = (t: Template, _caps: string[]): Archetype => archetypes[t.id] ?? 'document';

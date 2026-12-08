@@ -20,41 +20,40 @@ export type FindingIcon = 'business' | 'service' | 'quote' | 'catalogue' | 'book
 /** `quote` is verbatim homepage text; `by: 'ai'` marks a finding an AI wrote, whose quote was checked against the page (M34). */
 export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon; quote?: string; by?: 'ai' };
 export type Evidence = { templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
-export type Kind = 'insurance' | 'supplier' | 'furnishing' | 'beauty' | 'health' | 'home' | 'professional' | 'retail' | 'organization' | 'general';
+export type Kind = 'insurance' | 'legal' | 'saas' | 'supplier' | 'professional' | 'organization' | 'general';
 
 export type ClientFacts = { name: string; website: string; site?: SiteRead; told: string[]; note: string; files?: { name: string; text?: string }[]; extra?: Evidence[] };
 
 type Signal = { template: string; label: string; pattern: RegExp; weight: number };
 
 const signals: Signal[] = [
-  { template: 'leads', label: 'Takes bookings or appointments', pattern: /\b(book (now|online|an? appointment|a (call|consultation|visit|table))|appointments?|reservations?|schedule (a|your) (call|visit|consultation))\b/i, weight: 3 },
-  { template: 'leads', label: 'Asks visitors to enquire or request a quote', pattern: /\b(get a (free )?quote|request a (quote|call ?back|demo|consultation)|free consultation|enquire now|make an enquiry|contact (us|our team) (today|now)|talk to (sales|an expert))\b/i, weight: 3 },
-  { template: 'leads', label: 'Mentions inbound leads or missed enquiries', pattern: /\b(inbound (leads?|enquir\w+|inquir\w+)|missed (calls?|enquir\w+|leads?)|lead qualification|qualif\w+ leads?)\b/i, weight: 3 },
-  { template: 'shopify', label: 'Runs an online store', pattern: /\b(add to (cart|bag|basket)|shop (now|all|the collection)|free shipping|checkout)\b/i, weight: 1 },
-  { template: 'shopify', label: 'Mentions Shopify', pattern: /\bshopify\b|\.myshopify\.com/i, weight: 4 },
-  { template: 'reactivation', label: 'Has past customers, members or a mailing list', pattern: /\b(past customers?|previous customers?|returning customers?|loyalty|rewards? (club|program)|members?hip|newsletter|subscribe)\b/i, weight: 2 },
-  { template: 'reactivation', label: 'Mentions dormant or stale leads', pattern: /\b(stale|dormant|inactive|old|cold) (leads?|customers?|contacts?|database|list)\b|\breactivat\w+|\bwin[- ]?back\b/i, weight: 3 },
-  { template: 'onboarding', label: 'Onboards new customers, staff or vendors', pattern: /\b(onboard\w*|new (client|patient|customer|starter|hire|vendor|supplier) (forms?|onboarding|packs?)|apply now|application form|enrol\w*|enroll\w*|registration|client portal|upload (your )?documents?|kyc)\b/i, weight: 3 },
-  { template: 'knowledge', label: 'Has a sizable team or several offices', pattern: /\b(\d{3,}\+? (employees|staff|people|team members|colleagues)|offices (in|across)|our (people|teams?) across|careers|join our team|we'?re hiring)\b/i, weight: 2 },
-  { template: 'knowledge', label: 'Relies on internal knowledge or policies', pattern: /\b(knowledge base|internal (knowledge|wiki|documentation)|intranet|staff handbook|policies and procedures|help (center|centre)|documentation)\b/i, weight: 2 },
-  { template: 'knowledge', label: 'Runs a large product catalogue with inventory', pattern: /\b(product catalog(ue)?s?|product range|inventory|stock levels?|distribution (centers?|centres?|network)|product (data|specifications|spec sheets))\b/i, weight: 3 },
-  { template: 'leads', label: 'Offers consultations and helps people buy cover', pattern: /\b(free (health )?consultations?|buy policy|talk to an? (advisor|expert)|insurance advisors?)\b/i, weight: 3 },
-  { template: 'knowledge', label: 'Sells many plans, each with its own policy terms', pattern: /\b(insurance (plans?|polic(y|ies))|featured plans|view all plans|coverage options|policy (wordings?|servicing))\b/i, weight: 4 },
-  { template: 'requests', label: 'Prepares price estimates and quotes for business orders', pattern: /\b(price estimates?|large orders?|bulk orders?|business quot(es?|ations?)|request a quotation)\b/i, weight: 4 },
-  { template: 'requests', label: 'Prices through quotes, contracts or price lists', pattern: /\b(contract pricing|price (books?|lists?)|quot(es|ations?) for (customers|accounts|health systems)|volume pricing|tiered pricing|bulk pricing)\b/i, weight: 3 },
-  { template: 'briefing', label: 'Runs several locations or reports on performance', pattern: /\b(\d+ (locations|stores|branches|sites|clinics)|multi[- ]location|franchis\w+|kpis?|weekly reports?|management reports?|dashboards?|reporting)\b/i, weight: 2 },
-  { template: 'requests', label: 'Handles internal requests and approvals', pattern: /\b(approvals?|purchase (orders?|requests?)|procurement|access requests?|service desk|it requests?|leave requests?|expense (claims?|approvals?)|facilities requests?)\b/i, weight: 2 },
-  { template: 'requests', label: 'Operates logistics, field or facilities teams', pattern: /\b(logistics|warehous\w+|fleet|field (teams?|service)|facilities management|depots?)\b/i, weight: 1 },
+  { template: 'database-connector', label: 'Keeps jobs, orders, invoices or tickets in its own database', pattern: /\b(our (own )?database|sql server|postgres(ql)?|mysql|mongodb|in-house system|job management|work orders?|service tickets?|invoic(es|ing) (system|portal))\b/i, weight: 3 },
+  { template: 'database-connector', label: 'Staff pull reports and look-ups from internal data', pattern: /\b(reporting|reports? (on|from)|dashboards?|kpis?|look ?ups?|data team|business intelligence|spreadsheets?)\b/i, weight: 2 },
+  { template: 'api-connector', label: 'Runs a platform or portal with an API', pattern: /\b(api|rest api|developer (docs|portal)|integrations? (with|via)|customer portal|tracking (portal|numbers?)|track (your|a) (shipment|order))\b/i, weight: 3 },
+  { template: 'api-connector', label: 'Operates logistics, field service or facilities', pattern: /\b(logistics|shipments?|freight|field (service|teams?|engineers?)|facilities management|fleet|depots?|warehous\w+)\b/i, weight: 2 },
+  { template: 'approved-actions', label: 'Handles changes that need sign-off', pattern: /\b(approvals?|sign-?off|change requests?|purchase (orders?|requests?)|authori[sz]ation|audit trail|compliance)\b/i, weight: 2 },
+  { template: 'saas-app', label: 'Sells a software product with customer accounts', pattern: /\b(saas|software as a service|start (your )?free trial|sign up free|pricing plans?|per (user|seat)|log ?in to your account|our app|integrations marketplace)\b/i, weight: 3 },
+  { template: 'saas-app', label: 'Publishes an API or OAuth for its product', pattern: /\b(oauth|developer (api|platform)|public api|api (docs|reference|keys?)|webhooks)\b/i, weight: 3 },
+  { template: 'saas-readonly', label: 'Customers check schedules, calendars or status in the product', pattern: /\b(content calendar|schedul(e|ing) (posts?|content)|publishing calendar|status page|project (timeline|status)|campaigns?)\b/i, weight: 3 },
+  { template: 'servicing-desk', label: 'An insurance agency or broker with a servicing team', pattern: /\b(insurance (agency|agencies|broker(s|age)?)|independent agen(t|cy)|brokerage|mga|policy (service|servicing|changes?)|certificates? of insurance|id cards?|endorsements?|renewals?)\b/i, weight: 4 },
+  { template: 'servicing-desk', label: 'Offers personal or commercial lines', pattern: /\b(auto insurance|home(owners)? insurance|commercial (lines|insurance)|personal lines|business insurance|general liability|workers'? comp)\b/i, weight: 3 },
+  { template: 'carrier-pack', label: 'Works with several insurance carriers', pattern: /\b(carriers?|we (work|partner) with (\d+|over|many|leading) (insurance )?(carriers|companies|insurers)|compare (quotes|rates) from|a[- ]rated (carriers|insurers))\b/i, weight: 3 },
+  { template: 'operations-desk', label: 'Distributes products to business customers', pattern: /\b(distribut(or|ion)|wholesale|b2b|trade (customers|accounts)|bulk orders?|product (catalog(ue)?|range)|stock levels?|inventory)\b/i, weight: 3 },
+  { template: 'operations-desk', label: 'Serves accounts across orders, deliveries and invoices', pattern: /\b(account (managers?|teams?)|order (status|tracking|history)|deliver(y|ies)|customer service team|purchase orders?)\b/i, weight: 2 },
+  { template: 'quote-desk', label: 'Prepares quotes and proposals for customers', pattern: /\b(request a (quote|quotation)|get a (free )?quote|price (books?|lists?)|quot(es|ations?) for|volume pricing|tiered pricing|contract pricing|bulk pricing|proposals?)\b/i, weight: 4 },
+  { template: 'legal-intake', label: 'A law firm taking on new matters', pattern: /\b(law firm|attorneys?|lawyers?|abogados?|solicitors?|legal (services|advice|team)|practice areas?|free (case )?(evaluation|consultation)|personal injury|immigration|family law|employment law|bufete)\b/i, weight: 4 },
+  { template: 'legal-intake', label: 'Asks prospective clients to describe their case', pattern: /\b(tell us about your case|case (evaluation|review)|new client (intake|enquir\w+|inquir\w+)|contact (our|a) (lawyer|attorney)|consulta)\b/i, weight: 3 },
 ];
 
 export const needs = [
-  { id: 'bookings', template: 'leads', label: 'Takes bookings or enquiries' },
-  { id: 'store', template: 'shopify', label: 'Sells on Shopify' },
-  { id: 'past', template: 'reactivation', label: 'Has lots of past customers or old leads' },
-  { id: 'onboard', template: 'onboarding', label: 'Onboards customers, staff or vendors' },
-  { id: 'team', template: 'knowledge', label: 'Has 100+ staff and internal documents' },
-  { id: 'reports', template: 'briefing', label: 'Leaders want regular performance reports' },
-  { id: 'approvals', template: 'requests', label: 'Processes internal requests and approvals' },
+  { id: 'database', template: 'database-connector', label: 'Staff need answers from their own database' },
+  { id: 'api', template: 'api-connector', label: 'A key system has an API but no assistant connector' },
+  { id: 'changes', template: 'approved-actions', label: 'Staff make changes that need approval' },
+  { id: 'saas', template: 'saas-app', label: 'Sells a SaaS product with an API' },
+  { id: 'insurance', template: 'servicing-desk', label: 'An insurance agency with a servicing team' },
+  { id: 'operations', template: 'operations-desk', label: 'Answers customer, order and stock questions across systems' },
+  { id: 'quotes', template: 'quote-desk', label: 'Builds quotes from a price book' },
+  { id: 'legal', template: 'legal-intake', label: 'A law firm with new-client enquiries' },
 ] as const;
 
 const bookingTech = /calendly|acuity|fresha|vagaro|booksy|setmore|simplybook|square appointments|mindbody|zocdoc|opentable|resy|cal\.com|hubspot meetings/i;
@@ -122,13 +121,10 @@ export function evidenceFor(facts: ClientFacts): Evidence[] {
     if (match) found.push({ templateId: s.template, label: s.label, quote: quoteAround(text, match), source: 'site', weight: s.weight });
   }
   for (const tech of facts.site?.tech ?? []) {
-    if (tech.name === 'Shopify') found.push({ templateId: 'shopify', label: 'Store runs on Shopify', quote: tech.evidence, source: 'site', weight: 6 });
-    if (tech.kind === 'booking' || bookingTech.test(tech.name)) found.push({ templateId: 'leads', label: 'Uses an online booking tool', quote: tech.evidence, source: 'site', weight: 3 });
-    if (tech.kind === 'email') found.push({ templateId: 'reactivation', label: 'Collects emails for marketing', quote: tech.evidence, source: 'site', weight: 2 });
-    if (tech.kind === 'crm') found.push({ templateId: 'leads', label: 'Captures leads into a CRM', quote: tech.evidence, source: 'site', weight: 2 });
-  }
-  if (facts.website.trim().toLowerCase().endsWith('.myshopify.com')) {
-    found.push({ templateId: 'shopify', label: 'Store runs on Shopify', quote: 'Website address ends in myshopify.com', source: 'site', weight: 6 });
+    // A CRM on the site means customer records the Operations Desk can read; online ordering means orders and stock.
+    if (tech.kind === 'crm') found.push({ templateId: 'operations-desk', label: 'Keeps customers in a CRM', quote: tech.evidence, source: 'site', weight: 2 });
+    if (tech.kind === 'platform') found.push({ templateId: 'operations-desk', label: 'Takes orders online', quote: tech.evidence, source: 'site', weight: 1 });
+    if (tech.kind === 'booking' || bookingTech.test(tech.name)) found.push({ templateId: 'database-connector', label: 'Runs bookings in a system staff look up', quote: tech.evidence, source: 'site', weight: 1 });
   }
   for (const id of facts.told) {
     const need = needs.find(n => n.id === id);
@@ -157,12 +153,10 @@ export type Match = { template: Template; score: number; reasons: Evidence[]; co
 /** Every template with its score, strongest first. Negative evidence lowers a score but is never shown as a reason. */
 export function rank(facts: ClientFacts): Match[] {
   const evidence = evidenceFor(facts);
-  const shopifyConfirmed = evidence.some(e => e.templateId === 'shopify' && e.weight >= 4);
   return templates.map(template => {
     const mine = evidence.filter(e => e.templateId === template.id)
       .filter((e, i, all) => all.findIndex(x => x.label === e.label && x.source === e.source) === i);
-    let score = mine.reduce((sum, e) => sum + e.weight, 0);
-    if (template.id === 'shopify' && !shopifyConfirmed) score = Math.min(score, 1);
+    const score = mine.reduce((sum, e) => sum + e.weight, 0);
     return { template, score, reasons: mine.filter(e => e.weight > 0), confidence: score >= 5 ? 'strong' as const : 'possible' as const };
   }).sort((a, b) => b.score - a.score || templates.indexOf(a.template) - templates.indexOf(b.template));
 }
@@ -170,15 +164,12 @@ export function rank(facts: ClientFacts): Match[] {
 export const discover = (facts: ClientFacts): Match[] => rank(facts).filter(m => m.score >= 3);
 
 const kinds: [Kind, RegExp][] = [
-  ['insurance', /\b(health insurance|insurance (polic(y|ies)|plans?|company|provider)|insurers?|policyholders?)\b/i],
-  ['supplier', /\b(medical[- ]surgical|medical (supplies|products)|wholesale|distributors?|manufactur\w+ and distribut\w+|supply chain solutions)\b/i],
-  ['furnishing', /\b(furniture|furnishings?|interior design|space planning)\b/i],
-  ['beauty', /\b(salon|hair|barber|beauty|spa|nails?|lash|brow|stylist|massage)\b/i],
-  ['health', /\b(dental|dentist|clinic|physio\w*|chiropract\w*|medical|health|therapy|patients?|vet(erinary)?|optometr\w+)\b/i],
-  ['home', /\b(plumb\w+|electric\w+|roof\w*|hvac|landscap\w+|cleaning|renovat\w+|builder|repairs?|install\w*)\b/i],
-  ['retail', /\b(shop|store|products?|collection|apparel|outdoor|gear|cart)\b/i],
+  ['insurance', /\b(insurance (agency|agencies|broker\w*|company|provider|polic(y|ies)|plans?)|insurers?|brokerage|policyholders?|independent agen(t|cy)|mga)\b/i],
+  ['legal', /\b(law firm|attorneys?|lawyers?|abogados?|solicitors?|legal services|bufete|practice areas?)\b/i],
+  ['saas', /\b(saas|software as a service|free trial|per (user|seat)|api (docs|reference)|oauth|our app)\b/i],
+  ['supplier', /\b(wholesale|distribut(or|ors|ion)|b2b|supplies|supply chain|manufactur\w+|trade (customers|accounts)|industrial)\b/i],
   ['organization', /\b(\d{3,} (employees|staff|people)|logistics|enterprise|offices|headquarters|group)\b/i],
-  ['professional', /\b(law|legal|accounting|accountants?|architect\w*|consult\w*|agency|studio|advisors?|firm|software|b2b|recruit\w*|staffing)\b/i],
+  ['professional', /\b(accounting|accountants?|architect\w*|consult\w*|agency|studio|advisors?|firm|recruit\w*|staffing|engineering)\b/i],
 ];
 
 export function kindOf(facts: ClientFacts): Kind {
@@ -187,9 +178,8 @@ export function kindOf(facts: ClientFacts): Kind {
 }
 
 export const kindLabel: Record<Kind, string> = {
-  insurance: 'Insurance provider',
-  supplier: 'Supplier or distributor', furnishing: 'Furniture and furnishings retailer', beauty: 'Salon or beauty business', health: 'Health practice', home: 'Home services', professional: 'Professional services',
-  retail: 'Retail or e-commerce', organization: 'Mid-sized organization', general: 'Business',
+  insurance: 'Insurance agency or broker', legal: 'Law firm', saas: 'SaaS company', supplier: 'Distributor or supplier',
+  professional: 'Professional services', organization: 'Mid-sized organization', general: 'Business',
 };
 
 export function hostOf(raw: string) {
@@ -235,7 +225,10 @@ export function inferName(site: SiteRead | undefined, website: string) {
   return stem ? stem.split(/[-_]/).map(w => w.length <= 3 && /^[a-z]+$/.test(w) && stem.length <= 4 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
 }
 
-const iconFor: Record<string, FindingIcon> = { requests: 'quote', knowledge: 'catalogue', leads: 'booking', onboarding: 'team', briefing: 'business', reactivation: 'business', shopify: 'catalogue' };
+const iconFor: Record<string, FindingIcon> = {
+  'database-connector': 'catalogue', 'api-connector': 'service', 'approved-actions': 'team', 'saas-app': 'service', 'saas-readonly': 'service',
+  'servicing-desk': 'team', 'carrier-pack': 'business', 'operations-desk': 'catalogue', 'quote-desk': 'quote', 'legal-intake': 'note',
+};
 
 /** Findings for the understanding screen, with where each came from. A prepared summary brings its own; a live read uses what the homepage says. */
 export function findingsFor(facts: ClientFacts): SiteFinding[] {

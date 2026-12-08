@@ -62,18 +62,18 @@ export function advise(ctx: AdvisorContext, question: string): AdvisorReply {
     };
   }
   if (/alternativ|instead|other option|something else|what else|other solution/.test(q)) {
-    if (!ctx.alternatives.length) return { text: `Nothing else fits ${clientName} as clearly from what we found. You can still browse all seven templates.`, link: 'alternative' };
+    if (!ctx.alternatives.length) return { text: `Nothing else fits ${clientName} as clearly from what we found. You can still browse every template in the catalogue.`, link: 'alternative' };
     return { text: `Other options that fit ${clientName}:`, points: ctx.alternatives.slice(0, 3).map(m => `${m.template.name} — ${m.reasons[0]?.label ?? m.template.tagline}`), link: 'alternative', alternative: ctx.alternatives[0].template.id };
   }
   if (/how long|time|hours|effort|difficult|hard|complex|build it|who builds/.test(q)) {
     const hours = buildHours(t, caps);
     return { text: `About ${hours} hours of build effort for this configuration (${enabled.length} capabilities, ${requiredIntegrations(t, caps).length} connections).`, points: [...t.build, 'No developers? Implementation Assistance can build most of it; Developer Consultation guides your own team.'] };
   }
-  if (/discount|rep.?s? limit|above.*limit/.test(q) && enabled.some(c => c.id === 'quote')) {
-    return { text: 'Discounts within a rep’s limit apply straight away. Anything above it is routed to the sales manager, and the quote stays a draft until it’s approved.', points: ['The limits and approvers come from the client’s pricing rules and are set during the build.', 'Nothing is sent to the customer; the rep reviews every draft.'] };
+  if (/discount|rep.?s? limit|above.*limit/.test(q) && enabled.some(c => c.id === 'discount')) {
+    return { text: 'Discounts within a salesperson’s limit apply straight away. Anything above it goes to the sales manager, and nothing above the maximum is allowed.', points: ['The limits and approvers come from the client’s pricing rules and are set during the build.', 'Nothing is sent to the customer; the rep reviews every draft.'] };
   }
-  if (/who can see|contract pric|restricted|confidential/.test(q) && enabled.some(c => c.id === 'data')) {
-    return { text: 'Each person only sees data their role allows. Contract pricing, for example, can be limited to account managers, and is left out of answers for everyone else.', points: ['Access is read-only and limited to approved tables and views.', 'Every answer shows the source table and when the data was read.'] };
+  if (/who can see|contract pric|restricted|confidential/.test(q) && enabled.some(c => c.id === 'roles')) {
+    return { text: 'Each person only sees data their role allows. Restricted fields, such as salaries, are masked for everyone else, and rows are filtered by role.', points: ['Access is read-only and limited to approved tables and views.', 'Every answer shows the source table and when the data was read.'] };
   }
   if (/wrong|risk|fail|limit|can.?t|cannot|downside|concern|problem/.test(q)) {
     return { text: 'What to be upfront about:', points: [...t.limitations, 'Every capability has a test that must pass before deployment, and failures go to a named person.'] };
@@ -103,9 +103,9 @@ export function advise(ctx: AdvisorContext, question: string): AdvisorReply {
 }
 
 /** Questions a founder commonly asks the advisor. Each one is answered from the template specification only. */
-const commonQuestions = ['What if they don’t use a calendar?', 'What are the alternatives?', 'How long would it take to build?', 'What could go wrong?'];
+const commonQuestions = ['What does it need access to?', 'What are the alternatives?', 'How long would it take to build?', 'What could go wrong?'];
 const extensionQuestions: Record<string, string[]> = {
-  data: ['What if they don’t share inventory data?', 'Who can see contract pricing?', 'What could go wrong?', 'How long would it take to build?'],
-  quote: ['What if they don’t have a price book?', 'What happens above a rep’s discount limit?', 'What could go wrong?', 'How long would it take to build?'],
+  roles: ['What if they won’t share database access?', 'Who can see restricted fields?', 'What could go wrong?', 'How long would it take to build?'],
+  discount: ['What if they don’t have a price book?', 'What happens above a rep’s discount limit?', 'What could go wrong?', 'How long would it take to build?'],
 };
 export const suggestedQuestionsFor = (caps: string[]) => extensionQuestions[caps.find(c => extensionQuestions[c]) ?? ''] ?? commonQuestions;

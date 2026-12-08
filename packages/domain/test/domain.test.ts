@@ -9,10 +9,10 @@ const allCaps = tpl => tpl.capabilities.map(c => c.id);
 const facts = (over = {}) => ({ name: 'Client', website: '', told: [], note: '', ...over });
 
 
-test('catalogue has exactly the seven named templates with complete definitions', () => {
+test('catalogue has exactly the ten Agency Kit templates with complete definitions', () => {
   assert.deepEqual(k.templates.map(x => x.name), [
-    'Knowledge & Action Assistant', 'Lead Qualification & Booking Desk', 'Follow-up & Reactivation Engine', 'Onboarding & Documentation Desk',
-    'Business Briefing Assistant', 'Request & Approval Desk', 'Shopify ChatGPT Shopping App',
+    'Database Connector', 'API Connector', 'Approved Actions pack', 'SaaS App Starter', 'Read-only SaaS App',
+    'Insurance Servicing Desk', 'Insurance Carrier Connector pack', 'Operations Desk', 'Quote and Proposal Desk', 'Legal Intake-to-Matter Desk',
   ]);
   for (const tpl of k.templates) {
     assert.ok(tpl.buyer && tpl.problem && tpl.outcome && tpl.howItRuns, tpl.id);
@@ -45,7 +45,7 @@ test('suggested prices meet the target margins and margin is profit over price',
 });
 
 test('zero price has no margin and shows the full cost as a loss', () => {
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const r = k.economics(tpl, k.defaultCapabilities(tpl), { ...k.defaultEstimate(tpl), setupPrice: 0, monthlyPrice: 0 });
   assert.equal(r.setupMargin, null);
   assert.equal(r.monthlyMargin, null);
@@ -54,7 +54,7 @@ test('zero price has no margin and shows the full cost as a loss', () => {
 });
 
 test('a price below cost produces a negative margin', () => {
-  const tpl = t('briefing');
+  const tpl = t('database-connector');
   const e = k.defaultEstimate(tpl);
   const base = k.economics(tpl, k.defaultCapabilities(tpl), e);
   const r = k.economics(tpl, k.defaultCapabilities(tpl), { ...e, monthlyPrice: Math.floor(base.monthlyCost / 2) });
@@ -62,7 +62,7 @@ test('a price below cost produces a negative margin', () => {
 });
 
 test('assistance changes one-time cost without double counting hours', () => {
-  const tpl = t('knowledge');
+  const tpl = t('api-connector');
   const caps = k.defaultCapabilities(tpl);
   const team = k.economics(tpl, caps, k.defaultEstimate(tpl, 'team'));
   const consult = k.economics(tpl, caps, k.defaultEstimate(tpl, 'consultation'));
@@ -77,7 +77,7 @@ test('assistance changes one-time cost without double counting hours', () => {
 });
 
 test('capabilities change build hours, calls and price', () => {
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const fewer = k.economics(tpl, [], k.defaultEstimate(tpl));
   const more = k.economics(tpl, allCaps(tpl), k.defaultEstimate(tpl));
   assert.ok(more.hours > fewer.hours && more.calls >= fewer.calls && more.setupPrice >= fewer.setupPrice);
@@ -94,7 +94,7 @@ test('hosting follows the published per-app plans', () => {
 });
 
 test('usage scenarios scale cost with volume and handle very high usage', () => {
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   const rows = k.scenarioTable(tpl, k.defaultCapabilities(tpl), k.defaultEstimate(tpl));
   assert.deepEqual(rows.map(r => r.id), ['low', 'expected', 'high']);
   assert.ok(rows[0].result.monthlyCost < rows[1].result.monthlyCost && rows[1].result.monthlyCost < rows[2].result.monthlyCost);
@@ -103,7 +103,7 @@ test('usage scenarios scale cost with volume and handle very high usage', () => 
 });
 
 test('invalid inputs are clamped rather than producing NaN', () => {
-  const tpl = t('requests');
+  const tpl = t('approved-actions');
   const r = k.economics(tpl, k.defaultCapabilities(tpl), { ...k.defaultEstimate(tpl), volume: -5, rate: Number.NaN, setupPrice: -100 });
   for (const v of [r.volume, r.labour, r.monthlyCost, r.setupPrice, r.yearOne]) assert.ok(Number.isFinite(v));
   assert.equal(r.volume, 0);
@@ -116,15 +116,9 @@ test('no evidence means no recommendation', () => {
   assert.deepEqual(k.discover(facts({ name: 'Quiet Co', website: 'quiet.example' })), []);
 });
 
-test('Shopify is never recommended without Shopify evidence', () => {
-  const store = { status: 'read', url: 'https://shoes.com/', title: 'Shoes', headings: [], links: ['Add to cart', 'Checkout'], excerpt: 'Free shipping on all orders. Add to cart.', tech: [], at: '' };
-  assert.ok(!k.discover(facts({ website: 'shoes.com', site: store, note: 'They run an online store selling shoes' })).some(m => m.template.id === 'shopify'));
-  assert.ok(k.discover(facts({ website: 'shoes.com', site: store, told: ['store'] })).some(m => m.template.id === 'shopify'), 'the agency confirming Shopify counts');
-});
-
 test('negated notes do not create evidence', () => {
-  const ms = k.discover(facts({ note: "They don't take bookings or appointments." }));
-  assert.ok(!ms.some(m => m.template.id === 'leads'));
+  const ms = k.discover(facts({ note: "They don't send quotes or proposals." }));
+  assert.ok(!ms.some(m => m.template.id === 'quote-desk'));
 });
 
 test('hostOf normalises websites', () => {
@@ -138,7 +132,7 @@ test('hostOf normalises websites', () => {
 const shopifyWork = () => {
   const s = k.emptyWorkspace();
   const c = k.upsertClient(s, { ...k.blankClient(), name: 'Fernwood', website: 'fernwood.example' });
-  return { s, c, w: k.startWork(s, c.id, t('shopify')) };
+  return { s, c, w: k.startWork(s, c.id, t('saas-app')) };
 };
 
 test('the same client is the same website and name; solutions are deduplicated by client and template', () => {
@@ -146,7 +140,7 @@ test('the same client is the same website and name; solutions are deduplicated b
   const again = k.upsertClient(s, { ...k.blankClient(), name: '  fernwood ', website: 'https://www.fernwood.example/' });
   assert.equal(again.id, c.id);
   assert.equal(s.clients.length, 1);
-  assert.equal(k.startWork(s, c.id, t('shopify')).id, w.id);
+  assert.equal(k.startWork(s, c.id, t('saas-app')).id, w.id);
   assert.equal(s.work.length, 1);
 });
 
@@ -169,7 +163,7 @@ test('a branch on the same website is a separate client and never renames the ex
 
 test('tests block deployment until every critical check passes', () => {
   const { w } = shopifyWork();
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   k.recordTests(w, tpl);
   assert.equal(k.deployable(w), false);
   assert.equal(k.beginDeploy(w), undefined);
@@ -186,7 +180,7 @@ test('tests block deployment until every critical check passes', () => {
 test('turning approval off fails the human approval check', () => {
   const s = k.emptyWorkspace();
   const c = k.upsertClient(s, { ...k.blankClient(), name: 'Maple', website: 'maple.example' });
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const w = k.startWork(s, c.id, tpl);
   w.config.approval = false;
   const approval = k.runTests(w, tpl).find(r => r.id === 'approval');
@@ -195,16 +189,16 @@ test('turning approval off fails the human approval check', () => {
 
 test('price edits do not invalidate tests; capability changes do', () => {
   const { w } = shopifyWork();
-  k.recordTests(w, t('shopify'));
+  k.recordTests(w, t('saas-app'));
   w.estimate.monthlyPrice = 999;
   assert.ok(k.currentTests(w));
-  w.config.capabilities = w.config.capabilities.slice(0, -1);
+  w.config.capabilities = w.config.capabilities.filter(c => c !== 'write');
   assert.equal(k.currentTests(w), undefined);
 });
 
 const readyToDeploy = () => {
   const ctx = shopifyWork();
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   for (const i of tpl.integrations) ctx.w.config.connections[i.id] = 'sandbox';
   ctx.w.config.contact = 'ops@fernwood.example';
   ctx.w.config.dataAccess = true;
@@ -242,7 +236,7 @@ test('an interrupted deployment resumes where it stopped', () => {
 
 test('a new configuration deploys as a new version and supersedes the old one', () => {
   const { w } = readyToDeploy();
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   const first = k.beginDeploy(w);
   while (w.releases[0].status === 'deploying') k.advanceDeploy(w, first.version, false);
   w.config.assistantName = 'Fernwood guide';
@@ -285,7 +279,7 @@ test('every template demo runs its full guided walkthrough', () => {
 });
 
 test('consequential actions wait for confirmation, which replays once', () => {
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const ctx = ctxFor(tpl);
   let s = k.startDemo(ctx);
   let confirm;
@@ -302,17 +296,22 @@ test('consequential actions wait for confirmation, which replays once', () => {
   assert.notEqual(done.text, s.messages.at(-1).text);
 });
 
-test('with approval off, the walkthrough never asks for confirmation', () => {
+test('with confirmations off, self-approved changes run at once; approvals the product requires are still asked for', () => {
   for (const tpl of k.templates) {
     const ctx = ctxFor(tpl, { approval: false });
     let s = k.startDemo(ctx);
-    for (const step of k.tourFor(tpl.id).filter(x => !x.action.startsWith('confirm:'))) s = k.act(ctx, s, { action: step.action, label: step.label });
-    assert.ok(!s.messages.some(m => m.widget?.type === 'confirm'), tpl.id);
+    for (const step of k.guideFor(ctx)) if (!step.action.startsWith('confirm:') || s.memory['pending:' + step.action.slice(8)]) s = k.act(ctx, s, { action: step.action, label: step.label });
+    const required = k.desks[tpl.id].tour.some(x => x.gate === 'required');
+    assert.equal(s.messages.some(m => m.widget?.type === 'confirm'), required, tpl.id);
   }
+  const actions = ctxFor(t('approved-actions'), { approval: false });
+  const s = k.act(actions, k.startDemo(actions), { action: 'change', label: 'Move the delivery' });
+  assert.match(s.messages.at(-1).text, /confirmation is switched off/);
+  assert.equal(s.memory.executed, true);
 });
 
 test('disabled capabilities are explained rather than performed', () => {
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const ctx = ctxFor(tpl, { caps: [] });
   let s = k.startDemo(ctx);
   for (const step of k.tourFor(tpl.id)) s = k.act(ctx, s, { action: step.action, label: step.label });
@@ -325,19 +324,8 @@ test('free text is understood or answered with what the demo can do', () => {
     const s = k.act(ctx, k.startDemo(ctx), { text: 'qwerty zxcvb' });
     assert.ok(s.messages.at(-1).text.length > 0 && s.messages.at(-1).from === 'bot', tpl.id);
   }
-  assert.equal(k.intentFor('leads', 'Can I book a haircut on Saturday?') !== undefined, true);
+  assert.equal(k.intentFor('operations-desk', 'Do we have 40 units of K-220 in Leeds?') !== undefined, true);
 });
-
-test('Shopify demo uses real catalogue products when available', () => {
-  const tpl = t('shopify');
-  const products = [{ title: 'Trail Runner', price: 'USD 120.00', available: true }];
-  const ctx = ctxFor(tpl, { client: { name: 'Store', host: 'store.com', kind: 'retail', products, productSource: 'Public catalogue, store.com' } });
-  const s = k.act(ctx, k.startDemo(ctx), { action: k.tourFor('shopify')[0].action, label: 'Show me popular products' });
-  const widget = s.messages.find(m => m.widget?.type === 'products')?.widget;
-  assert.ok(widget && widget.products.some(p => p.title === 'Trail Runner'));
-});
-
-/* Import */
 
 test('client import maps headers, skips blanks and falls back to first column', () => {
   const a = k.importRows(k.csvParse('Company,Website,Notes\nMaple,maple.com,Salon\n,,\nHarbor,not a site,Logistics\n'));
@@ -361,73 +349,30 @@ const walk = (f, pick = (q, a) => demoAnswer(f, a, q)) => {
   return { a, asked };
 };
 
-test('intake always asks at least one and never more than three questions', () => {
-  for (const [host] of Object.entries(fictionalSites)) {
-    const f = siteFacts(host, 'Client');
-    assert.ok(k.nextQuestion(f, {}), host + ' asks a first question');
-    for (const pick of [undefined, q => q.options.find(o => o.unsure)?.id ?? q.options[0].id, q => q.options.at(-1).id]) {
-      const { asked } = walk(f, pick);
-      assert.ok(asked.length >= 1 && asked.length <= 3, `${host}: ${asked}`);
-      assert.equal(new Set(asked).size, asked.length, 'no question repeats');
-    }
-  }
-  const none = facts({ name: 'Unknown' });
-  assert.ok(walk(none).asked.length <= 3);
-});
-
-test('every question offers an unsure option and accepts custom answers', () => {
-  const f = siteFacts('mapleandmain.example', 'Maple & Main Salon');
-  let a = {};
-  for (let q = k.nextQuestion(f, a); q; q = k.nextQuestion(f, a)) {
-    assert.ok(q.options.some(o => o.unsure), q.id + ' has unsure');
-    assert.ok(q.options.length >= 2 && q.custom, q.id);
-    a = { ...a, [q.id]: demoAnswer(f, a, q) };
-  }
-});
-
 test('custom answers are read for the same signals as notes', () => {
-  const ev = k.answerEvidence({ name: 'X' }, { effort: 'custom:They have missed calls every weekend and stale leads in a spreadsheet' });
+  const ev = k.answerEvidence({ name: 'X' }, { effort: 'custom:Our servicing team re-keys policy changes and renewals by hand' });
   assert.ok(ev.length && ev.every(e => e.source === 'answer'));
-  assert.ok(ev.some(e => e.templateId === 'leads'));
-});
-
-test('changing an earlier answer drops the answers that depended on it', () => {
-  const a = { effort: 'enquiries', 'confirm-leads': 'yes', audience: 'customers' };
-  assert.deepEqual(k.answerAt(a, 0, 'effort', 'reports'), { effort: 'reports' });
-  assert.equal(k.answerAt(a, 1, 'confirm-leads', 'yes'), a, 'same answer keeps everything');
-  assert.deepEqual(Object.keys(k.answerAt(a, 2, 'audience', 'staff')), ['effort', 'confirm-leads', 'audience']);
-  const f = siteFacts('mapleandmain.example', 'Maple');
-  const first = k.questionAt(f, a, 0);
-  assert.equal(first.id, Object.keys(a)[0], 'question at a past step is rebuilt from earlier answers');
-});
-
-test('feedback describes only what the answer changed', () => {
-  const f = facts({ name: 'Blank' });
-  const q = k.nextQuestion(f, {});
-  const positive = q.options.find(o => o.boost && Object.values(o.boost).some(w => w > 0));
-  const msg = k.feedback(f, {}, { [q.id]: positive.id });
-  assert.match(msg, /points to|strengthens|Noted/);
-  assert.equal(k.feedback(f, {}, { [q.id]: 'unsure' }), 'Noted. We’ll keep looking.');
+  assert.ok(ev.some(e => e.templateId === 'servicing-desk'));
 });
 
 test('rank is ordered and negative answers reduce a template', () => {
   const f = siteFacts('mapleandmain.example', 'Maple');
   const r = k.rank(f);
   for (let i = 1; i < r.length; i++) assert.ok(r[i - 1].score >= r[i].score);
-  const leadsBefore = r.find(m => m.template.id === 'leads').score;
-  const no = k.rank({ ...f, extra: k.answerEvidence(f, { 'confirm-leads': 'covered' }) }).find(m => m.template.id === 'leads').score;
+  const leadsBefore = r.find(m => m.template.id === 'servicing-desk').score;
+  const no = k.rank({ ...f, extra: k.answerEvidence(f, { 'confirm-servicing-desk': 'few' }) }).find(m => m.template.id === 'servicing-desk').score;
   assert.ok(no < leadsBefore, 'a “no” lowers the score');
 });
 
 /* Drafts and estimates */
 
 test('estimates use value assumptions implied by answers', () => {
-  const tpl = t('knowledge');
-  const c = { ...k.blankClient(), name: 'Big', answers: { 'confirm-knowledge': 'large' } };
+  const tpl = t('servicing-desk');
+  const c = { ...k.blankClient(), name: 'Big', answers: { 'confirm-servicing-desk': 'many' } };
   const base = k.defaultEstimate(tpl, 'team');
   const e = k.estimateFor(tpl, c, {});
-  const overrides = k.valueOverrides(c.answers, 'knowledge');
-  assert.equal(overrides.people, 250);
+  const overrides = k.valueOverrides(c.answers, 'servicing-desk');
+  assert.equal(overrides.requests, 1800);
   for (const [key, v] of Object.entries(overrides)) assert.equal(e.value[key], v);
   assert.equal(e.volume, base.volume, 'answers never change usage silently');
   // v34: paid assistance is never preselected, even without developers (was 'implementation' in v18).
@@ -473,7 +418,7 @@ test('a simulated tool failure is shown as failed and the reply says so', () => 
 /* Advisor */
 
 test('the scripted advisor answers from the specification and offers reversible changes', () => {
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const ctx = { t: tpl, caps: allCaps(tpl), clientName: 'Maple', alternatives: k.rank(facts()).slice(1, 3), value: '$960/month' };
   const cal = k.advise(ctx, 'What if they don’t use a calendar?');
   assert.ok(cal.actions?.length && cal.actions.every(a => a.on === false));
@@ -512,38 +457,8 @@ test('billing counts only verified live releases and separates manual expenses',
 /* Medline scenario: illustrative sample data, hypothetical opportunities */
 
 
-test('the quote flow prices from the price book, routes a large discount and only drafts after confirmation', () => {
-  const tpl = t('requests');
-  const ctx = ctxFor(tpl, { caps: [...k.defaultCapabilities(tpl), 'quote'], client: { name: 'Medline', host: 'medline.com', kind: 'supplier' } });
-  const tour = k.tourFor('requests', ctx);
-  assert.equal(tour[0].action, 'quote');
-  let s = k.startDemo(ctx);
-  for (const step of tour) s = k.act(ctx, s, { action: step.action, label: step.label });
-  const quotes = s.messages.filter(m => m.widget?.type === 'quote').map(m => m.widget);
-  assert.ok(quotes[0].lines.every(l => l.price > 0) && !quotes[0].discount);
-  assert.equal(quotes.at(-1).discount, 15);
-  assert.ok(s.messages.some(m => m.widget?.type === 'route' && /Sales manager/.test(JSON.stringify(m.widget))));
-  assert.match(quotes.at(-1).note, /Nothing was sent to the customer/);
-  const results = k.runScenarios(k.suiteContext(tpl, ctx.caps, 'A', true));
-  for (const r of results) assert.ok(r.passed, r.name + ' — ' + r.actual);
-});
-
-test('the data flow answers stock with a source, keeps contract pricing restricted and gates the follow-up', () => {
-  const tpl = t('knowledge');
-  const ctx = ctxFor(tpl, { caps: [...k.defaultCapabilities(tpl), 'data'], client: { name: 'Medline', host: 'medline.com', kind: 'supplier' } });
-  let s = k.startDemo(ctx);
-  for (const step of k.tourFor('knowledge', ctx)) s = k.act(ctx, s, { action: step.action, label: step.label });
-  const data = s.messages.find(m => m.widget?.type === 'data').widget;
-  assert.match(data.source, /sample data/);
-  assert.ok(s.messages.some(m => m.widget?.type === 'table' && m.widget.rows.some(r => r.tone === 'flag' && /Contract pricing/.test(r.cells[0]))));
-  assert.ok(s.messages.some(m => m.widget?.type === 'done' && /CS-2281/.test(m.widget.title)));
-  for (const r of k.runScenarios(k.suiteContext(tpl, ctx.caps, 'A', true))) assert.ok(r.passed, r.name + ' — ' + r.actual);
-  for (const text of k.starterMessagesFor('knowledge', ctx.caps)) assert.ok(k.intentFor('knowledge', text), text);
-  for (const text of k.starterMessagesFor('requests', ['quote'])) assert.ok(k.intentFor('requests', text), text);
-});
-
 test('developer consultation and implementation assistance can be combined, and each fee counts once', () => {
-  const tpl = t('requests');
+  const tpl = t('approved-actions');
   const caps = k.defaultCapabilities(tpl);
   const base = k.defaultEstimate(tpl);
   const consult = k.economics(tpl, caps, k.withHelp(base, 'consultation', true));
@@ -576,7 +491,7 @@ test('scenario tests run the scripted conversation for every template and pass b
 });
 
 test('an injected tool failure is caught by the failure scenario, not hidden', () => {
-  const tpl = t('leads');
+  const tpl = t('operations-desk');
   const c = k.suiteContext(tpl, k.defaultCapabilities(tpl), 'A', true);
   const failure = k.runScenarios(c).find(x => x.id === 'scenario-failure');
   assert.ok(failure.trace.failed, 'the scenario really injected a failure');
@@ -585,7 +500,7 @@ test('an injected tool failure is caught by the failure scenario, not hidden', (
 
 test('deployments are per environment; only Production counts as live for billing', () => {
   const { w } = readyToDeploy();
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   const staging = k.beginDeploy(w, 'staging');
   while (staging.status === 'deploying') k.advanceDeploy(w, staging.version, false);
   assert.equal(k.liveRelease(w), undefined, 'staging is not production');
@@ -602,7 +517,7 @@ test('deployments are per environment; only Production counts as live for billin
 
 test('verification reports a mismatch when the deployed configuration was not the tested one', () => {
   const { w } = readyToDeploy();
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   const r = k.beginDeploy(w);
   while (r.status === 'deploying') k.advanceDeploy(w, r.version, false);
   w.config.assistantName = 'Changed';
@@ -611,19 +526,9 @@ test('verification reports a mismatch when the deployed configuration was not th
   assert.equal(k.verified(r), false);
 });
 
-describe('priority (Home ordering)', () => {
-  test('work that is not deployed is always an action (< 9), closer to live first', async () => {
-    const { priority, defaultConfig, defaultEstimate, templateById, stages } = await import('../src');
-    const t = templateById('leads')!;
-    const ps = stages.map(stage => priority({ id: stage, clientId: 'c', templateId: 'leads', stage, createdAt: '', updatedAt: '', config: defaultConfig(t), estimate: defaultEstimate(t), releases: [] }));
-    expect(ps.every(p => p >= 4 && p < 9)).toBe(true);
-    expect([...ps].sort((a, b) => b - a)).toEqual(ps);
-  });
-});
-
 test('billing: an unverified live release is pipeline, not revenue; verifying it makes it count', () => {
   const { w, s } = readyToDeploy();
-  const tpl = t('shopify');
+  const tpl = t('saas-app');
   const r = k.beginDeploy(w)!;
   for (let i = 0; i < k.deploySteps.length; i++) k.advanceDeploy(w, r.version, false);
   assert.ok(k.liveRelease(w));
