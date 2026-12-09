@@ -31,15 +31,15 @@ Where: **onb** = `frontend/tests/onboarding.e2e.mjs`, **proj** = `frontend/tests
 | 23 | Staging first, then promote; billing counts verified Production only | Covered | be deploy, be billing |
 | 24 | Billing: agency, client and project levels, actual vs projected | Covered | ws billing, be billing |
 | 25 | Clients: projects, shared context, opportunities; import staged | Covered | ws (import preview flags duplicate and nameless rows; client page lists projects) |
-| 26 | Template library: seven recorded walkthroughs, Explore opens the playground | Covered (until D26) | ws templates; the Agency Kit catalogue replaces the seven (D26) |
+| 26 | Template library: recorded walkthroughs, Explore opens the playground | Covered | ws templates: the ten Agency Kit templates (D26, M48), every poster loads and a clip plays |
 | 27 | Share link shows the demo without prices or costs | Covered | share |
 | 28 | Icon rail remembered, fluid work area, proposal resources, approval question, existing or new client | Covered | ws (rail remembered across a refresh, M39); proj (proposal resources, approval question); New project's existing/new client in ws |
 | 29 | Mobile: onboarding and the project fit | Covered | onb and proj at 390×844, no overflow |
 | 30 | Mobile: workspace fits | Covered | ws mobile; demo workspace N/A |
-| 31 | Multi-turn insurance, editable widgets, cancellation as a finish line, persistence | Partly | dom insurance and scenario tests; no browser check |
+| 31 | Multi-turn desk, approval cards, finish lines, persistence | Covered (Phase 2b) | ws: every template's guided walkthrough reaches its finish line in the browser with no page error (M45 E8); dom `kit.test.ts` for each finish line, declined approvals and failures. v34's insurance guide was replaced by the staff-facing Servicing Desk (M44-7) |
 | 32 | Illustration motion settles on form interaction | Partly | Screenshots and reduced-motion CSS; no browser check |
 | 33 | Guided manual takeover, explanation progress, reduced motion | Partly | onb: closing and reopening keeps the session, Restart clears it; no takeover or reduced-motion browser check |
 | 34 | Requested changes: describe, clarify, review, confirm; v2 waits; implementation locked | Covered | proj |
 | 35 | Requested changes: cancelling discards the draft | Covered | `decisions`: Requested changes → Cancel → no draft, no revision, still one version |
 
-**Summary (2026-12-08):** 28 covered (some minus excluded parts or adapted), 4 not applicable, 3 partly covered: guided takeover and reduced motion (33), insurance multi-turn and its cancellation finish line (31, rules in dom), illustration motion (32). None blocks a local release.
+**Summary (2026-12-08):** 28 covered (some minus excluded parts or adapted), 4 not applicable, 3 partly covered: guided takeover and reduced motion (33), insurance multi-turn and its cancellation finish line (31, rules in dom), illustration motion (32). **Update (2026-12-09, Phase 2b):** 31 is covered for the ten Agency Kit desks, so 2 remain partly covered (32, 33). None blocks a local release.

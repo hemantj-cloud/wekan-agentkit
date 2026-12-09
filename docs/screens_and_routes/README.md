@@ -73,19 +73,19 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M42 | [AI modes and the six unwired AI features](M42-ai-modes.md) | D32: `AI_MODE` rules/partial/full; ranking, requirements, capabilities, scope wording, proposal intro, revision analysis on their screens | Done (PR #5, deployed 2026-12-09; production `partial`) |
 | M43 | [AI summaries on Home, Operations and Billing](M43-ai-summaries.md) | D32: new summary tasks with rule checks, fallbacks and an evaluation | Not started |
 
-## Phase 2b: the Templates Agency Kit catalogue (D26; replaces the seven templates; M27–M30 below are void)
+## Phase 2b: the Templates Agency Kit catalogue (D26; replaces the seven templates)
 
-**2026-12-08 (D26):** the catalogue becomes the 10 templates of [Templates_Agency_Kit.pdf](../templates/Templates_Agency_Kit.pdf), replacing the seven. M27–M30 were planned on the older PDF and are void; a new plan is needed (recommended timing: right after M33, before M35, because onboarding, the experience, demos and walkthroughs are per template). The table below is history.
-
-Plan: [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md). Technical debt register: [../tech-debt.md](../tech-debt.md). Numbered after M26 but **runs before M18** (D12).
+**2026-12-09:** the catalogue becomes the 10 templates of [Templates_Agency_Kit.pdf](../templates/Templates_Agency_Kit.pdf): 1 Database Connector, 2 API Connector, 3 Approved Actions pack, 4 SaaS App Starter, 5 Read-only SaaS App, 6 Insurance Servicing Desk, 7 Insurance Carrier Connector pack, 8 Operations Desk, 9 Quote and Proposal Desk, 10 Legal Intake-to-Matter Desk. M41 Phase C (C1–C5) moved into M45 and M48. Branch `phase2b-agency-kit`.
 
 | # | Milestone | Scope | Status |
 |---|---|---|---|
-| M27 | [Template foundations](M27-template-foundations.md) | per-template completeness tests, discovery fixtures, no hardcoded "7", split demo scripts | Not started |
-| M28 | [Collections and Self-Service](M28-collections-and-self-service.md) | new templates `collections`, `selfservice` | Not started |
-| M29 | [Template extensions](M29-template-extensions.md) | `leads` services/reschedule, `requests` configurator, `briefing` dashboard | Not started |
-| M30 | [Document Review and Sales](M30-documents-and-sales.md) | new templates `documents`, `sales`; update Phase 3 docs for 11 templates | Not started |
-| M31 | [Client share kit and branding](M31-share-kit-and-branding.md) | client branding in demos; share pricing, video, demo link, Markdown doc (D16) | Superseded by M32 (client branding) and M37 (proposal assets) |
+| M44 | [The Agency Kit catalogue in the domain](M44-agency-kit-catalogue.md) | 10 templates, discovery, intake, one desk engine for the 10 conversations, finish lines, story; `insurance.ts` retired | In progress |
+| M45 | [The kit templates on every screen, and M41 Phase C](M45-kit-experience-and-screens.md) | Experience (scene → try → outcome → compare) with approval cards; Templates, Share and client detail on v34; `v18.ts` and the v18 routes deleted | In progress |
+| M46 | [AI tasks on the kit catalogue](M46-kit-ai.md) | Ranking, configuration, findings icons, revision areas on kit ids; fixtures; 30-site evaluation; `AI_MODE=full` browser check | In progress |
+| M47 | [Existing records on retired template ids](M47-template-data-mapping.md) | Legacy id map, backfill (`--dry-run`, `--prod`), shared proposals untouched; closes TD-T6 | In progress |
+| M48 | [Walkthroughs, verification, docs and release](M48-kit-verification-and-release.md) | Re-recorded walkthroughs, tests, e2e, axe, keyboard, docs, release | In progress |
+
+**Void (history only, do not use):** the seven v18/v34 templates, `docs/phase3/Agency_Templates.pdf`, [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) and M27–M30 ([M27](M27-template-foundations.md), [M28](M28-collections-and-self-service.md), [M29](M29-template-extensions.md), [M30](M30-documents-and-sales.md)). M31 was superseded by M32 and M37.
 
 ## Phase 3: make the simulations real (design: [../phase3/00-design.md](../phase3/00-design.md))
 
@@ -113,7 +113,7 @@ Do these in order. Each item's details are in its milestone file.
 2. ~~**Brand rename to "WeKan AI Studios"**~~ (done 2026-12-08, branch `brand-wekan-ai-studios`, not committed; see the session log below): `PRODUCT_NAME`, v34 `Brand.tsx` logo in the top bar and on the onboarding start, page title, share-page `og:site_name`, Account/Billing copy, site-reader User-Agent. NitroStack named in the diagram and opportunity copy removed (D23); Earnings' three NitroStack mentions wait for M37 (TD-D5).
 3. ~~**Owner:** v34 prototype source~~ (done 2026-12-08: `../wekan-ai-studios-v34`, from `github.com/abhishekd-afk/wekan-ai-studios`).
 4. ~~**M32** domain re-sync~~ (done locally 2026-12-08, review pending) → ~~**M32b** design system~~ (done locally 2026-12-08) → **M33** projects → **M35** onboarding → **M36** Discovery and scope → **M37** proposal, approval, revisions → **M38** Implementation → **M39** Operations → **M40** verification and release. **M34** (LLM service) runs alongside from M32 on.
-5. **Phase 2b** (M27–M30) re-planned on the v34 catalogue.
+5. **Phase 2b** (M44–M48): the Agency Kit catalogue (D26).
 6. **Phase 3** (M18–M26), with the v34 changes noted in its section.
 
 Waiting on others: the NitroStack team (via the PM) for NitroCloud's production URL, Studio API support and app cap (Q-V7). The other questions are decided (D21); the Slack message in [v34 plan §7](../v34/00-scope-change.md) tells the PM what was decided. Owner: C1 prod migration, push, branch protection, start Google Drive verification.

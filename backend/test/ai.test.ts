@@ -102,11 +102,11 @@ describe('AI service (M34): the model proposes, the rules decide', () => {
     const facts = { name: 'Salon', website: 'salon.com', site, told: [], note: '' };
     const ids = rankingTask.fallback({ facts });
     expect(rankingTask.check([...ids].reverse(), { facts })).toBeUndefined();
-    expect(rankingTask.check([...ids, 'shopify'], { facts })).toMatch(/reordering/);
+    expect(rankingTask.check([...ids, 'not-a-template'], { facts })).toMatch(/reordering/);
     expect(introTask.check('Save 30% on calls.', { client: '', agency: '', solution: '', outcome: '', fallback: '' })).toMatch(/number/);
     expect(scopeWordingTask.check(['Replies within 5 minutes.'], { lines: ['Answers in 2 minutes.'] })).toMatch(/number/);
     expect(scopeWordingTask.check(['Replies within two minutes, 2 max.'], { lines: ['Answers in 2 minutes.'] })).toBeUndefined();
-    const t = templateById('leads')!;
+    const t = templateById('operations-desk')!;
     expect(configurationTask.check(['made-up'], { t, facts, kindCaps: [] })).toMatch(/not in this template/);
     expect(requirementsTask.check([{ text: 'No Sunday bookings', kind: 'constraint', quote: 'never book on Sundays' }], { notes: 'We never book on Sundays.' })).toBeUndefined();
     expect(requirementsTask.check([{ text: 'No Sunday bookings', kind: 'constraint', quote: 'closed all weekend long' }], { notes: 'We never book on Sundays.' })).toMatch(/not in the notes/);

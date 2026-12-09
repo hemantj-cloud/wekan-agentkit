@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { defaultCapabilities, kindLabel, templateById, type Kind } from '@agentkit/domain';
-import { Demo } from '../screens/Demo';
+import { Demo } from '../v34/Demo';
 import { PRODUCT_NAME } from '../brand';
 
 /** Client-facing interactive demo. Never shows cost, profit, margin, rates or hours. Query values are sanitised. */
@@ -21,6 +21,6 @@ export function SharePage() {
   return <main className="share-page" id="main" tabIndex={-1} style={{ ['--hue' as string]: t.hue }}>
     <div className="share-head"><p className="eyebrow">Interactive demo for {name}{by ? ' · from ' + by : ''}</p><h1>{t.name}</h1><p className="lede">{t.outcome}</p></div>
     <Demo t={t} client={{ name, host, kind }} caps={caps} assistantName={name + ' assistant'} approval={query.get('a') !== '0'}/>
-    <p className="fine">A demonstration with sample data. Bookings, messages and orders are simulated; nothing reaches a real system.</p>
+    <p className="fine">A demonstration with fictional sample data. Records, approvals and messages are simulated; nothing reaches a real system.</p>
   </main>;
 }

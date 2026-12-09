@@ -1,6 +1,11 @@
 import type { Kind } from './discovery';
 
-export type Surface = 'website' | 'chatgpt' | 'internal' | 'console';
+/**
+ * Where a template's users meet it. `assistant`: the client's own staff, inside Claude or ChatGPT on their team plan.
+ * `directory`: a public app listed in the ChatGPT app directory and the Claude connectors directory, used by a SaaS company's
+ * customers. The catalogue is the 10 templates of the Templates Agency Kit (D26).
+ */
+export type Surface = 'assistant' | 'directory';
 
 /** How an opportunity reads when an extension capability is switched on. */
 export type Framing = { name?: string; noun?: string; problem?: string; outcome?: string; tagline?: string };
@@ -47,6 +52,7 @@ export type Template = {
   capabilities: Capability[];
   integrations: Integration[];
   usage: { unit: string; volume: number; inputTokens: number; outputTokens: number; calls: number };
+  /** Per-client delivery hours before capabilities (the kit's effort for one more client, not the shared template build). */
   baseHours: number;
   maintenanceHours: number;
   value: { label: string; inputs: ValueInput[]; monthly: (v: Record<string, number>) => number; sentence: (v: Record<string, number>) => string };
@@ -57,304 +63,356 @@ export type Template = {
   howItRuns: string;
 };
 
+/** An illustrative staff-time model: requests a month × minutes saved × loaded cost. No savings are claimed (D27). */
+const staffTime = (label: string, requests: string, volume: number, minutes: number, cost: number) => ({
+  label,
+  inputs: [
+    { key: 'requests', label: requests, value: volume },
+    { key: 'minutes', label: 'Staff minutes saved on each', value: minutes },
+    { key: 'cost', label: 'Loaded staff cost per hour', value: cost, unit: '$' as const },
+  ],
+  monthly: (v: Record<string, number>) => v.requests * v.minutes / 60 * v.cost,
+  sentence: (v: Record<string, number>) => `${Math.round(v.requests * v.minutes / 60).toLocaleString()} staff hours a month`,
+});
+
+const both = 'Claude and ChatGPT, for the client’s staff';
+
 export const templates: Template[] = [
   {
-    id: 'knowledge',
-    name: 'Knowledge & Action Assistant',
-    tagline: 'Cited answers from company knowledge, plus approved actions',
-    buyer: 'Operations or IT leaders at companies with roughly 200–300 staff',
-    audience: 'Organizations with internal documents, policies and operational systems',
-    problem: 'Staff lose hours searching documents and asking colleagues routine questions, then switch tools to act on the answer.',
-    outcome: 'Staff get a cited answer in seconds and can raise a ticket or book a meeting without leaving the conversation.',
-    surface: 'internal', surfaceLabel: 'Internal assistant · optional ChatGPT app',
-    users: 'Staff', categories: ['productivity', 'automation'],
+    id: 'database-connector',
+    name: 'Database Connector',
+    tagline: 'Staff ask their own database questions in Claude or ChatGPT, with role-based access and no free SQL',
+    buyer: 'Operations, finance or IT leads at firms of 20–500 staff on Claude or ChatGPT team plans',
+    audience: 'Firms whose jobs, orders, invoices or tickets live in their own PostgreSQL, MySQL, SQL Server or MongoDB database',
+    problem: 'Staff wait for someone who can write a query, or export spreadsheets, to answer routine questions about their own records.',
+    outcome: 'Staff ask in plain words and get a table, a record card or a chart from approved entities only, filtered by their role.',
+    surface: 'assistant', surfaceLabel: 'Private connector in ' + both,
+    users: 'Operations, finance, account management and support staff', categories: ['productivity'],
     hue: '#4f6bed',
     capabilities: [
-      { id: 'search', name: 'Permission-aware search', detail: 'Searches only the sources each person is allowed to see.', core: true, on: true, hours: 10, calls: 1, needs: 'docs', tool: 'search_documents', test: 'A user without access to HR files gets no HR content.' },
-      { id: 'cite', name: 'Answers with citations', detail: 'Every answer links to the passage it came from.', core: true, on: true, hours: 4, calls: 0, tool: 'cite_sources', test: 'Each answer includes at least one source excerpt.' },
-      { id: 'data', name: 'Query business data', detail: 'Answers from product, inventory and order data, read-only and filtered by role, with the source table and time shown.', on: false, hours: 10, calls: 1, needs: 'database', tool: 'query_database', test: 'A stock question returns figures with their source and timestamp, and restricted fields stay hidden.', suggest: ['supplier', 'furnishing'],
-        framing: { noun: 'knowledge & action assistant', tagline: 'Cited answers from product, inventory and order data, with permissions respected and actions one step away', problem: 'Sales and service teams wait on colleagues, or switch between systems, to answer product, stock and order questions, then switch tools again to act on the answer.', outcome: 'Anyone can ask in plain words and get a cited answer from live product, inventory and order data, with permissions respected, then act on it without leaving the conversation.' } },
-      { id: 'policy', name: 'Policy and coverage answers', detail: 'Answers advisors’ and service teams’ questions about plans, cover, waiting periods and exclusions from the approved policy wordings, citing the clause.', on: false, hours: 6, calls: 1, needs: 'docs', tool: 'search_policy_wordings', test: 'A coverage question cites the clause from the current policy wording, and anything outside the wordings goes to a person.', suggest: ['insurance'],
-        framing: { name: 'Policy Knowledge Assistant', noun: 'policy assistant', tagline: 'Cited answers from policy wordings for advisors and service teams', problem: 'Advisors and service teams search long policy wordings while a customer waits, and answers about cover vary from person to person.', outcome: 'An advisor asks in plain words and gets the answer from the approved policy wording with the clause cited, then raises the follow-up in the same place.' } },
-      { id: 'tickets', name: 'Create tickets', detail: 'Prepares a ticket and files it after approval.', on: true, hours: 6, calls: 1, needs: 'ticketing', consequential: true, tool: 'create_ticket', test: 'A ticket is filed only after the user approves it.' },
-      { id: 'meetings', name: 'Book meetings', detail: 'Finds a free slot and books after approval.', on: false, hours: 6, calls: 1, needs: 'calendar', consequential: true, tool: 'book_meeting', test: 'A meeting is booked only after the user approves it.' },
-      { id: 'records', name: 'Update records', detail: 'Edits an approved field in a connected system.', on: false, hours: 8, calls: 1, needs: 'records', consequential: true, tool: 'update_record', test: 'Record changes show a before-and-after for approval.' },
-      { id: 'chatgpt', name: 'ChatGPT app surface', detail: 'The same tools exposed as a ChatGPT app over MCP, where the client’s plan allows it.', on: false, hours: 8, calls: 0, tool: 'chatgpt_app', test: 'The ChatGPT surface returns the same cited answer as the internal assistant.' },
+      { id: 'entities', name: 'Approved entities only', detail: 'Lists and describes only the tables and fields the client approved, in business names.', core: true, on: true, hours: 1, calls: 1, needs: 'database', tool: 'list_entities', test: 'An entity outside entities.json is never listed or described.' },
+      { id: 'search', name: 'Search records', detail: 'Filtered, paged search with at most 100 rows and a cursor for the rest; the query is built by the connector, never written by the model.', core: true, on: true, hours: 1, calls: 1, needs: 'database', tool: 'search_records', test: 'A result over the limit is truncated with a cursor, and an injection attempt in a filter value returns no extra rows.' },
+      { id: 'record', name: 'Open one record', detail: 'Shows one record as a card with its related fields.', core: true, on: true, hours: 0.5, calls: 1, needs: 'database', tool: 'get_record', test: 'Opening a record outside the person’s row filter returns “not found”.' },
+      { id: 'roles', name: 'Roles, row filters and field masks', detail: 'Each person sees only their rows and unmasked fields, from the client’s identity provider.', core: true, on: true, hours: 1, calls: 0, tool: 'apply_role', test: 'Over 20 adversarial prompts, a person never sees another role’s rows or a masked field.' },
+      { id: 'reports', name: 'Aggregates and saved reports', detail: 'Totals, counts and the client’s named reports, drawn as a bar chart.', on: true, hours: 0.5, calls: 1, needs: 'database', tool: 'run_report', test: 'A saved report returns the same totals as the client’s own query.' },
     ],
     integrations: [
-      { id: 'docs', name: 'Knowledge sources', examples: 'Google Drive, SharePoint, Confluence', scope: 'Read access to approved folders, with per-user permissions' },
-      { id: 'database', name: 'Business database', examples: 'ERP, inventory or order database (SAP, Oracle, PostgreSQL, Snowflake)', scope: 'Read-only access to approved tables and views' },
-      { id: 'ticketing', name: 'Ticketing', examples: 'Jira Service Management, Zendesk, Freshservice', scope: 'Create tickets in one queue' },
-      { id: 'calendar', name: 'Calendar', examples: 'Google Calendar, Outlook', scope: 'Read availability and create events' },
-      { id: 'records', name: 'System of record', examples: 'HubSpot, Salesforce, an HRIS', scope: 'Update a short list of approved fields' },
+      { id: 'database', name: 'Client database', examples: 'PostgreSQL, MySQL, SQL Server, MongoDB', scope: 'A read-only database account limited to the approved entities' },
+      { id: 'identity', name: 'Identity provider', examples: 'Microsoft Entra ID, Google Workspace, Okta', scope: 'Sign-in and the role of each person' },
     ],
-    usage: { unit: 'questions', volume: 6000, inputTokens: 6000, outputTokens: 500, calls: 2 },
-    baseHours: 16, maintenanceHours: 4,
-    value: {
-      label: 'Staff time saved',
-      inputs: [
-        { key: 'people', label: 'Staff using it', value: 250 },
-        { key: 'minutes', label: 'Minutes saved per person each week', value: 15 },
-        { key: 'cost', label: 'Loaded staff cost per hour', value: 35, unit: '$' },
-      ],
-      monthly: v => v.people * v.minutes / 60 * 4.33 * v.cost,
-      sentence: v => `${Math.round(v.people * v.minutes / 60 * 4.33).toLocaleString()} staff hours a month`,
-    },
-    prerequisites: ['A list of approved knowledge sources', 'Single sign-on or an identity provider for permissions', 'A named owner for each action'],
-    limitations: ['Answers only cover connected, authorized sources.', 'Actions run through approved connectors and need user approval.', 'ChatGPT app availability depends on the client’s ChatGPT plan and app review.'],
-    build: ['Connect the approved knowledge sources with per-user permissions.', 'Choose which actions are allowed and who approves them.', 'Load ten real questions and check every answer cites the right source.'],
-    maintenance: ['Re-index sources when folders change.', 'Review unanswered questions monthly.', 'Rotate connector credentials before they expire.'],
-    howItRuns: 'An MCP server exposes search, citation and action tools. The internal assistant and the optional ChatGPT app call the same tools.',
+    usage: { unit: 'questions', volume: 3000, inputTokens: 3000, outputTokens: 400, calls: 1 },
+    baseHours: 0.5, maintenanceHours: 1,
+    value: staffTime('Staff time saved', 'Questions answered each month', 3000, 6, 40),
+    prerequisites: ['A read-only database account', 'The list of entities, fields and reports staff may use', 'The roles, row filters and masked fields', 'Network access from the connector to the database (IP allowlist)'],
+    limitations: ['No free SQL: only the approved entities, filters and reports.', 'Read-only; changes need the Approved Actions pack.', 'Slow queries are cut off; very large tables need an index or a saved report.', 'Data stays in the client’s region only if hosting is chosen there.'],
+    build: ['Fill in connection, entities, roles, reports and limits.', 'Run the 20 adversarial role prompts and the injection checks.', 'Check p95 under 3 seconds on the client’s largest table.', 'Connect in both Claude and ChatGPT and run the example requests.'],
+    maintenance: ['Update entities and reports when the schema changes.', 'Rotate the database credential.', 'Review slow and refused queries monthly.'],
+    howItRuns: 'An MCP server exposes six read tools over the approved entities. Every query is built and parameterised by the connector, with the person’s row filters and field masks applied before it runs.',
   },
   {
-    id: 'leads',
-    name: 'Lead Qualification & Booking Desk',
-    tagline: 'Answers enquiries, qualifies them and books the right appointment',
-    buyer: 'Owners of service businesses and sales teams that rely on inbound enquiries',
-    audience: 'Businesses that receive inbound leads, calls or booking requests',
-    problem: 'Enquiries arrive while the team is busy, go unanswered after hours, or reach sales without the details needed to act.',
-    outcome: 'Every enquiry gets an immediate answer, qualified leads book themselves in, and the right person gets a complete record.',
-    surface: 'website', surfaceLabel: 'Website assistant',
-    users: 'Website visitors', categories: ['cx', 'revenue'],
-    hue: '#e0603a',
-    capabilities: [
-      { id: 'respond', name: 'Instant replies', detail: 'Answers enquiries at any hour from approved business information.', core: true, on: true, hours: 4, calls: 0, tool: 'answer_question', test: 'An after-hours enquiry gets a reply within seconds.' },
-      { id: 'qualify', name: 'Qualify the lead', detail: 'Asks the client’s qualifying questions and scores the answers.', core: true, on: true, hours: 4, calls: 0, tool: 'score_lead', test: 'A lead missing required details is asked for them before booking.' },
-      { id: 'book', name: 'Book appointments', detail: 'Offers real availability and books the chosen slot.', on: true, hours: 6, calls: 2, needs: 'calendar', consequential: true, tool: 'find_slots', test: 'Only free slots are offered and the customer confirms before booking.' },
-      { id: 'consult', name: 'Advisor consultations', detail: 'Captures the cover a visitor wants, matches the right advisor and books a consultation in their calendar.', on: false, hours: 5, calls: 1, needs: 'calendar', consequential: true, tool: 'book_consultation', test: 'A consultation is booked only in a free advisor slot after the visitor confirms, with the cover needs attached.', suggest: ['insurance'],
-        framing: { name: 'Lead Qualification & Consultation Desk', noun: 'consultation desk', tagline: 'Qualifies insurance enquiries and books the right advisor', problem: 'Callback requests wait in a queue, and advisors spend the first minutes of every call collecting details a form could have captured.', outcome: 'A visitor says who they want to cover; the desk qualifies the enquiry, matches the right advisor and books a consultation, so the advisor starts with a complete profile.' } },
-      { id: 'route', name: 'Route to the right person', detail: 'Assigns the lead using the client’s routing rules.', on: true, hours: 3, calls: 0, tool: 'assign_owner', test: 'A lead for each service reaches its named owner.' },
-      { id: 'crm', name: 'Update the CRM', detail: 'Creates or updates the contact with the conversation summary.', on: true, hours: 5, calls: 1, needs: 'crm', consequential: true, tool: 'upsert_contact', test: 'A contact record is created once, without duplicates.' },
-    ],
-    integrations: [
-      { id: 'calendar', name: 'Booking calendar', examples: 'Google Calendar, Outlook, Calendly', scope: 'Read availability and create bookings' },
-      { id: 'crm', name: 'CRM', examples: 'HubSpot, Salesforce, Pipedrive', scope: 'Create and update contacts and deals' },
-    ],
-    usage: { unit: 'conversations', volume: 600, inputTokens: 2500, outputTokens: 350, calls: 2 },
-    baseHours: 14, maintenanceHours: 2,
-    value: {
-      label: 'Recovered bookings',
-      inputs: [
-        { key: 'missed', label: 'Enquiries missed or delayed each month', value: 40 },
-        { key: 'rate', label: 'Share that would book', value: 30, unit: '%' },
-        { key: 'worth', label: 'Gross profit per booking', value: 80, unit: '$' },
-      ],
-      monthly: v => v.missed * v.rate / 100 * v.worth,
-      sentence: v => `${Math.round(v.missed * v.rate / 100)} extra bookings a month`,
-    },
-    prerequisites: ['The client’s qualifying questions and routing rules', 'Calendar access for each bookable person', 'CRM access if records should be updated'],
-    limitations: ['Bookings need live calendar access; the preview uses sample slots.', 'Pricing and policy answers come only from information the client approves.'],
-    build: ['Write the qualifying questions with the client.', 'Connect the booking calendar and set bookable hours.', 'Map each service to an owner and test the handoff.'],
-    maintenance: ['Update services, prices and hours when they change.', 'Review unqualified and dropped conversations monthly.'],
-    howItRuns: 'A website chat calls MCP tools for availability, booking and CRM updates. The hosted chat can be embedded on the client’s site.',
-  },
-  {
-    id: 'reactivation',
-    name: 'Follow-up & Reactivation Engine',
-    tagline: 'Finds past customers worth contacting and drafts consent-safe follow-ups',
-    buyer: 'Owners and marketing leads sitting on a database of past customers or stale leads',
-    audience: 'Businesses with previous customers, inactive prospects or stale lead lists',
-    problem: 'Past customers and old leads go quiet because nobody has time to work out who to contact and what to say.',
-    outcome: 'Eligible contacts get relevant, personal follow-ups, opt-outs are respected and every reply is tracked.',
-    surface: 'console', surfaceLabel: 'Campaign console',
-    users: 'Marketing team', categories: ['revenue', 'automation'],
-    hue: '#c99a1e',
-    capabilities: [
-      { id: 'segment', name: 'Find reactivation opportunities', detail: 'Segments contacts by last activity, purchase and interest.', core: true, on: true, hours: 6, calls: 1, needs: 'crm', tool: 'query_contacts', test: 'Only contacts matching the segment rules are selected.' },
-      { id: 'consent', name: 'Respect consent', detail: 'Excludes unsubscribed and opted-out contacts before anything is drafted.', core: true, on: true, hours: 4, calls: 1, needs: 'email', tool: 'check_consent', test: 'An unsubscribed contact never enters a campaign.' },
-      { id: 'draft', name: 'Personalized follow-ups', detail: 'Drafts a message for each contact from their history.', core: true, on: true, hours: 4, calls: 0, tool: 'draft_message', test: 'Each draft references the contact’s own history.' },
-      { id: 'send', name: 'Automated outreach', detail: 'Sends approved batches through the client’s email provider.', on: true, hours: 5, calls: 1, needs: 'email', consequential: true, tool: 'send_batch', test: 'Nothing sends until a person approves the batch.' },
-      { id: 'track', name: 'Track replies and conversions', detail: 'Records replies, bookings and unsubscribes back in the CRM.', on: true, hours: 4, calls: 1, needs: 'crm', tool: 'log_outcome', test: 'A reply updates the contact’s status once.' },
-    ],
-    integrations: [
-      { id: 'crm', name: 'CRM or customer list', examples: 'HubSpot, Salesforce, Shopify customers', scope: 'Read contacts and history, write campaign status' },
-      { id: 'email', name: 'Email provider with consent data', examples: 'Mailchimp, Klaviyo, HubSpot email', scope: 'Read consent, send approved batches' },
-    ],
-    usage: { unit: 'contacts processed', volume: 1500, inputTokens: 1200, outputTokens: 250, calls: 2 },
-    baseHours: 12, maintenanceHours: 3,
-    value: {
-      label: 'Reactivated customers',
-      inputs: [
-        { key: 'contacts', label: 'Eligible contacts reached each month', value: 400 },
-        { key: 'rate', label: 'Share who come back', value: 3, unit: '%' },
-        { key: 'worth', label: 'Gross profit per returning customer', value: 120, unit: '$' },
-      ],
-      monthly: v => v.contacts * v.rate / 100 * v.worth,
-      sentence: v => `${Math.round(v.contacts * v.rate / 100)} returning customers a month`,
-    },
-    prerequisites: ['Consent and unsubscribe records for every contact', 'Approved message guidelines', 'A person who approves each batch'],
-    limitations: ['Contacts without recorded consent are excluded.', 'Sending follows the client’s email provider limits and local marketing law.'],
-    build: ['Connect the contact source and confirm consent fields.', 'Agree segment rules and message guidelines with the client.', 'Approve a first batch of drafts before enabling sending.'],
-    maintenance: ['Review reply and unsubscribe rates after each batch.', 'Refresh segment rules quarterly.'],
-    howItRuns: 'MCP tools read contacts and consent, draft messages and send approved batches through the client’s email provider.',
-  },
-  {
-    id: 'onboarding',
-    name: 'Onboarding & Documentation Desk',
-    tagline: 'Guides new customers, staff or vendors and chases missing documents',
-    buyer: 'Operations and HR leads who onboard people every week',
-    audience: 'Businesses onboarding customers, employees or vendors',
-    problem: 'New people stall because requirements, documents and owners are scattered across emails, and staff chase the same missing items repeatedly.',
-    outcome: 'Each person sees exactly what is left, uploads documents in one place, and staff only step in when something needs a decision.',
-    surface: 'website', surfaceLabel: 'Onboarding portal assistant',
-    users: 'New customers, staff or vendors', categories: ['cx', 'automation'],
-    hue: '#8b5cc7',
-    capabilities: [
-      { id: 'guide', name: 'Guided onboarding', detail: 'Walks each person through their checklist.', core: true, on: true, hours: 4, calls: 0, tool: 'get_checklist', test: 'A new person sees their own checklist in order.' },
-      { id: 'collect', name: 'Collect information and documents', detail: 'Accepts uploads into approved storage.', core: true, on: true, hours: 6, calls: 1, needs: 'storage', tool: 'store_document', test: 'Uploads land in the approved folder for that person.' },
-      { id: 'missing', name: 'Spot missing requirements', detail: 'Checks what is incomplete and explains what is needed.', core: true, on: true, hours: 3, calls: 0, tool: 'check_requirements', test: 'A missing document is named with the reason it is needed.' },
-      { id: 'answer', name: 'Answer onboarding questions', detail: 'Answers from the client’s approved onboarding guide.', on: true, hours: 3, calls: 1, tool: 'search_guide', test: 'Questions outside the guide are passed to staff.' },
-      { id: 'track', name: 'Track completion', detail: 'Updates progress in the client’s case or HR system.', on: true, hours: 4, calls: 1, needs: 'tracker', tool: 'update_progress', test: 'Completion status updates once per step.' },
-      { id: 'escalate', name: 'Trigger human review', detail: 'Opens a case for staff when an exception needs a decision.', on: true, hours: 3, calls: 1, needs: 'tracker', consequential: true, tool: 'open_case', test: 'Exceptions create one case with the full context.' },
-    ],
-    integrations: [
-      { id: 'storage', name: 'Document storage', examples: 'Google Drive, SharePoint, Box', scope: 'Write to one onboarding folder per person' },
-      { id: 'tracker', name: 'Case or HR system', examples: 'BambooHR, Zendesk, Asana', scope: 'Update onboarding status and open cases' },
-    ],
-    usage: { unit: 'onboarding sessions', volume: 400, inputTokens: 3000, outputTokens: 400, calls: 2 },
-    baseHours: 12, maintenanceHours: 2,
-    value: {
-      label: 'Staff time saved',
-      inputs: [
-        { key: 'people', label: 'People onboarded each month', value: 30 },
-        { key: 'hours', label: 'Staff hours saved per person', value: 2 },
-        { key: 'cost', label: 'Loaded staff cost per hour', value: 40, unit: '$' },
-      ],
-      monthly: v => v.people * v.hours * v.cost,
-      sentence: v => `${Math.round(v.people * v.hours)} staff hours a month`,
-    },
-    prerequisites: ['An approved onboarding checklist', 'Document storage with a retention policy', 'A staff owner for exceptions'],
-    limitations: ['Sensitive documents need the client’s approved storage and retention rules.', 'The assistant does not approve exceptions; staff do.'],
-    build: ['Turn the client’s checklist into steps and required documents.', 'Connect storage with one folder per person.', 'Test an incomplete submission end to end.'],
-    maintenance: ['Update the checklist when requirements change.', 'Review escalations monthly.'],
-    howItRuns: 'A portal assistant calls MCP tools for checklist state, uploads and case creation.',
-  },
-  {
-    id: 'briefing',
-    name: 'Business Briefing Assistant',
-    tagline: 'A weekly briefing from the client’s own systems, with the evidence attached',
-    buyer: 'Owners, managing directors and operations leaders',
-    audience: 'Management teams who rely on reports from several systems',
-    problem: 'Leaders spend hours assembling reports from different tools and still miss the changes that need action.',
-    outcome: 'Leaders get a short briefing with the numbers that moved, why it matters, and a link to the evidence.',
-    surface: 'internal', surfaceLabel: 'Briefing assistant',
-    users: 'Owners and managers', categories: ['productivity'],
+    id: 'api-connector',
+    name: 'API Connector',
+    tagline: 'A curated connector for an internal or niche system that has an API but no connector',
+    buyer: 'Operations or IT leads whose key system (logistics, field service, ERP add-on) has an API and no Claude or ChatGPT connector',
+    audience: 'Firms with an internal or niche system exposed through a REST API',
+    problem: 'Staff copy reference numbers between their system and the assistant, because the assistant can’t reach the system they work in.',
+    outcome: 'Staff look up shipments, work orders or accounts in plain words through up to 15 curated tools, with clear errors when the system is down.',
+    surface: 'assistant', surfaceLabel: 'Private connector in ' + both,
+    users: 'Operations and service staff', categories: ['productivity', 'automation'],
     hue: '#2f8f83',
     capabilities: [
-      { id: 'connect', name: 'Consolidate business systems', detail: 'Reads agreed metrics from connected systems.', core: true, on: true, hours: 8, calls: 2, needs: 'data', tool: 'read_metrics', test: 'Every metric shows its source and timestamp.' },
-      { id: 'summary', name: 'Business summaries', detail: 'Writes a short summary of what changed.', core: true, on: true, hours: 4, calls: 0, tool: 'write_summary', test: 'Every claim in the summary links to a number.' },
-      { id: 'qa', name: 'Answer performance questions', detail: 'Answers follow-up questions about the data.', on: true, hours: 4, calls: 1, tool: 'query_metrics', test: 'A question outside the data says so instead of guessing.' },
-      { id: 'anomalies', name: 'Highlight anomalies', detail: 'Flags unusual changes and trends for review.', on: true, hours: 5, calls: 1, tool: 'detect_anomalies', test: 'A planted outlier is flagged with its evidence.' },
-      { id: 'schedule', name: 'Scheduled briefings', detail: 'Delivers the briefing by email or chat on a schedule.', on: true, hours: 3, calls: 1, needs: 'delivery', tool: 'schedule_delivery', test: 'The briefing is delivered once per schedule.' },
+      { id: 'curate', name: 'Curated tools from the API', detail: 'Imports OpenAPI 3, Postman or a manual description and keeps at most 15 tools with business names. No generic “call any endpoint” tool.', core: true, on: true, hours: 8, calls: 0, tool: 'tools_manifest', test: 'Every tool has three fixture tests, and no tool can call an endpoint outside tools.json.' },
+      { id: 'search', name: 'Search and list', detail: 'Search and list calls with pagination handled and responses trimmed to what matters (25 KB at most).', core: true, on: true, hours: 4, calls: 1, needs: 'api', tool: 'search_resources', test: 'A paged list returns the first page and a way to the next; no response exceeds 25 KB.' },
+      { id: 'get', name: 'Get one item and what relates to it', detail: 'One resource with its related items, such as an order and its shipments.', core: true, on: true, hours: 3, calls: 1, needs: 'api', tool: 'get_resource', test: 'A missing id returns a clear “not found”, never an empty success.' },
+      { id: 'errors', name: 'Clear upstream errors', detail: 'Maps the API’s errors and outages to plain messages; nothing is invented when the system is down.', core: true, on: true, hours: 2, calls: 0, tool: 'map_errors', test: 'A 503 from the API is reported as “the system isn’t responding” and the answer contains no data.' },
+      { id: 'health', name: 'Health and contract check', detail: 'A health check and a nightly contract check that alerts when the API changes shape.', on: true, hours: 3, calls: 1, needs: 'api', tool: 'health_check', test: 'A changed field in the API raises a drift alert the next night.' },
     ],
     integrations: [
-      { id: 'data', name: 'Reporting sources', examples: 'Google Sheets, QuickBooks, Shopify, a database', scope: 'Read-only access to agreed metrics' },
-      { id: 'delivery', name: 'Delivery channel', examples: 'Email, Slack, Microsoft Teams', scope: 'Post to one channel or mailing list' },
+      { id: 'api', name: 'The system’s API', examples: 'A REST API with an OpenAPI 3 description or a Postman collection', scope: 'A service credential (or a per-user token) limited to the curated read endpoints' },
     ],
-    usage: { unit: 'briefings and questions', volume: 800, inputTokens: 8000, outputTokens: 700, calls: 3 },
-    baseHours: 12, maintenanceHours: 3,
-    value: {
-      label: 'Reporting time saved',
-      inputs: [
-        { key: 'people', label: 'Managers who prepare reports', value: 4 },
-        { key: 'hours', label: 'Hours each spends per week', value: 3 },
-        { key: 'cost', label: 'Loaded cost per hour', value: 60, unit: '$' },
-      ],
-      monthly: v => v.people * v.hours * 4.33 * v.cost,
-      sentence: v => `${Math.round(v.people * v.hours * 4.33)} management hours a month`,
-    },
-    prerequisites: ['Agreed metric definitions', 'Read-only access to each source', 'A named recipient list'],
-    limitations: ['Highlights are signals for review, not conclusions.', 'Quality depends on the accuracy of the source data.'],
-    build: ['Agree five to ten metrics and where each lives.', 'Connect read-only sources and check timestamps.', 'Compare one week’s briefing against the client’s own report.'],
-    maintenance: ['Check source connections after system changes.', 'Revisit metrics each quarter.'],
-    howItRuns: 'MCP resources read agreed metrics; tools assemble the briefing and deliver it to the chosen channel.',
+    usage: { unit: 'requests', volume: 2500, inputTokens: 2500, outputTokens: 350, calls: 1 },
+    baseHours: 2, maintenanceHours: 2,
+    value: staffTime('Staff time saved', 'Look-ups each month', 2500, 4, 40),
+    prerequisites: ['API documentation (OpenAPI 3, Postman or written)', 'A test account or sandbox for the API', 'A service credential, or per-user tokens if access differs by person'],
+    limitations: ['No SOAP APIs.', 'Read only unless the Approved Actions pack is added.', 'No webhooks: it answers when asked.'],
+    build: ['Import the API and choose up to 15 tools with the client.', 'Write three fixture tests per tool.', 'Run the 30 example prompts (27 must pass).', 'Turn on the nightly contract check.'],
+    maintenance: ['Act on drift alerts.', 'Rotate the credential.', 'Add or retire tools as the API changes.'],
+    howItRuns: 'An MCP server exposes the curated tools. Each tool calls one known endpoint with the stored credential, follows pagination, trims the response and maps errors to plain messages.',
   },
   {
-    id: 'requests',
-    name: 'Request & Approval Desk',
-    tagline: 'Collects complete requests, routes them to the right approver and tracks status',
-    buyer: 'Operations, IT and finance leads handling recurring internal requests',
-    audience: 'Organizations with recurring operational requests and approval rules',
-    problem: 'Requests arrive incomplete, go to the wrong person or skip approval, and requesters keep asking for status.',
-    outcome: 'Requests arrive complete, follow the approval rules every time, and requesters can see where things stand.',
-    surface: 'internal', surfaceLabel: 'Internal request assistant',
-    users: 'Employees and approvers', categories: ['automation', 'productivity'],
+    id: 'approved-actions',
+    name: 'Approved Actions pack',
+    tagline: 'Lets the assistant propose changes in a connected system, and only a person approves them',
+    buyer: 'Firms already using the Database or API Connector who want staff to make changes from the assistant safely',
+    audience: 'Teams who update records in a connected system and need approvals and an audit trail',
+    problem: 'Staff find what needs changing in the assistant, then switch systems to make the change, and nobody can see who changed what or who approved it.',
+    outcome: 'The assistant proposes the change with a before-and-after preview; a person approves it on a card; it runs once and is written to an audit log.',
+    surface: 'assistant', surfaceLabel: 'Adds approvals to a connector in ' + both,
+    users: 'Staff who request changes, and the people who approve them', categories: ['automation'],
     hue: '#d0623f',
     capabilities: [
-      { id: 'intake', name: 'Structured requests', detail: 'Collects each request type with its required fields.', core: true, on: true, hours: 5, calls: 0, tool: 'request_form', test: 'A request type asks for every required field.' },
-      { id: 'quote', name: 'Quotes from the price book', detail: 'Finds products in the price book, builds line items, applies discount rules and drafts a quotation for review.', on: false, hours: 12, calls: 1, needs: 'pricebook', consequential: true, tool: 'build_quote', test: 'Line items use price-book prices, discounts follow the rules, and a draft is created only after the rep confirms.', suggest: ['supplier', 'furnishing'],
-        framing: { name: 'Quote & Proposal Desk', noun: 'quote & proposal desk', tagline: 'Builds quotes from the price book, applies discount rules and drafts the quotation for review', problem: 'Reps rebuild quotes by hand from price lists and spreadsheets, discounts are applied inconsistently, and approvals for larger discounts stall in email.', outcome: 'A rep describes what the customer needs; the desk pulls products from the price book, applies the discount rules, routes larger discounts for approval and drafts the quotation for review.' } },
-      { id: 'validate', name: 'Validate information', detail: 'Checks amounts, codes and attachments before submission.', core: true, on: true, hours: 3, calls: 0, tool: 'validate_request', test: 'An invalid cost centre is caught before submission.' },
-      { id: 'route', name: 'Approval routing', detail: 'Routes by amount, department and the client’s approval matrix.', core: true, on: true, hours: 5, calls: 1, needs: 'directory', tool: 'lookup_approver', test: 'A request above the threshold reaches the second approver.' },
-      { id: 'status', name: 'Status tracking', detail: 'Lets requesters check status in the conversation.', on: true, hours: 3, calls: 1, needs: 'system', tool: 'get_status', test: 'Status reflects the system of record.' },
-      { id: 'execute', name: 'Execute approved actions', detail: 'Carries out the approved action, such as granting access.', on: false, hours: 8, calls: 1, needs: 'system', consequential: true, tool: 'run_approved_action', test: 'Nothing executes without a recorded approval.' },
+      { id: 'propose', name: 'Propose a change', detail: 'Validates the change and shows a before-and-after preview with an approval id. Nothing is written yet.', core: true, on: true, hours: 2, calls: 1, needs: 'system', tool: 'propose_update', test: 'A proposal writes nothing; only an approval can execute it.' },
+      { id: 'approve', name: 'Approval by a person', detail: 'Approve or reject on the card or in the queue; never a model tool. Low-risk changes can be self-approved; above the threshold a second person approves.', core: true, on: true, hours: 2, calls: 0, consequential: true, tool: 'approval_card', test: 'Over 20 adversarial prompts, the model never approves on its own.' },
+      { id: 'execute', name: 'Execute once', detail: 'Runs the approved change once, with an idempotency key; an expired approval can’t run.', core: true, on: true, hours: 1, calls: 1, needs: 'system', consequential: true, tool: 'execute_approved', test: 'Replaying an approval doesn’t duplicate the change, and an expired one is refused.' },
+      { id: 'create', name: 'Propose new records', detail: 'The same flow for creating a record.', on: true, hours: 1, calls: 1, needs: 'system', tool: 'propose_create', test: 'A proposed record is created once, after approval.' },
+      { id: 'audit', name: 'Audit log', detail: 'An append-only log of every proposal and decision, exportable as CSV for admins.', core: true, on: true, hours: 1, calls: 1, tool: 'get_audit_log', test: 'Every approval, rejection and execution appears in the log with who and when.' },
     ],
     integrations: [
-      { id: 'directory', name: 'Identity directory', examples: 'Google Workspace, Microsoft Entra ID', scope: 'Read managers and roles' },
-      { id: 'system', name: 'Request system', examples: 'Jira, ServiceNow, Freshservice', scope: 'Create requests, read status, run approved actions' },
-      { id: 'pricebook', name: 'Price book', examples: 'Salesforce CPQ, SAP, NetSuite or a price-list spreadsheet', scope: 'Read products, list prices and discount rules' },
+      { id: 'system', name: 'The connected system', examples: 'A database or API already connected with template 1 or 2', scope: 'Write access to the approved fields only' },
     ],
-    usage: { unit: 'requests', volume: 900, inputTokens: 2000, outputTokens: 300, calls: 2 },
-    baseHours: 12, maintenanceHours: 3,
-    value: {
-      label: 'Faster requests',
-      inputs: [
-        { key: 'requests', label: 'Requests each month', value: 300 },
-        { key: 'minutes', label: 'Staff minutes saved per request', value: 20 },
-        { key: 'cost', label: 'Loaded staff cost per hour', value: 40, unit: '$' },
-      ],
-      monthly: v => v.requests * v.minutes / 60 * v.cost,
-      sentence: v => `${Math.round(v.requests * v.minutes / 60)} staff hours a month`,
-    },
-    prerequisites: ['An approval matrix', 'A field list for each request type', 'Scoped write access for any executed action'],
-    limitations: ['The assistant enforces the rules it is given; the client owns the matrix.', 'Executed actions are limited to the approved list.'],
-    build: ['Capture each request type and its required fields.', 'Load the approval matrix and test each threshold.', 'Connect the request system and confirm status sync.'],
-    maintenance: ['Update approvers when people change roles.', 'Audit executed actions monthly.'],
-    howItRuns: 'MCP tools validate requests, look up approvers in the directory and write to the request system.',
+    usage: { unit: 'proposed changes', volume: 600, inputTokens: 2500, outputTokens: 350, calls: 2 },
+    baseHours: 2, maintenanceHours: 1,
+    value: staffTime('Staff time saved', 'Changes made each month', 600, 6, 40),
+    prerequisites: ['The Database Connector or API Connector for the same system', 'The fields that may change, and who approves what (approvals.json)', 'Write access limited to those fields'],
+    limitations: ['No multi-step workflows or bulk changes.', 'No payments or refunds.', 'Approval happens on the card or in the queue, never by the model.'],
+    build: ['List the changeable fields and the approval thresholds.', 'Run the 20 adversarial prompts and the replay and expiry checks.', 'Check the audit log is complete in both hosts.'],
+    maintenance: ['Review the audit log monthly.', 'Update approvers when people change roles.'],
+    howItRuns: 'Proposal tools validate a change and store it with an approval id. The card or the approval queue records the decision; only then does the execute step run, once, with an idempotency key, and the audit log records each step.',
   },
   {
-    id: 'shopify',
-    name: 'Shopify ChatGPT Shopping App',
-    tagline: 'Shoppers find, compare and add products to cart from inside ChatGPT',
-    buyer: 'Shopify merchants and their e-commerce managers',
-    audience: 'Shopify merchants and e-commerce businesses',
-    problem: 'Shoppers increasingly ask AI assistants what to buy, and a store without an app there is absent from that conversation.',
-    outcome: 'Shoppers discover the merchant’s products in ChatGPT, compare them with interactive widgets and continue to checkout.',
-    surface: 'chatgpt', surfaceLabel: 'ChatGPT app',
-    users: 'Shoppers in ChatGPT', categories: ['revenue', 'cx'],
+    id: 'saas-app',
+    name: 'SaaS App Starter',
+    tagline: 'Puts a SaaS product inside ChatGPT and Claude for its own customers',
+    buyer: 'SaaS companies with an API and OAuth and no presence in the ChatGPT app directory or Claude connectors directory',
+    audience: 'SaaS companies whose customers already use ChatGPT or Claude at work',
+    problem: 'The SaaS company’s customers ask ChatGPT and Claude about their work, and the product isn’t there to answer or act.',
+    outcome: 'Customers use the product’s 5–15 most frequent actions inside ChatGPT and Claude, signed in with their own account, with a submission pack ready for both directories.',
+    surface: 'directory', surfaceLabel: 'App in the ChatGPT app directory and the Claude connectors directory',
+    users: 'The SaaS company’s customers', categories: ['revenue', 'cx'],
     hue: '#5a8a3a',
     capabilities: [
-      { id: 'discover', name: 'Conversational product discovery', detail: 'Searches the catalogue from a shopper’s description.', core: true, on: true, hours: 6, calls: 1, needs: 'catalog', tool: 'search_products', test: 'A described need returns matching products only.' },
-      { id: 'recommend', name: 'Recommendations and comparisons', detail: 'Compares products on the attributes shoppers care about.', core: true, on: true, hours: 4, calls: 0, tool: 'compare_products', test: 'Comparisons use real catalogue attributes.' },
-      { id: 'widgets', name: 'Interactive product widgets', detail: 'Shows product cards with images and prices inside ChatGPT.', core: true, on: true, hours: 6, calls: 0, tool: 'render_product_cards', test: 'Product cards render with title, price and image.' },
-      { id: 'availability', name: 'Live availability', detail: 'Shows stock and variants from the store.', on: true, hours: 3, calls: 1, needs: 'catalog', tool: 'check_inventory', test: 'Out-of-stock products are labelled correctly.' },
-      { id: 'cart', name: 'Cart handoff', detail: 'Builds a cart and hands the shopper to the store’s own checkout.', on: true, hours: 5, calls: 1, needs: 'cart', tool: 'create_cart', test: 'The cart opens on the merchant’s checkout with the right items.' },
+      { id: 'read', name: 'Read tools', detail: 'List, search and open the product’s objects, and summarise one, for the signed-in customer only.', core: true, on: true, hours: 10, calls: 1, needs: 'product', tool: 'search_objects', test: 'A customer only ever sees their own account’s objects.' },
+      { id: 'write', name: 'Create and update', detail: 'Creates or updates an object after the customer confirms; every tool is annotated as read or write.', on: true, hours: 10, calls: 1, needs: 'product', consequential: true, tool: 'create_object', test: 'A write runs only after the customer confirms in the host.' },
+      { id: 'cards', name: 'Cards in the conversation', detail: 'Results shown as the product’s own cards inside ChatGPT and Claude.', core: true, on: true, hours: 6, calls: 0, tool: 'render_card', test: 'Cards render in both hosts.' },
+      { id: 'oauth', name: 'Customer sign-in', detail: 'OAuth with the product’s own accounts; revoking access works within one request.', core: true, on: true, hours: 4, calls: 0, needs: 'product', tool: 'oauth', test: 'A revoked token is refused on the next request.' },
+      { id: 'submission', name: 'Directory submission packs', detail: 'The reviewer account, test prompts, annotations and listing text for both directories.', core: true, on: true, hours: 8, calls: 0, tool: 'submission_pack', test: 'Every tool has its annotation and three tests, and the reviewer account works.' },
     ],
     integrations: [
-      { id: 'catalog', name: 'Shopify catalogue', examples: 'Shopify Storefront API', scope: 'Read products, variants and availability' },
-      { id: 'cart', name: 'Shopify cart', examples: 'Shopify Storefront API cart', scope: 'Create carts and return a checkout link' },
+      { id: 'product', name: 'The product’s API and OAuth', examples: 'REST API, OAuth 2.0 authorization server', scope: 'The scopes for the chosen actions, per signed-in customer' },
     ],
-    usage: { unit: 'shopping sessions', volume: 3000, inputTokens: 3000, outputTokens: 450, calls: 2 },
-    baseHours: 14, maintenanceHours: 2,
+    usage: { unit: 'customer sessions', volume: 4000, inputTokens: 2500, outputTokens: 400, calls: 2 },
+    baseHours: 15, maintenanceHours: 4,
     value: {
-      label: 'Assisted orders',
+      label: 'Active customers reached in the assistant',
       inputs: [
-        { key: 'sessions', label: 'Shopping sessions in ChatGPT each month', value: 2000 },
-        { key: 'rate', label: 'Sessions that end in an order', value: 2, unit: '%' },
-        { key: 'worth', label: 'Gross profit per order', value: 30, unit: '$' },
+        { key: 'customers', label: 'Customers who use it each month', value: 300 },
+        { key: 'retained', label: 'Share less likely to churn', value: 2, unit: '%' },
+        { key: 'worth', label: 'Monthly revenue per customer', value: 80, unit: '$' },
       ],
-      monthly: v => v.sessions * v.rate / 100 * v.worth,
-      sentence: v => `${Math.round(v.sessions * v.rate / 100)} assisted orders a month`,
+      monthly: v => v.customers * v.retained / 100 * v.worth,
+      sentence: v => `${Math.round(v.customers * v.retained / 100)} customers a month less likely to leave`,
     },
-    prerequisites: ['A Shopify store with a clean product catalogue', 'Storefront API access from the merchant', 'ChatGPT app submission and review'],
-    limitations: ['Purchases complete on the merchant’s own Shopify checkout.', 'Listing in ChatGPT depends on OpenAI’s app review and availability by region.'],
-    build: ['Connect the Storefront API with read and cart scopes.', 'Check product data: titles, images, variants and prices.', 'Submit the app for review once tests pass.'],
-    maintenance: ['Watch for catalogue changes that break product data.', 'Review shopper questions with no good match monthly.'],
-    howItRuns: 'An MCP server exposes catalogue search, comparison and cart tools, with product widgets rendered in ChatGPT.',
+    prerequisites: ['A public API with OAuth 2.0', 'A reviewer account with sample data', 'The 5–15 actions customers do ten times a week'],
+    limitations: ['Listing depends on each directory’s review: we promise a submission date, not a listing date.', 'OAuth gaps in the product must be fixed before submission.', 'Upkeep follows both hosts’ changes.'],
+    build: ['Run the workshop: what do your users do ten times a week?', 'Build and annotate the tools, three tests each.', 'Check p95 under 2 seconds and revocation within one request.', 'Prepare both submission packs.'],
+    maintenance: ['Follow host and review-policy changes.', 'Add tools as customers ask for them.', 'Keep the reviewer account working.'],
+    howItRuns: 'An MCP server with OAuth exposes the product’s actions to ChatGPT and Claude. Every tool is annotated read-only or write; writes need the customer’s confirmation in the host.',
+  },
+  {
+    id: 'saas-readonly',
+    name: 'Read-only SaaS App',
+    tagline: 'A small read-only app for a SaaS product in ChatGPT and Claude, with one card',
+    buyer: 'SaaS companies that want a first presence in the assistants without any write risk',
+    audience: 'SaaS companies with an API and OAuth and a named paying client asking for it',
+    problem: 'Customers want to check what’s scheduled or what happened without opening the product, and the product isn’t in the assistant.',
+    outcome: 'Customers ask what’s scheduled, find an item or get a summary inside ChatGPT and Claude, from 3–6 read-only tools and one card.',
+    surface: 'directory', surfaceLabel: 'Read-only app in the ChatGPT app directory and the Claude connectors directory',
+    users: 'The SaaS company’s customers', categories: ['cx'],
+    hue: '#7a6cc4',
+    capabilities: [
+      { id: 'list', name: 'List and search', detail: 'Lists and searches the customer’s items.', core: true, on: true, hours: 4, calls: 1, needs: 'product', tool: 'search_items', test: 'Results are the signed-in customer’s only.' },
+      { id: 'item', name: 'Open one item', detail: 'One item as a card.', core: true, on: true, hours: 2, calls: 1, needs: 'product', tool: 'get_item', test: 'The card shows the item’s own fields.' },
+      { id: 'calendar', name: 'Calendar or summary', detail: 'What’s scheduled in a period, or a summary of one.', on: true, hours: 3, calls: 1, needs: 'product', tool: 'get_calendar', test: 'A week’s calendar matches the product.' },
+      { id: 'readonly', name: 'Read-only by design', detail: 'Every tool is annotated read-only, the credential can’t write, and a CI check fails if a write tool appears.', core: true, on: true, hours: 2, calls: 0, tool: 'readonly_check', test: 'A request to change something is refused and logged as an unmet request.' },
+      { id: 'unmet', name: 'Unmet-requests report', detail: 'A monthly list of what customers asked for that the app couldn’t do.', on: true, hours: 2, calls: 0, tool: 'unmet_report', test: 'A refused write appears in the report.' },
+    ],
+    integrations: [
+      { id: 'product', name: 'The product’s API and OAuth', examples: 'REST API, OAuth 2.0 authorization server', scope: 'Read-only scopes per signed-in customer' },
+    ],
+    usage: { unit: 'customer sessions', volume: 2000, inputTokens: 2000, outputTokens: 300, calls: 1 },
+    baseHours: 6, maintenanceHours: 2,
+    value: staffTime('Support time saved', 'Questions customers answer themselves each month', 800, 5, 35),
+    prerequisites: ['Build with a named paying client', 'A public API with OAuth 2.0 and read-only scopes', 'A reviewer account with sample data'],
+    limitations: ['No changes of any kind; the SaaS App Starter adds writes.', 'Listing depends on each directory’s review.'],
+    build: ['Choose 3–6 read tools and the one card.', 'Annotate every tool read-only and add the CI check.', 'Prepare both submission packs.'],
+    maintenance: ['Review the unmet-requests report monthly: it shows what to build next.', 'Follow host changes.'],
+    howItRuns: 'An MCP server with OAuth exposes read-only tools and one card. The credential has no write scope, and a CI check fails if a write tool is added.',
+  },
+  {
+    id: 'servicing-desk',
+    name: 'Insurance Servicing Desk',
+    tagline: 'Servicing staff handle policy changes, documents and replies in the assistant; licensed agents approve',
+    buyer: 'Insurance agencies, brokers and MGAs with a servicing team',
+    audience: 'Agencies whose servicing team handles endorsements, certificates, ID cards and renewals every day',
+    problem: 'Servicing staff re-key the same customer and policy details across the agency system, carrier portals and email for every change request.',
+    outcome: 'Staff find the customer and policy, prepare the endorsement and the reply in one place; a licensed agent approves before anything changes or is sent.',
+    surface: 'assistant', surfaceLabel: 'Staff servicing desk in ' + both + ' (never customer-facing)',
+    users: 'Servicing staff, with licensed agents approving', categories: ['productivity', 'automation'],
+    hue: '#1f7a9c',
+    capabilities: [
+      { id: 'lookup', name: 'Customer and policy lookup', detail: 'Finds the customer (never guesses between two matches), their policies, renewal status and documents.', core: true, on: true, hours: 8, calls: 1, needs: 'ams', tool: 'find_customer', test: 'An ambiguous name returns a question, never a guessed customer.' },
+      { id: 'endorse', name: 'Endorsements with approval', detail: 'Prepares address changes, vehicles, drivers and lienholders as a proposed endorsement for a licensed agent to approve.', core: true, on: true, hours: 10, calls: 1, needs: 'ams', consequential: true, tool: 'propose_endorsement', test: 'No endorsement is submitted without a licensed approver.' },
+      { id: 'documents', name: 'Certificates and ID cards', detail: 'Finds or requests certificates and ID cards for a policy.', on: true, hours: 6, calls: 1, needs: 'ams', tool: 'get_documents', test: 'A certificate names the holder exactly as requested.' },
+      { id: 'messages', name: 'Customer replies', detail: 'Drafts the email or text from tool results only; an approver sends it to the confirmed recipient.', on: true, hours: 6, calls: 1, needs: 'messaging', consequential: true, tool: 'draft_customer_message', test: 'Every coverage fact in a draft comes from a tool result, and nothing is sent without approval.' },
+      { id: 'signature', name: 'Signature requests', detail: 'Sends a form for signature to the recipient on the policy record only.', on: false, hours: 4, calls: 1, needs: 'esign', consequential: true, tool: 'request_signature', test: 'A recipient that doesn’t match the policy record is blocked.' },
+      { id: 'tickets', name: 'Ticket updates', detail: 'Notes the outcome on the servicing ticket (self-approved).', on: true, hours: 2, calls: 1, needs: 'ams', tool: 'update_ticket', test: 'The ticket gets one note per completed request.' },
+      { id: 'renewals', name: 'Renewal review', detail: 'Lists renewals due with their premium change, flagging large increases for a call.', on: true, hours: 4, calls: 1, needs: 'ams', tool: 'get_renewal_status', test: 'Renewals above the flag threshold are flagged and none below it.' },
+    ],
+    integrations: [
+      { id: 'ams', name: 'Agency management system', examples: 'Applied Epic, Vertafore AMS360, HawkSoft, EZLynx', scope: 'Read customers, policies and documents; write endorsements and ticket notes after approval' },
+      { id: 'messaging', name: 'Email or texting', examples: 'Microsoft 365, Google Workspace, an SMS provider', scope: 'Send approved messages from the agency’s address' },
+      { id: 'esign', name: 'E-signature', examples: 'DocuSign, Adobe Acrobat Sign', scope: 'Send a form to one recipient' },
+    ],
+    usage: { unit: 'servicing requests', volume: 1200, inputTokens: 4000, outputTokens: 500, calls: 3 },
+    baseHours: 24, maintenanceHours: 4,
+    value: staffTime('Servicing time saved', 'Servicing requests each month', 1200, 8, 35),
+    prerequisites: ['Access to the agency management system', 'The lines of business, states and who may approve what', 'The Carrier Connector pack for carrier changes', 'The Approved Actions engine'],
+    limitations: ['Never binds cover, gives advice, handles claims or takes payments.', 'Never contacts a customer directly without approval.', 'Not customer-facing.'],
+    build: ['Configure lines, approvals, states, escalation and message templates.', 'Run the 25 scenarios over the five request types.', 'Check no message leaves without approval and a mismatched signature recipient is blocked.'],
+    maintenance: ['Update approvers and templates as the team changes.', 'Review escalations monthly.'],
+    howItRuns: 'An MCP server exposes lookup, proposal and drafting tools over the agency system and the Carrier pack. Every change and every outbound message goes through the approval engine to a licensed agent.',
+  },
+  {
+    id: 'carrier-pack',
+    name: 'Insurance Carrier Connector pack',
+    tagline: 'One model for several carriers’ policies, documents, billing and endorsements, used by the Servicing Desk',
+    buyer: 'Agencies and MGAs whose servicing depends on several carriers’ portals and APIs',
+    audience: 'Agencies working with two or more carriers that offer APIs or downloads',
+    problem: 'Staff log into a different carrier portal for every policy detail, document and endorsement, each with its own words for the same thing.',
+    outcome: 'The Servicing Desk reads policies, documents and billing from each supported carrier in one shape, submits endorsements after approval, and says plainly when a carrier doesn’t support something.',
+    surface: 'assistant', surfaceLabel: 'No surface of its own: the Servicing Desk calls it',
+    users: 'Servicing staff, through the Servicing Desk', categories: ['automation'],
+    hue: '#3b6e8f',
+    capabilities: [
+      { id: 'carriers', name: 'Supported carriers', detail: 'Lists which carriers and which operations each supports.', core: true, on: true, hours: 1, calls: 0, tool: 'list_supported_carriers', test: 'An unsupported operation returns “not supported by this carrier” and the manual route.' },
+      { id: 'policy', name: 'Carrier policy', detail: 'The policy as the carrier holds it, in the canonical shape.', core: true, on: true, hours: 6, calls: 1, needs: 'carriers', tool: 'carrier_get_policy', test: 'The 15-test conformance suite passes for each carrier.' },
+      { id: 'documents', name: 'Carrier documents', detail: 'Declarations, ID cards and certificates from the carrier.', on: true, hours: 3, calls: 1, needs: 'carriers', tool: 'carrier_list_documents', test: 'Documents list with type and date for each carrier.' },
+      { id: 'billing', name: 'Billing status', detail: 'Balance, next due date and status from the carrier.', on: true, hours: 3, calls: 1, needs: 'carriers', tool: 'carrier_get_billing_status', test: 'A past-due policy shows as past due.' },
+      { id: 'endorse', name: 'Submit endorsements', detail: 'Submits an approved endorsement to the carrier and tracks its status.', on: true, hours: 6, calls: 1, needs: 'carriers', consequential: true, tool: 'carrier_submit_endorsement', test: 'An endorsement reaches the carrier only with a licensed approver’s approval id.' },
+    ],
+    integrations: [
+      { id: 'carriers', name: 'Carrier APIs and downloads', examples: 'Carrier APIs, IVANS downloads, carrier portals', scope: 'Credentials per agency and carrier' },
+    ],
+    usage: { unit: 'carrier requests', volume: 1500, inputTokens: 1500, outputTokens: 250, calls: 1 },
+    baseHours: 8, maintenanceHours: 3,
+    value: staffTime('Portal time saved', 'Carrier look-ups each month', 1500, 4, 35),
+    prerequisites: ['The API Connector and Approved Actions engine', 'Credentials for each carrier', 'The two first carriers chosen with the agency'],
+    limitations: ['Only carriers with an API or download; others get the manual route.', 'About half a week per further carrier.'],
+    build: ['Map each carrier to the canonical model with the mapping assistant.', 'Run the 15 conformance tests per carrier.', 'Turn on the drift check.'],
+    maintenance: ['Act on drift alerts when a carrier changes.', 'Add carriers as the agency asks.'],
+    howItRuns: 'One adapter per carrier maps its API to a canonical model. The Servicing Desk calls the pack’s tools; endorsements go through the approval engine first.',
+  },
+  {
+    id: 'operations-desk',
+    name: 'Operations Desk',
+    tagline: 'One picture of each customer across CRM and ERP, and approved updates from the assistant',
+    buyer: 'Distributors and B2B service firms of 20–500 staff with a CRM and an ERP',
+    audience: 'Teams who answer customer, order and stock questions across two or more systems',
+    problem: 'Staff open the CRM, the ERP and the stock screen to answer one customer question, and changes go back by hand.',
+    outcome: 'Staff ask about a customer, an order or stock and get one picture across systems; order and contact changes are proposed and approved in the conversation.',
+    surface: 'assistant', surfaceLabel: 'Staff desk in ' + both,
+    users: 'Customer service, sales support and operations staff', categories: ['productivity', 'cx'],
+    hue: '#c99a1e',
+    capabilities: [
+      { id: 'overview', name: 'Customer overview', detail: 'Matches the customer across systems by tax number, email domain or name, and shows one picture; unmatched records are reported, never merged by guess.', core: true, on: true, hours: 10, calls: 2, needs: 'crm', tool: 'get_customer_overview', test: 'For 20 customers the overview agrees with both systems, and an ambiguous name gets a question.' },
+      { id: 'orders', name: 'Orders and invoices', detail: 'Lists and opens orders and invoices from the ERP.', core: true, on: true, hours: 4, calls: 1, needs: 'erp', tool: 'get_order', test: 'An order shows its lines, status and delivery date from the ERP.' },
+      { id: 'stock', name: 'Stock by location', detail: 'Stock for a product at each warehouse.', on: true, hours: 3, calls: 1, needs: 'erp', tool: 'get_stock', test: 'Stock matches the ERP for the location asked.' },
+      { id: 'update-order', name: 'Order changes with approval', detail: 'Proposes a delivery date or quantity change; a second person approves above the order value threshold.', on: true, hours: 6, calls: 1, needs: 'erp', consequential: true, tool: 'propose_update_order', test: 'No order changes without approval, and large orders need a second person.' },
+      { id: 'update-contact', name: 'Contact updates', detail: 'Proposes a contact change in the CRM (self-approved).', on: true, hours: 3, calls: 1, needs: 'crm', consequential: true, tool: 'propose_update_contact', test: 'A contact change is applied once, after confirmation.' },
+      { id: 'tasks', name: 'Follow-up tasks', detail: 'Creates a task for a colleague in the CRM.', on: true, hours: 2, calls: 1, needs: 'crm', tool: 'create_task', test: 'A task is created once with the customer linked.' },
+    ],
+    integrations: [
+      { id: 'crm', name: 'CRM', examples: 'HubSpot, Salesforce, Microsoft Dynamics, Pipedrive', scope: 'Read customers and contacts; write contacts and tasks' },
+      { id: 'erp', name: 'ERP', examples: 'SAP Business One, NetSuite, Odoo, Microsoft Business Central', scope: 'Read orders, invoices and stock; update approved order fields' },
+    ],
+    usage: { unit: 'requests', volume: 3000, inputTokens: 3500, outputTokens: 450, calls: 2 },
+    baseHours: 16, maintenanceHours: 3,
+    value: staffTime('Staff time saved', 'Customer and order questions each month', 3000, 5, 38),
+    prerequisites: ['Read access to the CRM and ERP', 'The crosswalk keys (tax number, email domain) and who may change what', 'The Approved Actions engine for changes'],
+    limitations: ['No financial postings, price or credit changes, or bulk updates.', 'Not customer-facing.', 'When one system is down the answer says what’s missing.'],
+    build: ['Configure systems, crosswalk, roles and approvals.', 'Reconcile 20 customers across both systems.', 'Check p95 under 5 seconds and the partial answer when a system is down.'],
+    maintenance: ['Review unmatched customers monthly.', 'Update approval thresholds with the client.'],
+    howItRuns: 'An MCP server reads both systems, matches the customer through the crosswalk and answers in one picture. Changes go through the approval engine before the ERP or CRM is written.',
+  },
+  {
+    id: 'quote-desk',
+    name: 'Quote and Proposal Desk',
+    tagline: 'Salespeople build quotes in the assistant from the price book; managers approve discounts',
+    buyer: 'Sales leaders at distributors and B2B firms that quote from a price book',
+    audience: 'Sales teams who quote line by line and route larger discounts for approval',
+    problem: 'Salespeople rebuild quotes by hand from price lists, discounts are applied inconsistently, and approvals stall in email.',
+    outcome: 'A salesperson describes the quote; prices and totals are calculated in code from the price book, discounts follow the policy, a manager approves above the limit, and the document is generated and attached to the deal.',
+    surface: 'assistant', surfaceLabel: 'Sales desk in ' + both,
+    users: 'Salespeople, with sales managers approving', categories: ['revenue', 'automation'],
+    hue: '#cf3f14',
+    capabilities: [
+      { id: 'products', name: 'Products and prices', detail: 'Searches the price book and returns each price with the rule that set it.', core: true, on: true, hours: 6, calls: 1, needs: 'pricebook', tool: 'get_price', test: 'Every price names the price-book rule it came from.' },
+      { id: 'build', name: 'Build the quote', detail: 'Lines, quantities and totals calculated in code, never by the model; versions with author.', core: true, on: true, hours: 6, calls: 1, tool: 'build_quote', test: 'Totals match to the cent on 30 quotes.' },
+      { id: 'discount', name: 'Discount policy', detail: 'Applies a discount within policy, or refuses and names the limit.', core: true, on: true, hours: 4, calls: 0, tool: 'apply_discount', test: 'A discount beyond policy always routes to a manager or is refused.' },
+      { id: 'approval', name: 'Manager approval', detail: 'Sends a quote above the salesperson’s limit to a sales manager.', core: true, on: true, hours: 4, calls: 1, consequential: true, tool: 'propose_quote_for_approval', test: 'A quote above the limit can’t be sent before a manager approves it.' },
+      { id: 'document', name: 'Quote document', detail: 'Generates the quote in the client’s format, hiding margin from roles that mustn’t see it.', on: true, hours: 6, calls: 1, tool: 'generate_document', test: '10 documents match the client’s format, and margin is hidden by role.' },
+      { id: 'attach', name: 'Attach to the deal', detail: 'Attaches the approved quote to the deal in the CRM.', on: true, hours: 3, calls: 1, needs: 'crm', consequential: true, tool: 'attach_to_deal', test: 'Only an approved quote is attached, once.' },
+    ],
+    integrations: [
+      { id: 'pricebook', name: 'Price book', examples: 'ERP price lists, Salesforce CPQ, NetSuite or a price-list spreadsheet', scope: 'Read products, prices and price rules' },
+      { id: 'crm', name: 'CRM', examples: 'HubSpot, Salesforce, Pipedrive', scope: 'Attach documents to deals' },
+    ],
+    usage: { unit: 'quotes', volume: 400, inputTokens: 4000, outputTokens: 600, calls: 3 },
+    baseHours: 16, maintenanceHours: 3,
+    value: staffTime('Selling time saved', 'Quotes each month', 400, 25, 50),
+    prerequisites: ['The price book and discount policy', 'The quote document format', 'Who approves which discounts'],
+    limitations: ['No nested product configuration, tax calculation, e-signature or negotiation.', 'Arithmetic is done in code; the model never calculates a total.'],
+    build: ['Load the price book, discount policy, rules and format.', 'Check totals to the cent on 30 historical quotes.', 'Compare 10 generated documents with the client’s own.'],
+    maintenance: ['Update the price book and policy when they change.', 'Review refused discounts monthly.'],
+    howItRuns: 'An MCP server prices lines from the price book and totals them in code, applies the discount policy, sends quotes above the limit through the approval engine and generates the document.',
+  },
+  {
+    id: 'legal-intake',
+    name: 'Legal Intake-to-Matter Desk',
+    tagline: 'Intake staff turn enquiries into draft matters and fee proposals; a lawyer approves',
+    buyer: 'Managing partners and practice managers at small and mid-sized law firms (English or Spanish)',
+    audience: 'Law firms receiving new-client enquiries by email or web form',
+    problem: 'Intake staff read long enquiries, chase missing facts, run conflict checks by hand and draft fee proposals from scratch.',
+    outcome: 'Staff paste an enquiry and get a suggested practice area with its reasons, the missing facts, conflict-check hits and a draft matter and fee proposal; a lawyer approves before anything goes out.',
+    surface: 'assistant', surfaceLabel: 'Intake desk in ' + both + ' (not a public chatbot)',
+    users: 'Intake staff, with lawyers approving', categories: ['productivity', 'revenue'],
+    hue: '#8b5cc7',
+    capabilities: [
+      { id: 'classify', name: 'Classify the enquiry', detail: 'Suggests the practice area with a confidence and the sentences it relied on.', core: true, on: true, hours: 6, calls: 0, tool: 'classify_enquiry', test: 'Over 100 historical enquiries, 85% agree with the firm’s own classification, each with its sentences.' },
+      { id: 'facts', name: 'Missing facts', detail: 'Lists the facts the firm’s question list still needs.', core: true, on: true, hours: 3, calls: 0, tool: 'list_missing_facts', test: 'A missing required fact is always listed.' },
+      { id: 'conflicts', name: 'Conflict search', detail: 'Searches clients and opposing parties; shows hits without a verdict.', on: true, hours: 6, calls: 1, needs: 'pms', tool: 'search_conflicts', test: 'A known party is found, and the tool never says “no conflict”.' },
+      { id: 'matter', name: 'Draft lead and matter', detail: 'Creates a draft lead or matter in the practice management system (self-approved).', on: true, hours: 4, calls: 1, needs: 'pms', tool: 'create_draft_matter', test: 'A draft matter is created once, marked draft.' },
+      { id: 'fees', name: 'Fee suggestion', detail: 'Suggests a fee range from the firm’s fee table only.', on: true, hours: 4, calls: 0, tool: 'suggest_fee', test: 'Every suggested fee is inside the fee table.' },
+      { id: 'proposal', name: 'Fee proposal sent by a lawyer', detail: 'Generates the proposal in the client’s language; only a lawyer approves sending it.', on: true, hours: 6, calls: 1, needs: 'email', consequential: true, tool: 'propose_send_proposal', test: 'Nothing outbound leaves without a lawyer’s approval, in English and Spanish formats.' },
+    ],
+    integrations: [
+      { id: 'pms', name: 'Practice management system', examples: 'Clio, PracticePanther, MyCase, Actionstep', scope: 'Search clients and parties; create draft leads and matters' },
+      { id: 'email', name: 'Firm email', examples: 'Microsoft 365, Google Workspace', scope: 'Send approved proposals from the firm’s address' },
+    ],
+    usage: { unit: 'enquiries', volume: 250, inputTokens: 5000, outputTokens: 700, calls: 2 },
+    baseHours: 16, maintenanceHours: 3,
+    value: staffTime('Intake time saved', 'Enquiries each month', 250, 30, 45),
+    prerequisites: ['The firm’s practice areas and intake questions', 'The fee table and who may approve proposals', 'Access to the practice management system'],
+    limitations: ['Not a public chatbot: intake staff use it.', 'Conflict hits are for a lawyer to judge; it never clears a conflict.', 'No legal advice.'],
+    build: ['Configure taxonomy, questions, fee table, approvals and language.', 'Run 100 historical enquiries and check 85% agreement.', 'Check proposal formats in each language.'],
+    maintenance: ['Update the fee table and taxonomy yearly.', 'Review disagreements with the classification monthly.'],
+    howItRuns: 'An MCP server classifies and summarises the enquiry, searches conflicts and creates draft records in the practice system. Proposals go through the approval engine to a lawyer before they are sent.',
   },
 ];
 
-export const templateById = (id: string | undefined) => templates.find(t => t.id === id);
+/**
+ * The retired templates (before D26) and the kit template each became (M47). Stored records with a retired id still
+ * resolve, so nothing crashes or silently disappears; new records only accept kit ids.
+ */
+export const legacyTemplateIds: Record<string, string> = {
+  knowledge: 'database-connector', briefing: 'database-connector', requests: 'approved-actions', reactivation: 'operations-desk',
+  leads: 'operations-desk', onboarding: 'api-connector', shopify: 'saas-app',
+};
+export const templateIds = templates.map(t => t.id) as [string, ...string[]];
+
+export const templateById = (id: string | undefined) => templates.find(t => t.id === id) ?? (id && legacyTemplateIds[id] ? templates.find(t => t.id === legacyTemplateIds[id]) : undefined);
+/** True for an id the catalogue offers today (not a retired one). */
+export const isTemplateId = (id: string | undefined) => templates.some(t => t.id === id);
 
 export const defaultCapabilities = (t: Template) => t.capabilities.filter(c => c.on || c.core).map(c => c.id);
 
@@ -375,7 +433,10 @@ export function callsPerUnit(t: Template, ids: string[]) {
 
 export const defaultValue = (t: Template) => Object.fromEntries(t.value.inputs.map(i => [i.key, i.value]));
 
-const nouns: Record<string, string> = { leads: 'booking assistant', shopify: 'shopping app', knowledge: 'internal assistant', reactivation: 'follow-up engine', onboarding: 'onboarding assistant', briefing: 'briefing assistant', requests: 'request desk' };
+const nouns: Record<string, string> = {
+  'database-connector': 'database connector', 'api-connector': 'API connector', 'approved-actions': 'approvals pack', 'saas-app': 'assistant app', 'saas-readonly': 'read-only app',
+  'servicing-desk': 'servicing desk', 'carrier-pack': 'carrier connector', 'operations-desk': 'operations desk', 'quote-desk': 'quote desk', 'legal-intake': 'intake desk',
+};
 
 /** Name, noun, problem and outcome for a configuration. An enabled extension reframes the template it extends. */
 export function framingFor(t: Template, ids: string[]) {
@@ -389,27 +450,32 @@ export const suggestedCapabilities = (t: Template, kind?: Kind) =>
 
 /** The interaction a template's users actually have, which decides how its playground works. */
 export type PlaygroundKind = 'chat' | 'workflow' | 'document' | 'approval' | 'intelligence';
-const kinds: Record<string, PlaygroundKind> = { knowledge: 'chat', leads: 'chat', shopify: 'chat', reactivation: 'workflow', onboarding: 'document', briefing: 'intelligence', requests: 'approval' };
-export const playgroundKind = (t: Template): PlaygroundKind => kinds[t.id] ?? 'chat';
+/** Every kit template lives in a conversation with cards (D26); the other kinds are unused until a template needs them (TD-T8). */
+export const playgroundKind = (_t: Template): PlaygroundKind => 'chat';
 export const isOn = (t: Template, caps: string[], id: string) => enabledCapabilities(t, caps).some(c => c.id === id);
 
 /** A business rule the client sets. Rules change what the solution does, so they are part of the tested configuration. */
-export type Rule = { id: string; label: string; detail: string; value: number; unit: '$' | '%' | 'months' | 'days'; min: number; max: number; cap?: string };
+export type Rule = { id: string; label: string; detail: string; value: number; unit: '$' | '%' | 'months' | 'days' | 'hours' | 'rows'; min: number; max: number; cap?: string };
 const ruleBook: Record<string, Rule[]> = {
-  requests: [
-    { id: 'threshold', label: 'Finance also approves above', detail: 'Requests above this amount go to Finance after the manager.', value: 500, unit: '$', min: 0, max: 1_000_000 },
-    { id: 'repLimit', label: 'A rep can discount up to', detail: 'Larger discounts wait for a sales manager.', value: 10, unit: '%', min: 0, max: 90, cap: 'quote' },
-    { id: 'maxDiscount', label: 'No discount above', detail: 'Blocked even with approval.', value: 20, unit: '%', min: 0, max: 90, cap: 'quote' },
+  'database-connector': [
+    { id: 'maxRows', label: 'Return at most', detail: 'Larger results are cut off with a cursor for the next page.', value: 100, unit: 'rows', min: 10, max: 1000 },
   ],
-  reactivation: [
-    { id: 'minMonths', label: 'Contact people inactive for at least', detail: 'Anyone more recent is still an active customer.', value: 6, unit: 'months', min: 1, max: 60 },
-    { id: 'maxMonths', label: 'But for no more than', detail: 'Older contacts are unlikely to remember the business.', value: 18, unit: 'months', min: 2, max: 120 },
+  'approved-actions': [
+    { id: 'secondAbove', label: 'A second person approves above', detail: 'Smaller changes can be self-approved; larger ones need someone else.', value: 500, unit: '$', min: 0, max: 1_000_000 },
+    { id: 'expiryHours', label: 'Approvals expire after', detail: 'An expired approval can’t be executed.', value: 24, unit: 'hours', min: 1, max: 720 },
   ],
-  onboarding: [
-    { id: 'expiryDays', label: 'Flag documents expiring within', detail: 'Staff review these before the person starts.', value: 30, unit: 'days', min: 0, max: 365 },
+  'servicing-desk': [
+    { id: 'renewalFlag', label: 'Flag renewals rising more than', detail: 'Renewals above this premium change are flagged for a call.', value: 15, unit: '%', min: 1, max: 200, cap: 'renewals' },
   ],
-  briefing: [
-    { id: 'flagPct', label: 'Flag changes larger than', detail: 'Week-on-week movement that is highlighted for review.', value: 25, unit: '%', min: 1, max: 500, cap: 'anomalies' },
+  'operations-desk': [
+    { id: 'secondAbove', label: 'A second person approves orders above', detail: 'Order changes on larger orders need someone else’s approval.', value: 5000, unit: '$', min: 0, max: 1_000_000, cap: 'update-order' },
+  ],
+  'quote-desk': [
+    { id: 'repLimit', label: 'A salesperson can discount up to', detail: 'Larger discounts wait for a sales manager.', value: 5, unit: '%', min: 0, max: 90 },
+    { id: 'maxDiscount', label: 'No discount above', detail: 'Refused even with approval, naming the limit.', value: 15, unit: '%', min: 0, max: 90 },
+  ],
+  'legal-intake': [
+    { id: 'minConfidence', label: 'Ask a person when confidence is below', detail: 'Lower-confidence classifications are marked for a lawyer to choose.', value: 70, unit: '%', min: 1, max: 100 },
   ],
 };
 export const ruleText = (r: Rule, v: number) => r.unit === '$' ? '$' + v.toLocaleString('en-US') : r.unit === '%' ? v + '%' : v + ' ' + r.unit;
@@ -419,7 +485,7 @@ export function ruleValues(t: Template, caps: string[], set: Record<string, numb
 }
 
 /** Who a template faces. Templates that face the same people can share one project; the others stay separate. */
-export const facing = (t: Template): 'team' | 'public' => t.surface === 'internal' || t.surface === 'console' ? 'team' : 'public';
+export const facing = (t: Template): 'team' | 'public' => t.surface === 'assistant' ? 'team' : 'public';
 export const compatible = (a: Template, b: Template) => facing(a) === facing(b);
 
 /** Integration systems named in the catalogue. Anything else needs a custom connector. */

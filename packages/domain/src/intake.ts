@@ -16,77 +16,77 @@ export const joinAnswer = (values: string[]) => [...new Set(values)].join('\n');
 export const notSure: Option = { id: 'unsure', label: 'Not sure yet', unsure: true };
 export const possibilities: Option = { id: 'unsure', label: 'I’m not sure — show me the possibilities', unsure: true };
 
-/** The onboarding options; also used by the v18 adaptive intake in `v18.ts`. */
+/** The onboarding options, each pointing at the kit templates it is evidence for. */
 export const effortOptions: (Option & { kinds?: Kind[] })[] = [
-  { id: 'lookup', label: 'Looking up product, stock and order details', boost: { knowledge: 5 }, kinds: ['supplier', 'organization', 'retail'] },
-  { id: 'quotes', label: 'Building quotes from price lists', boost: { requests: 5 }, kinds: ['supplier', 'professional', 'organization', 'home'] },
-  { id: 'enquiries', label: 'Answering enquiries and booking appointments', boost: { leads: 5 } },
-  { id: 'followup', label: 'Following up with past customers', boost: { reactivation: 5 } },
-  { id: 'shoppers', label: 'Helping shoppers pick the right product', boost: { shopify: 3 }, kinds: ['retail'] },
-  { id: 'onboarding', label: 'Onboarding people and chasing documents', boost: { onboarding: 5 } },
-  { id: 'searching', label: 'Answering the same internal questions', boost: { knowledge: 5 } },
-  { id: 'reporting', label: 'Pulling reports together', boost: { briefing: 5 } },
-  { id: 'approvals', label: 'Chasing requests and approvals', boost: { requests: 5 } },
+  { id: 'lookups', label: 'Looking up records in our own systems', boost: { 'database-connector': 5, 'api-connector': 2 } },
+  { id: 'reports', label: 'Pulling reports and totals together', boost: { 'database-connector': 4 } },
+  { id: 'rekeying', label: 'Copying details between systems', boost: { 'api-connector': 4, 'operations-desk': 2 } },
+  { id: 'changes', label: 'Making changes that need someone’s sign-off', boost: { 'approved-actions': 5 } },
+  { id: 'customers', label: 'Answering customer, order and stock questions', boost: { 'operations-desk': 5 }, kinds: ['supplier', 'organization', 'general', 'professional'] },
+  { id: 'quotes', label: 'Building quotes and getting discounts approved', boost: { 'quote-desk': 5 }, kinds: ['supplier', 'professional', 'organization', 'general', 'saas'] },
+  { id: 'servicing', label: 'Policy changes, certificates and renewals', boost: { 'servicing-desk': 5, 'carrier-pack': 2 }, kinds: ['insurance'] },
+  { id: 'carriers', label: 'Logging into carrier portals', boost: { 'carrier-pack': 5, 'servicing-desk': 1 }, kinds: ['insurance'] },
+  { id: 'intake', label: 'Turning new enquiries into matters and fee proposals', boost: { 'legal-intake': 5 }, kinds: ['legal'] },
+  { id: 'assistant', label: 'Getting our product into ChatGPT and Claude', boost: { 'saas-app': 5, 'saas-readonly': 3 }, kinds: ['saas'] },
 ];
 
 export const priors: Record<Kind, string[]> = {
-  insurance: ['enquiries', 'searching', 'onboarding', 'followup'],
-  supplier: ['lookup', 'quotes', 'approvals', 'reporting'],
-  furnishing: ['quotes', 'lookup', 'enquiries', 'reporting'],
-  beauty: ['enquiries', 'followup', 'onboarding', 'reporting'],
-  health: ['enquiries', 'onboarding', 'followup', 'reporting'],
-  home: ['enquiries', 'followup', 'reporting', 'approvals'],
-  retail: ['shoppers', 'followup', 'enquiries', 'reporting'],
-  organization: ['approvals', 'searching', 'onboarding', 'reporting'],
-  professional: ['enquiries', 'onboarding', 'followup', 'reporting'],
-  general: ['enquiries', 'followup', 'reporting', 'approvals'],
+  insurance: ['servicing', 'carriers', 'lookups', 'changes'],
+  legal: ['intake', 'lookups', 'reports', 'rekeying'],
+  saas: ['assistant', 'lookups', 'quotes', 'reports'],
+  supplier: ['customers', 'quotes', 'lookups', 'changes'],
+  professional: ['quotes', 'lookups', 'reports', 'changes'],
+  organization: ['lookups', 'changes', 'reports', 'rekeying'],
+  general: ['lookups', 'customers', 'reports', 'changes'],
 };
+
+const confirm3 = (id: string, yes: string, partly: string, no: string) => [
+  { id: 'yes', label: yes, boost: { [id]: 4 } },
+  { id: 'partly', label: partly, boost: { [id]: 2 } },
+  { id: 'no', label: no, boost: { [id]: -4 } }, notSure];
 
 export const confirmations: Record<string, (name: string, kind?: Kind) => Omit<Question, 'id' | 'lead'>> = {
-  leads: name => ({ prompt: `When an enquiry reaches ${name} after hours or while the team is busy, what usually happens?`, em: 'after hours', custom: true, options: [
-    { id: 'waits', label: 'It waits until someone is free', boost: { leads: 4 } },
-    { id: 'voicemail', label: 'It goes to voicemail or an inbox', boost: { leads: 4 } },
-    { id: 'covered', label: 'Someone always answers quickly', boost: { leads: -4 } }, notSure] }),
-  shopify: name => ({ prompt: `Does ${name} sell through a Shopify store?`, em: 'Shopify store', custom: false, options: [
-    { id: 'yes', label: 'Yes, on Shopify', boost: { shopify: 6 } },
-    { id: 'other', label: 'Another platform', boost: { shopify: -10 } },
-    { id: 'none', label: 'They don’t sell online', boost: { shopify: -10 } }, notSure] }),
-  knowledge: (name, kind) => kind === 'supplier' ? { prompt: `Where do ${name}’s teams find product, stock and pricing answers today?`, em: 'product, stock and pricing answers', custom: true, options: [
-    { id: 'systems', label: 'Across several systems and spreadsheets', boost: { knowledge: 4 } },
-    { id: 'colleagues', label: 'They ask colleagues or the supply team', boost: { knowledge: 4 } },
-    { id: 'single', label: 'One system answers it quickly', boost: { knowledge: -4 } }, notSure] }
-  : ({ prompt: `Roughly how many people work at ${name}?`, em: 'how many people', custom: false, options: [
-    { id: 'small', label: 'Under 50', boost: { knowledge: -4 }, value: { template: 'knowledge', key: 'people', value: 30 } },
-    { id: 'mid', label: '50 to 200', boost: { knowledge: 2 }, value: { template: 'knowledge', key: 'people', value: 120 } },
-    { id: 'large', label: '200 or more', boost: { knowledge: 4 }, value: { template: 'knowledge', key: 'people', value: 250 } }, notSure] }),
-  reactivation: name => ({ prompt: `Does ${name} keep a list of past customers who agreed to hear from them?`, em: 'past customers', custom: true, options: [
-    { id: 'yes', label: 'Yes, with consent recorded', boost: { reactivation: 4 } },
-    { id: 'partly', label: 'A list, but consent isn’t tracked', hint: 'Consent comes first in the build', boost: { reactivation: 1 } },
-    { id: 'no', label: 'No customer list', boost: { reactivation: -5 } }, notSure] }),
-  onboarding: name => ({ prompt: `Who does ${name} onboard most often?`, em: 'onboard most often', custom: true, multi: true, options: [
-    { id: 'customers', label: 'New customers or patients', boost: { onboarding: 3 } },
-    { id: 'staff', label: 'New staff or contractors', boost: { onboarding: 3 } },
-    { id: 'vendors', label: 'Suppliers or vendors', boost: { onboarding: 3 } },
-    { id: 'rarely', label: 'Hardly anyone each month', boost: { onboarding: -5 } }, notSure] }),
-  briefing: name => ({ prompt: `How do ${name}’s leaders see how the business did each week?`, em: 'how the business did', custom: true, options: [
-    { id: 'manual', label: 'Someone builds a report by hand', boost: { briefing: 4 } },
-    { id: 'none', label: 'Mostly, they don’t', boost: { briefing: 2 } },
-    { id: 'dashboard', label: 'A live dashboard already covers it', boost: { briefing: -3 } }, notSure] }),
-  requests: (name, kind) => kind === 'supplier' ? { prompt: `How does ${name}’s sales team put quotes together today?`, em: 'put quotes together', custom: true, options: [
-    { id: 'email', label: 'By hand from price lists, approved over email', boost: { requests: 4 } },
-    { id: 'system', label: 'In a quoting tool that’s slow to use', boost: { requests: 2 } },
-    { id: 'rare', label: 'Quotes are rare', boost: { requests: -4 } }, notSure] }
-  : ({ prompt: `How do requests like purchases or system access get approved at ${name}?`, em: 'get approved', custom: true, options: [
-    { id: 'email', label: 'By email or chat, then someone chases', boost: { requests: 4 } },
-    { id: 'system', label: 'A ticketing tool, but requests arrive incomplete', boost: { requests: 2 } },
-    { id: 'rare', label: 'There aren’t many requests', boost: { requests: -4 } }, notSure] }),
+  'database-connector': name => ({ prompt: `How do ${name}’s staff get answers from their own database today?`, em: 'their own database', custom: true, options: [
+    { id: 'ask', label: 'They ask someone who can write queries', boost: { 'database-connector': 4 } },
+    { id: 'export', label: 'They export spreadsheets', boost: { 'database-connector': 3 } },
+    { id: 'self', label: 'A reporting tool already answers it', boost: { 'database-connector': -3 } }, notSure] }),
+  'api-connector': name => ({ prompt: `Does the system ${name}’s staff work in most have an API?`, em: 'have an API', custom: true,
+    options: confirm3('api-connector', 'Yes, documented (OpenAPI or Postman)', 'Yes, but undocumented', 'No API') }),
+  'approved-actions': name => ({ prompt: `When ${name}’s staff change a record, who has to approve it?`, em: 'approve it', custom: true, options: [
+    { id: 'manager', label: 'A manager above some amount', boost: { 'approved-actions': 4 } },
+    { id: 'informal', label: 'Someone, over email or chat', boost: { 'approved-actions': 3 } },
+    { id: 'none', label: 'Nobody; changes aren’t sensitive', boost: { 'approved-actions': -3 } }, notSure] }),
+  'saas-app': name => ({ prompt: `Does ${name}’s product have a public API with OAuth?`, em: 'API with OAuth', custom: false,
+    options: confirm3('saas-app', 'Yes, both', 'An API, no OAuth yet', 'Neither') }),
+  'saas-readonly': name => ({ prompt: `Has a paying customer of ${name} asked to use the product from ChatGPT or Claude?`, em: 'a paying customer', custom: true,
+    options: confirm3('saas-readonly', 'Yes, a named customer', 'Some interest, no one named', 'No') }),
+  'servicing-desk': name => ({ prompt: `How many servicing requests (changes, certificates, ID cards) does ${name}’s team handle a week?`, em: 'servicing requests', custom: false, options: [
+    { id: 'many', label: 'More than 100', boost: { 'servicing-desk': 4 }, value: { template: 'servicing-desk', key: 'requests', value: 1800 } },
+    { id: 'some', label: '20 to 100', boost: { 'servicing-desk': 3 }, value: { template: 'servicing-desk', key: 'requests', value: 600 } },
+    { id: 'few', label: 'Fewer than 20', boost: { 'servicing-desk': -3 }, value: { template: 'servicing-desk', key: 'requests', value: 60 } }, notSure] }),
+  'carrier-pack': name => ({ prompt: `How many carriers does ${name} place business with?`, em: 'carriers', custom: false, options: [
+    { id: 'many', label: 'Five or more', boost: { 'carrier-pack': 4 } },
+    { id: 'few', label: 'Two to four', boost: { 'carrier-pack': 2 } },
+    { id: 'one', label: 'One', boost: { 'carrier-pack': -4 } }, notSure] }),
+  'operations-desk': name => ({ prompt: `Where do ${name}’s customer, order and stock answers live?`, em: 'customer, order and stock answers', custom: true, options: [
+    { id: 'split', label: 'Split between a CRM and an ERP', boost: { 'operations-desk': 4 } },
+    { id: 'sheets', label: 'Across systems and spreadsheets', boost: { 'operations-desk': 3 } },
+    { id: 'one', label: 'One system answers it', boost: { 'operations-desk': -3 } }, notSure] }),
+  'quote-desk': name => ({ prompt: `How does ${name}’s sales team put quotes together today?`, em: 'put quotes together', custom: true, options: [
+    { id: 'manual', label: 'By hand from price lists, discounts approved over email', boost: { 'quote-desk': 4 } },
+    { id: 'tool', label: 'In a quoting tool that’s slow to use', boost: { 'quote-desk': 2 } },
+    { id: 'rare', label: 'Quotes are rare', boost: { 'quote-desk': -4 } }, notSure] }),
+  'legal-intake': name => ({ prompt: `How many new-client enquiries does ${name} receive a month?`, em: 'new-client enquiries', custom: false, options: [
+    { id: 'many', label: 'More than 100', boost: { 'legal-intake': 4 }, value: { template: 'legal-intake', key: 'requests', value: 400 } },
+    { id: 'some', label: '20 to 100', boost: { 'legal-intake': 3 }, value: { template: 'legal-intake', key: 'requests', value: 150 } },
+    { id: 'few', label: 'Fewer than 20', boost: { 'legal-intake': -3 }, value: { template: 'legal-intake', key: 'requests', value: 15 } }, notSure] }),
 };
 
-/** The v18 onboarding's follow-up when the founder isn't sure (`v18.ts`). Stored v18 drafts may carry an `audience` answer, so it still counts as evidence. */
+/** Stored drafts may carry an older `audience` answer, so it still counts as evidence. */
 export const audience: Omit<Question, 'id' | 'lead'> = { prompt: '', custom: false, options: [
-  { id: 'customers', label: 'Their customers', hint: 'Enquiries, bookings, shopping', boost: { leads: 2, shopify: 1, onboarding: 1 } },
-  { id: 'team', label: 'Their team', hint: 'Questions, requests, approvals', boost: { knowledge: 2, requests: 2 } },
-  { id: 'leaders', label: 'The owner or managers', hint: 'How the business is doing', boost: { briefing: 4 } },
+  { id: 'customers', label: 'Their customers', hint: 'Through the assistants they already use', boost: { 'saas-app': 2, 'saas-readonly': 1 } },
+  { id: 'team', label: 'Their team', hint: 'Look-ups, changes, approvals', boost: { 'database-connector': 2, 'operations-desk': 2 } },
+  { id: 'leaders', label: 'The owner or managers', hint: 'Reports and totals', boost: { 'database-connector': 3 } },
   notSure] };
 
 export const answerLabel = (q: Question, value: string) => splitAnswer(value).map(v => v.startsWith('custom:') ? v.slice(7) : q.options.find(o => o.id === v)?.label ?? v).join(', ');
@@ -98,7 +98,7 @@ export function effortQuestion(facts: ClientFacts): Question {
   const kind = kindOf(facts);
   const score = (o: Option) => Object.keys(o.boost ?? {}).reduce((s, t) => s + (ranked.find(m => m.template.id === t)?.score ?? 0), 0);
   const options = effortOptions
-    .filter(o => !o.kinds || o.kinds.includes(kind) || ranked.find(m => m.template.id === 'shopify')!.score >= 4)
+    .filter(o => !o.kinds || o.kinds.includes(kind) || Object.keys(o.boost ?? {}).some(t => (ranked.find(m => m.template.id === t)?.score ?? 0) >= 4))
     .sort((a, b) => score(b) - score(a) || (priors[kind].indexOf(a.id) + 1 || 9) - (priors[kind].indexOf(b.id) + 1 || 9))
     .slice(0, 5)
     .map(({ kinds: _k, ...o }) => o);

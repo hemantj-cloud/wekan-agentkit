@@ -24,12 +24,12 @@ describe('GET /api/workspace', () => {
 
   test('a saved solution comes back with its client, and only the owner’s data', async () => {
     const a = await savedWorkspace(ctx, 'a@test.dev');
-    const b = await savedWorkspace(ctx, 'b@test.dev', 'knowledge');
+    const b = await savedWorkspace(ctx, 'b@test.dev', 'database-connector');
     const { body } = await as(ctx, a.cookie)('GET', '/api/workspace');
     expect(body.workspace.name).toBe('North Studio');
     expect(body.workspace.clients.map((c: { name: string }) => c.name)).toEqual(['Corner Salon']);
     expect(body.workspace.work).toHaveLength(1);
-    expect(body.workspace.work[0]).toMatchObject({ id: a.workId, templateId: 'leads', stage: 'build', releases: [] });
+    expect(body.workspace.work[0]).toMatchObject({ id: a.workId, templateId: 'operations-desk', stage: 'build', releases: [] });
     // The client has a solution, so it isn't a "new opportunity".
     expect(body.matches).toEqual({});
     expect(JSON.stringify(body)).not.toContain(b.workId);

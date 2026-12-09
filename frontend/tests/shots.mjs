@@ -21,9 +21,9 @@ async function allRoutes() {
   const client = workspace.clients[0], work = workspace.work[0], project = workspace.projects?.find(p => p.componentIds.length) ?? workspace.projects?.[0];
   return [
     '/home', '/clients', client && '/clients/' + client.id, '/clients/new', '/projects', '/projects/new', project && '/projects/' + project.id,
-    ...(project ? ['client', 'questions', 'understanding', 'solutions', 'scope'].map(x => '/projects/' + project.id + '/discover/' + x) : []), '/templates', '/templates/leads',
+    ...(project ? ['client', 'questions', 'understanding', 'solutions', 'scope'].map(x => '/projects/' + project.id + '/discover/' + x) : []), '/templates', '/templates/operations-desk',
     ...(work ? ['economics', 'build', 'test', 'preview', 'deploy', 'verify', 'maintain'].map(s => '/solutions/' + work.id + '/' + s) : []),
-    '/billing', client && '/billing/' + client.id, '/settings/profile', '/settings/agency', '/settings/branding', '/settings/commercial', '/settings/security', '/help', '/share/leads?n=Corner%20Bakery&h=cornerbakery.com', '/nope',
+    '/billing', client && '/billing/' + client.id, '/settings/profile', '/settings/agency', '/settings/branding', '/settings/commercial', '/settings/security', '/help', '/share/operations-desk?n=Corner%20Bakery&h=cornerbakery.com', '/nope',
   ].filter(Boolean);
 }
 const all = process.argv[2] === '--all';

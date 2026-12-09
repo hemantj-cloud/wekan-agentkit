@@ -17,15 +17,15 @@ const NOTE = 'Bookings must only be made during opening hours.';
 const ALL = ['findings', 'ranking', 'requirements', 'configuration', 'scope-wording', 'brief-intro', 'revision-analysis'];
 const model = {
   requirements: { source: 'model', requirements: [{ text: 'Book only during opening hours.', kind: 'constraint', quote: 'Bookings must only be made during opening hours' }] },
-  configuration: (workId: string) => ({ source: 'model', workId, capabilities: ['respond', 'qualify', 'book', 'consult'] }),
-  'scope-wording': { source: 'model', lines: [{ id: 'r1', text: 'Reply fast', suggested: 'Replies to every enquiry within two minutes.' }] },
+  configuration: (workId: string) => ({ source: 'model', workId, capabilities: ['lookup', 'endorse', 'documents', 'messages', 'tickets', 'renewals', 'signature'] }),
+  'scope-wording': { source: 'model', lines: [{ id: 'r1', text: 'Reply fast', suggested: 'Answers every policy question within two minutes.' }] },
 };
 
 let currentWork = '';
 function workspace() {
   const s: Workspace = emptyWorkspace();
   const c = upsertClient(s, { ...blankClient(), name: 'Acme Dental', website: 'acme.example', note: NOTE });
-  const p = createProject(s, c.id, ['leads']);
+  const p = createProject(s, c.id, ['servicing-desk']);
   p.requirements = [{ id: 'r1', text: 'Reply fast', kind: 'requirement', source: 'agency', confirmed: false }];
   return { s, c, p, w: s.work.find(x => x.projectId === p.id)! };
 }
@@ -36,7 +36,7 @@ function scope() {
   const editP = vi.fn();
   const changeScope = vi.fn(() => '');
   const props = {
-    step: 'scope', state: s, p, client: c, works: [w], w, t: templateById('leads')!, query: new URLSearchParams(), questions: [],
+    step: 'scope', state: s, p, client: c, works: [w], w, t: templateById('servicing-desk')!, query: new URLSearchParams(), questions: [],
     edit: vi.fn(), editP, editClient: vi.fn(), go: vi.fn(), href: () => '#', link: () => '#', changeScope, mode: 'project', phase: 'discover',
   };
   render(<MemoryRouter><Discover {...(props as unknown as Parameters<typeof Discover>[0])}/></MemoryRouter>);
@@ -75,15 +75,15 @@ describe('AI suggestions on the scope (AI_MODE=full)', () => {
     const { p, editP } = scope();
     const block = await screen.findByRole('region', { name: 'Clearer wording for the client' });
     expect(within(block).getByText('Now: Reply fast')).toBeTruthy();
-    fireEvent.click(within(block).getByRole('button', { name: 'Use this wording: Replies to every enquiry within two minutes.' }));
-    expect(applied(editP, p).requirements).toEqual([{ id: 'r1', text: 'Replies to every enquiry within two minutes.', kind: 'requirement', source: 'agency', confirmed: false }]);
+    fireEvent.click(within(block).getByRole('button', { name: 'Use this wording: Answers every policy question within two minutes.' }));
+    expect(applied(editP, p).requirements).toEqual([{ id: 'r1', text: 'Answers every policy question within two minutes.', kind: 'requirement', source: 'agency', confirmed: false }]);
   });
 
   test('capabilities: only optional ones that are off are suggested; Add turns it on through the normal scope change', async () => {
     const { changeScope } = scope();
     const block = await screen.findByRole('region', { name: 'Worth adding for Acme Dental' });
     const items = within(block).getAllByRole('listitem').map(li => li.querySelector('.grow')!.firstChild!.textContent);
-    expect(items).toEqual([templateById('leads')!.capabilities.find(c => c.id === 'consult')!.name]);
+    expect(items).toEqual([templateById('servicing-desk')!.capabilities.find(c => c.id === 'signature')!.name]);
     fireEvent.click(within(block).getAllByRole('button', { name: /^Add: / })[0]);
     expect(changeScope).toHaveBeenCalledTimes(1);
   });

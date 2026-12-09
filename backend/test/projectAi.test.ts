@@ -18,7 +18,7 @@ const answers = {
     { text: 'Book only during opening hours.', kind: 'constraint', quote: 'Bookings must only be made during opening hours' },
     { text: 'Send a reminder by text the day before.', kind: 'requirement', quote: 'reminders sent by text the day before' },
   ] }),
-  configuration: JSON.stringify({ capabilities: ['book'] }),
+  configuration: JSON.stringify({ capabilities: ['tasks'] }),
   'scope-wording': JSON.stringify({ lines: ['Appointments can be booked only while the salon is open.', 'Reply within 2 minutes.'] }),
   'brief-intro': JSON.stringify({ intro: 'We would love to help your team answer every booking request quickly, so stylists can stay with their clients.' }),
   'revision-analysis': JSON.stringify({ areas: ['pricing', 'capabilities'] }),
@@ -28,7 +28,10 @@ async function project(app: typeof ctx.app, email: string, mode: 'rules' | 'part
   const A = await savedWorkspace({ ...ctx, app } as typeof ctx, email);
   const { result: projectId } = await mutate(ctx.db, A.workspaceId, s => {
     const p = s.projects!.find(x => x.componentIds.includes(A.workId))!;
-    s.clients.find(c => c.id === p.clientId)!.note = NOTES;
+    const c = s.clients.find(c => c.id === p.clientId)!;
+    c.note = NOTES;
+    // What the agency was told is evidence, so the ranking has kit templates to order.
+    c.told = ['operations', 'quotes'];
     p.requirements = [
       { id: 'r1', text: 'Bookings only in opening hours', kind: 'constraint', source: 'agency', confirmed: false },
       { id: 'r2', text: 'Reply within 2 minutes', kind: 'requirement', source: 'agency', confirmed: false },
@@ -59,7 +62,7 @@ describe('project AI features (M42 A2)', () => {
 
       const conf = (await A.call('configuration')).body;
       expect(conf).toMatchObject({ source: 'model', workId: A.workId });
-      expect(conf.capabilities).toEqual(expect.arrayContaining(['respond', 'qualify', 'book'])); // core stays on
+      expect(conf.capabilities).toEqual(expect.arrayContaining(['overview', 'orders', 'tasks'])); // core stays on
 
       const wording = (await A.call('scope-wording')).body;
       expect(wording.source).toBe('model');

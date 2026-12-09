@@ -46,6 +46,8 @@ Then send the PR link and the Slack message to Dutta.
 
 ## Phase C: inside the 10-template catalogue milestone (D26), not before
 
+**Moved (2026-12-09):** C1, C3 and C4 are tasks E4, E5 and E8 of [M45](M45-kit-experience-and-screens.md); C2 and C5 are R1 and R3 of [M48](M48-kit-verification-and-release.md). The table below is kept for history.
+
 These gaps sit on per-template code that the catalogue replaces. Fixing them now means doing them twice.
 
 | # | Gap | Task |
@@ -66,7 +68,7 @@ Journeys 32 and 33 (illustration motion, guided takeover and reduced motion) are
 ## Done when
 - [x] Phase A merged and deployed; production e2e passes; `docs/PM-REVIEW.md` §8 shows no open doc-lag rows. *(2026-12-09: `e2ba127`, web deployed, production e2e 45/45, `master` CI green.)*
 - [ ] Phase B: every PM answer recorded (README decision log + PM-REVIEW §5) and built where he said yes.
-- [ ] Phase C tasks moved into the catalogue milestone's file.
+- [x] Phase C tasks moved into the catalogue milestone's file (M45, M48; 2026-12-09).
 
 ## Session log
 | Date | Done | Next |

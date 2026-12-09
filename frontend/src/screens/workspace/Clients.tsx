@@ -10,7 +10,7 @@ import { useStatus } from '../../app/status';
 import { ApiError } from '../../api/client';
 import { deleteClient, importClients, patchClient, readClientSite } from '../../api/clients';
 import { createProject } from '../../api/projects';
-import { emptyProgress, Opportunities, rankedFor, surfaceNoun } from '../Opportunity';
+import { emptyProgress, Opportunities, rankedFor, surfaceNoun } from '../../v34/Opportunity';
 import { Dialog, Flash, sameSiteText, Status, useFlash } from '../ui';
 import { NotFoundPage } from './parts';
 import { ProjectRowItem, projectRows } from './Projects';

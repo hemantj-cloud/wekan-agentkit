@@ -14,7 +14,7 @@ export function ViewToggle({ view, onView }: { view: View; onView: (v: View) => 
   </div>;
 }
 
-const surfaceShort = (t: Template) => ({ website: 'Website chat', chatgpt: 'ChatGPT', internal: 'Internal assistant', console: 'Campaign console' } as const)[t.surface];
+const surfaceShort = (t: Template) => ({ assistant: 'Staff assistant', directory: 'Directory app' } as const)[t.surface];
 
 type Props = { t: Template; caps: string[]; clientName: string; view: View; onView: (v: View) => void; onToggle?: (capability: string, on: boolean) => void; onInteract?: () => void;
   /** Names the result instead of the illustrative value estimate, for screens that show no economics. */
@@ -104,7 +104,7 @@ function Architecture({ t, caps, clientName, picked, pick, onView, onInteract }:
   const enabled = new Set(enabledCapabilities(t, caps).map(c => c.id));
   const needed = new Set(requiredIntegrations(t, caps).map(i => i.id));
   const chatgpt = t.capabilities.find(c => isSurface(c) && enabled.has(c.id));
-  const surfaces = [{ id: 'surface', title: t.surfaceLabel.split(' · ')[0], sub: t.surface === 'website' ? 'Web widget · HTTPS' : t.surface === 'chatgpt' ? 'ChatGPT app · MCP' : 'Web app · SSO', icon: MonitorSmartphone }, ...(chatgpt ? [{ id: 'surface-chatgpt', title: 'ChatGPT app', sub: 'Apps SDK · same MCP tools', icon: MonitorSmartphone }] : [])];
+  const surfaces = [{ id: 'surface', title: t.surfaceLabel.split(' · ')[0], sub: t.surface === 'directory' ? 'Claude or ChatGPT directory app · MCP' : 'Claude or ChatGPT workspace · MCP', icon: MonitorSmartphone }, ...(chatgpt ? [{ id: 'surface-chatgpt', title: 'ChatGPT app', sub: 'Apps SDK · same MCP tools', icon: MonitorSmartphone }] : [])];
   const tools: ArchRow[] = t.capabilities.filter(c => !isSurface(c) && c.calls > 0).map(c => ({ id: 'tool-' + c.id, kind: 'tool', label: c.tool + '()', dim: !enabled.has(c.id), cap: c }));
   const stepsIn: ArchRow[] = t.capabilities.filter(c => !isSurface(c) && c.calls === 0).map(c => ({ id: 'step-' + c.id, kind: 'step', label: c.tool, dim: !enabled.has(c.id), cap: c }));
   const resources: ArchRow[] = t.integrations.filter(i => needed.has(i.id) && /^read/i.test(i.scope)).map(i => ({ id: 'res-' + i.id, kind: 'res', label: i.id + '://', dim: false, sys: i }));
@@ -187,7 +187,7 @@ function Architecture({ t, caps, clientName, picked, pick, onView, onInteract }:
     ];
   };
   const detailFor = (id: string): Picked => {
-    if (id.startsWith('surface')) return { id, title: id === 'surface' ? surfaces[0].title : 'ChatGPT app', detail: [{ label: 'Input', value: 'The user’s message and session' }, { label: 'Output', value: 'The streamed reply, with cards and confirmations' }, { label: 'Transport', value: t.surface === 'website' ? 'HTTPS from an embedded widget on ' + clientName + '’s site' : id === 'surface' ? 'HTTPS, signed in through the client’s identity provider' : 'ChatGPT calls the same MCP server' }] };
+    if (id.startsWith('surface')) return { id, title: id === 'surface' ? surfaces[0].title : 'ChatGPT app', detail: [{ label: 'Input', value: 'The user’s message and session' }, { label: 'Output', value: 'The streamed reply, with cards and confirmations' }, { label: 'Transport', value: t.surface === 'directory' ? 'MCP from ' + clientName + '’s app in the Claude or ChatGPT directory' : id === 'surface' ? 'HTTPS, signed in through the client’s identity provider' : 'ChatGPT calls the same MCP server' }] };
     if (id === 'llm') return { id, title: 'LLM client', detail: [{ label: 'Model', value: 'Claude Sonnet by default; configurable' }, { label: 'Per request', value: `About ${num(t.usage.inputTokens)} input and ${num(t.usage.outputTokens)} output tokens, ${t.usage.calls} tool call${t.usage.calls === 1 ? '' : 's'} (estimate)` }, { label: 'Role', value: 'Reads the request, chooses an approved tool, calls it over MCP and writes the reply.' }] };
     if (id === 'mcp') return { id, title: 'MCP server', detail: [{ label: 'Hosting', value: 'WeKan AI Studios' }, { label: 'Protocol', value: 'Model Context Protocol over Streamable HTTP (JSON-RPC)' }, { label: 'Exposes', value: `${tools.filter(r => !r.dim).length} tools · ${resources.length} resource${resources.length === 1 ? '' : 's'}` }, { label: 'How it runs', value: t.howItRuns }] };
     if (id === 'guard-auth') return { id, title: 'Scoped credentials', detail: [{ label: 'What it does', value: 'Each connector uses its own credentials with only the access listed for it.' }] };

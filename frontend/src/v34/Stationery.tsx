@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Pause, Play } from 'lucide-react';
-import type { Template } from '@agentkit/domain';
+import { archetypeOf as domainArchetype, type Template } from '@agentkit/domain';
 import { reduceMotion } from './ui';
 
 /* ---------- Shared looping: pauses off-screen, in a hidden tab, or when the person pauses it; still under reduced motion ---------- */
@@ -212,14 +212,9 @@ function ResearcherArt() {
 
 type Archetype = 'consult' | 'profile' | 'knowledge' | 'document' | 'briefing' | 'approval' | 'quote' | 'shop' | 'outreach';
 
-export function archetypeOf(t: Template, caps: string[]): Archetype {
-  if (t.id === 'leads') return caps.includes('book') || caps.includes('consult') ? 'consult' : 'profile';
-  if (t.id === 'knowledge') return 'knowledge';
-  if (t.id === 'shopify') return 'shop';
-  if (t.id === 'reactivation') return 'outreach';
-  if (t.id === 'briefing') return 'briefing';
-  if (t.id === 'requests') return caps.includes('quote') ? 'quote' : 'approval';
-  return 'document';
+/** The emblem for a template comes from the domain's archetype (`story.ts`), one per desk. */
+export function archetypeOf(t: Template, _caps: string[]): Archetype {
+  return domainArchetype(t, _caps);
 }
 
 /**

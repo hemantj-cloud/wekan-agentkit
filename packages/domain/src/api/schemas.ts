@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { templateIds } from '../catalogue';
 
 /** Request/response shapes shared by the backend (validation) and the frontend (types). */
 
 const str = (max: number) => z.string().max(max);
 const iso = z.string().max(40);
+/** A template the catalogue offers today (D26). Retired ids are refused on new writes (M47; closes TD-T6). */
+export const TemplateIdSchema = z.enum(templateIds);
 
 /** v34's onboarding stages; a tab still open on a v18 stage is mapped forward (as `legacyStages` in model.ts). */
 const oldStages: Record<string, string> = { questions: 'opportunities', preview: 'opportunities', economics: 'save' };
@@ -135,7 +138,7 @@ export type WorkspaceDTO = z.infer<typeof WorkspaceResponse>;
 
 /* ---------------- Phase 2: clients (M10) ---------------- */
 
-export const AddClientRequest = z.object({ name: str(120).trim().min(1), website: str(300).trim().default(''), templateId: str(40).optional() });
+export const AddClientRequest = z.object({ name: str(120).trim().min(1), website: str(300).trim().default('') });
 export const PatchClientRequest = z.object({ name: str(120).trim().min(1).optional(), website: str(300).trim().optional(), note: str(5000).optional(), told: z.array(str(60)).max(20).optional() });
 /** Spreadsheet rows (CSV parsed with the domain csvParse, XLSX with xlsxRows in the browser). The server maps and de-duplicates them. */
 export const ImportRequest = z.object({ rows: z.array(z.array(str(1000)).max(40)).max(2000), dryRun: z.boolean().default(false) });
@@ -143,10 +146,6 @@ export const ImportResponse = z.object({
   /** duplicateOf: the same client (website + name) already exists and the row is skipped. sameSite: names of other clients on that website (branches; added as a separate client). */
   clients: z.array(z.object({ name: z.string(), website: z.string(), note: z.string(), duplicateOf: z.string().nullable(), sameSite: z.array(z.string()) })),
   skipped: z.number().int(), error: z.string(), added: z.number().int(), duplicates: z.number().int(),
-});
-export const StartWorkRequest = z.object({
-  clientId: z.string().uuid(), templateId: str(40), estimate: EstimateSchema.optional(), capabilities: z.array(str(60)).max(40).optional(),
-  progress: ProgressSchema.optional(), problem: str(2000).optional(),
 });
 /** Mutations return the fresh workspace plus where to go next. */
 export const MutationResponse = WorkspaceResponse.extend({ clientId: z.string().nullable().optional(), workId: z.string().nullable().optional(), projectId: z.string().nullable().optional(), redirect: z.string().optional() });
@@ -276,7 +275,7 @@ export type ProjectDTO = z.infer<typeof ProjectSchema>;
 export const CreateProjectRequest = z.object({
   clientId: z.string().uuid().optional(),
   client: z.object({ name: str(120).trim(), website: str(300).trim().default('') }).optional(),
-  templateId: str(40).optional(),
+  templateId: TemplateIdSchema.optional(),
   /** From the client page's opportunity panel (v34 `createProject` seed): what the agency already adjusted. Needs templateId. */
   seed: z.object({ capabilities: z.array(str(60)).max(40).optional(), estimate: EstimateSchema.optional(), progress: ProgressSchema.optional(), problem: str(2000).optional() }).optional(),
 }).refine(x => Boolean(x.clientId) !== Boolean(x.client), 'Give an existing client or a new one.');

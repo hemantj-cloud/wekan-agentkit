@@ -1,9 +1,8 @@
-import { EnquiryCard } from './Enquiry';
 import { PUBLIC_APP_URL } from '../brand';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, Check, CirclePause, CirclePlay, Database, FileText, Link2, Lock, RotateCcw, ShoppingBag, WandSparkles } from 'lucide-react';
+import { ArrowUp, BarChart3, Check, CirclePause, CirclePlay, Database, FileText, Link2, Lock, RotateCcw, ShieldCheck, WandSparkles } from 'lucide-react';
 import type { Template } from '@agentkit/domain';
-import { act, startDemo, tourFor, type Chip, type DemoClient, type DemoContext, type DemoState, type Msg, type Widget } from '@agentkit/domain';
+import { act, deskCopy, guideFor, startDemo, type Chip, type DemoClient, type DemoContext, type DemoState, type Msg, type Widget } from '@agentkit/domain';
 import { ExecutionCanvas, type View } from './Diagram';
 import type { SiteRead } from '@agentkit/domain';
 import { starterMessagesFor } from '@agentkit/domain';
@@ -57,36 +56,30 @@ export function labelFor(messages: Msg[], action: string) {
     const chip = m.chips?.find(c => c.action === action);
     if (chip) return chip.label;
     const w = m.widget;
-    if (w?.type === 'slots') { const s = w.slots.find(x => x.action === action); if (s) return s.label; }
     if (w?.type === 'confirm' && w.confirm.action === action) return w.confirm.label;
   }
   return undefined;
 }
 
-export function Card({ w, spent, run, ctx }: { ctx?: DemoContext; w: Widget; spent?: boolean; run: (c: Chip) => void }) {
+export function Card({ w, spent, run }: { ctx?: DemoContext; w: Widget; spent?: boolean; run: (c: Chip) => void }) {
   switch (w.type) {
-    case 'enquiry': return ctx ? <EnquiryCard ctx={ctx} initial={w.values} disabled={spent} run={input => run({ action: input.action!, label: input.label! })}/> : null;
-    case 'slots': return <div className="w w-slots"><small>{w.title}</small><div>{w.slots.map(s => <button key={s.action} disabled={spent} onClick={() => run({ label: s.label + ' ' + s.detail, action: s.action })}><strong>{s.label}</strong><span>{s.detail}</span></button>)}</div></div>;
     case 'confirm': return <div className="w w-confirm"><strong>{w.title}</strong><dl>{w.lines.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {w.approver && <p className="w-approver"><ShieldCheck size={14} aria-hidden="true"/> Approver: {w.approver}</p>}
       <div className="w-actions"><button className="btn-primary sm" disabled={spent} onClick={() => run(w.confirm)}>{w.confirm.label}</button><button className="btn-ghost sm" disabled={spent} onClick={() => run(w.cancel)}>{w.cancel.label}</button></div></div>;
     case 'done': return <div className="w w-done"><strong><Check size={15}/>{w.title}</strong><dl>{w.lines.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><small>{w.note}</small></div>;
-    case 'products': return <div className="w w-products"><div className="product-row">{w.products.map(p => <div className="product" key={p.title}>
-      <div className="product-img">{p.image ? <img src={p.image + (p.image.includes('?') ? '&' : '?') + 'width=240'} alt="" loading="lazy" referrerPolicy="no-referrer"/> : <ShoppingBag size={22} aria-hidden="true"/>}</div>
-      <strong>{p.title}</strong><span>{p.price || 'Price on site'}</span>{p.detail && <small>{p.detail}</small>}
-      {w.showStock && p.available !== undefined && <small className={p.available ? 'in' : 'out'}>{p.available ? 'In stock' : 'Sold out'}</small>}
-      {p.action && <button className="btn-ghost sm" disabled={spent} onClick={() => run({ label: 'Add ' + p.title + ' to cart', action: p.action! })}>Add to cart</button>}
-    </div>)}</div><small className="w-source">{w.source}</small></div>;
     case 'compare': return <div className="w w-table"><table><thead><tr>{w.columns.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead><tbody>{w.rows.map(([label, ...cells]) => <tr key={label}><th scope="row">{label}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table></div>;
-    case 'cart': return <div className="w w-cart"><strong><ShoppingBag size={15}/> Cart</strong>{w.items.map(i => <div key={i.title} className="cart-line"><span>{i.title}</span><span>{i.price}</span></div>)}<button className="btn-primary sm" disabled>Continue to checkout</button><small>{w.note}</small></div>;
     case 'sources': return <div className="w w-sources">{w.sources.map(s => <blockquote key={s.title}><cite>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> : s.title}</cite><p>{s.excerpt}</p></blockquote>)}</div>;
-    case 'table': return <div className="w w-table"><small>{w.title}</small><table><tbody>{w.rows.map((r, i) => <tr key={i} className={r.tone ? 'tone-' + r.tone : ''}>{r.cells.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>{w.note && <small className="w-source">{w.note}</small>}</div>;
+    case 'table': return <div className="w w-table"><small>{w.title}</small><table>{w.columns.length > 0 && <thead><tr>{w.columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>}<tbody>{w.rows.map((r, i) => <tr key={i} className={r.tone ? 'tone-' + r.tone : ''}>{r.cells.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>{w.note && <small className="w-source">{w.note}</small>}</div>;
     case 'draft': return <div className="w w-draft"><small>To {w.to}</small><strong>{w.subject}</strong><p>{w.body}</p><small className="w-source">{w.note}</small></div>;
     case 'checklist': return <div className="w w-check"><small>{w.title} · {w.items.filter(i => i.done).length} of {w.items.length}</small><ul>{w.items.map(i => <li key={i.label} className={i.done ? 'done' : ''}><span aria-hidden="true">{i.done ? <Check size={13}/> : null}</span>{i.label}<span className="sr-only">{i.done ? ' (done)' : ' (missing)'}</span></li>)}</ul></div>;
-    case 'metrics': return <div className="w w-metrics"><small>{w.title}</small><table><tbody>{w.rows.map(r => <tr key={r.label} className={r.flag ? 'tone-flag' : ''}><th scope="row">{r.label}</th><td>{r.value}</td><td className={/^[−-]/.test(r.change) ? 'neg' : 'pos'}>{r.change}</td></tr>)}</tbody></table><small className="w-source">{w.source}</small></div>;
-    case 'route': return <div className="w w-route"><small>{w.title}</small><ol>{w.steps.map(s => <li key={s.who} className={s.active ? 'active' : s.status === 'Approved' ? 'done' : ''}><strong>{s.who}</strong><span>{s.status}</span></li>)}</ol></div>;
     case 'notice': return <div className="w w-notice" role="note">{w.text}</div>;
     case 'data': return <div className="w w-table w-data"><small>{w.title}</small><table><thead><tr>{w.columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{w.rows.map((r, i) => <tr key={i} className={r.tone ? 'tone-' + r.tone : ''}>{r.cells.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
       <small className="w-source"><Database size={12}/> {w.source}</small>{w.note && <small className="w-source">{w.note}</small>}</div>;
+    case 'record': return <div className="w w-record"><strong>{w.title}</strong>{w.subtitle && <small>{w.subtitle}</small>}<dl>{w.fields.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <small className="w-source"><Database size={12}/> {w.source}</small>{w.note && <small className="w-source">{w.note}</small>}</div>;
+    case 'chart': { const max = Math.max(1, ...w.bars.map(b => b.value)); return <figure className="w w-chart"><figcaption><BarChart3 size={14} aria-hidden="true"/> {w.title}</figcaption>
+      <ul>{w.bars.map(b => <li key={b.label}><span className="wc-label">{b.label}</span><span className="wc-bar" aria-hidden="true"><span style={{ width: (b.value / max * 100) + '%' }}/></span><span className="wc-value">{b.value} <span className="sr-only">{w.unit}</span></span></li>)}</ul>
+      <small className="w-source"><Database size={12}/> {w.source}</small></figure>; }
     case 'quote': return <Quote w={w}/>;
   }
 }
@@ -145,7 +138,7 @@ export function Demo({ t, client, caps, assistantName, approval, variant = 'stag
   const [drawer, setDrawer] = useState(false);
   const shownKey = useRef(configKey);
   const timer = useRef<number>();
-  const steps = useMemo(() => tourFor(t.id, ctx).filter(s => approval || !s.action.startsWith('confirm:')), [ctx, approval]);
+  const steps = useMemo(() => guideFor(ctx), [ctx]);
 
   useEffect(() => {
     if (shownKey.current === configKey) return;
@@ -199,7 +192,7 @@ export function Demo({ t, client, caps, assistantName, approval, variant = 'stag
   }
 
   const caption = tour && tour.step > 0 ? steps[Math.min(tour.step, steps.length) - 1]?.caption : '';
-  const placeholder = t.surface === 'chatgpt' ? 'Ask ' + client.name + ' anything' : 'Type a message';
+  const placeholder = deskCopy(t).placeholder || 'Type a message';
   const visibleTraces = state.messages.slice(0, shown).filter(m => m.trace).map(m => m.trace!);
   const trace = visibleTraces.find(x => x.id === inspected) ?? visibleTraces.at(-1);
   const session = { turns: visibleTraces.length, input: visibleTraces.reduce((n, x) => n + x.tokens.input, 0), output: visibleTraces.reduce((n, x) => n + x.tokens.output, 0) };
@@ -239,22 +232,11 @@ export function Demo({ t, client, caps, assistantName, approval, variant = 'stag
   return <section className={'demo' + (canvas ? ' with-exec' : '')} aria-label="Interactive demo" style={{ ['--hue' as string]: t.hue }}>
     {controls}
     <div className="demo-split"><div className={'surface surface-' + t.surface}>
-      {t.surface === 'website' && <>
-        <div className="browser-bar"><span className="dots" aria-hidden="true"><i/><i/><i/></span><span className="address"><Lock size={11}/>{client.host || 'client-website.com'}</span></div>
-        <div className="site">
-          <div className="site-nav"><strong>{client.name}</strong><span aria-hidden="true">Services · About · Contact</span></div>
-          <div className="site-hero">{hero ? <><p className="site-title">{hero.title}</p><small>{hero.note}</small></> : <><p className="site-title">{client.name}</p><small>Placeholder page. The assistant is what this demo shows.</small></>}</div>
-          <div className="dock">{chat}</div>
-        </div>
-      </>}
-      {t.surface === 'chatgpt' && <div className="gpt">
-        <div className="gpt-top"><strong>ChatGPT</strong><span className="app-pill">{client.name} app</span><small>Simulated surface</small></div>
+      <div className="gpt">
+        <div className="gpt-top"><strong>Claude or ChatGPT</strong><span className="app-pill">{t.surface === 'directory' ? client.name + ' app' : client.name + ' · ' + deskCopy(t).role.replace(/^For /, 'for ')}</span><small>Simulated assistant</small></div>
+        {hero && <p className="gpt-context"><small>{hero.note}:</small> {hero.title}</p>}
         {chat}
-      </div>}
-      {(t.surface === 'internal' || t.surface === 'console') && <div className="app-window">
-        <aside aria-hidden="true"><strong>{client.name}</strong><span className="active">{t.surface === 'console' ? 'Campaigns' : assistantName || 'Assistant'}</span><span>{t.surface === 'console' ? 'Contacts' : 'Policies'}</span><span>{t.surface === 'console' ? 'Results' : 'Requests'}</span></aside>
-        {chat}
-      </div>}
+      </div>
     </div>{exec}</div>
     {copied && <p className="copied" role="status">{copied}</p>}
   </section>;

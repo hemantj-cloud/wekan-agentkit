@@ -350,7 +350,7 @@ function Solutions({ state, p, client, works, edit, editP, go, link, changeScope
       onCaps={next => { if (w) changeScope(w.id, () => 'Changed in “Why this solution?”', x => { x.config.capabilities = next; }); else setCaps(s => ({ ...s, [t.id]: next })); }}
       onAlternative={id => { setWhy(false); setAdded(a => [...new Set([...a, id])]); setFocus(id); }}/>
     <Dialog open={picking} onClose={() => setPicking(false)} title="Choose any template" closable className="tpl28">
-      <p className="fine">Any of the seven, even without evidence. It’s labelled as your choice. Each project holds one solution, so a different one starts its own project for {client.name}.</p>
+      <p className="fine">Any catalogue template, even without evidence. It’s labelled as your choice. Each project holds one solution, so a different one starts its own project for {client.name}.</p>
       <ul className="p27-tpl">{templates.map(tt => <li key={tt.id}><button type="button" onClick={() => { setAdded(a => [...new Set([...a, tt.id])]); setFocus(tt.id); setPicking(false); }}>
         <span className="swatch" style={{ background: tt.hue }} aria-hidden="true"/><span><strong>{tt.name}</strong><small>{tt.tagline}</small></span>{ids.includes(tt.id) && <Check size={15} aria-label="Shown"/>}</button></li>)}</ul>
     </Dialog>

@@ -2,7 +2,7 @@
 // manifest to packages/domain/src/walkthroughs.ts. Ported from the prototype's scripts/record-walkthroughs.mjs.
 // Needs `npm run dev` (web on :5180), Chrome and a signed-in session with a workspace (template pages are in the workspace):
 //   SID=<wk_sid from `E2E_SIGNIN=1 E2E_KEEP=1 node tests/e2e.mjs`> npx tsx scripts/record-walkthroughs.mjs
-// ONLY=leads,knowledge-data re-records just those clips. OUT=dir writes elsewhere (e.g. a dry run) and leaves the manifest alone.
+// ONLY=quote-desk,legal-intake re-records just those clips. OUT=dir writes elsewhere (e.g. a dry run) and leaves the manifest alone.
 import { chromium } from 'playwright-core';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { templates } from '@agentkit/domain';
@@ -19,10 +19,11 @@ const frame = `.topbar, .sidebar, .template-page > :not(.demo), .step-dock, .ski
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 /** Extensions that reframe a template get their own recording, named <template>-<capability>. */
-const clips = [...templates.map(t => ({ id: t.id, path: t.id })), { id: 'knowledge-data', path: 'knowledge?with=data' }, { id: 'requests-quote', path: 'requests?with=quote' }];
+const clips = [...templates.map(t => ({ id: t.id, path: t.id })), ...templates.flatMap(t => t.capabilities.filter(c => c.framing && !c.core).map(c => ({ id: t.id + '-' + c.id, path: t.id + '?with=' + c.id })))];
 const only = process.env.ONLY?.split(',').filter(Boolean);
 const previous = JSON.parse((await readFile(manifestFile, 'utf8')).match(/= (\{[\s\S]*\});/)[1]);
-const manifest = { ...previous };
+// Clips for templates that no longer exist are dropped from the manifest (their files are deleted by hand).
+const manifest = Object.fromEntries(Object.entries(previous).filter(([id]) => clips.some(c => c.id === id)));
 for (const { id, path } of clips.filter(c => !only || only.includes(c.id))) {
   const context = await browser.newContext({ viewport: size, recordVideo: { dir: out + '/tmp', size } });
   await context.addCookies([{ name: 'wk_sid', value: process.env.SID, url: base }]);

@@ -45,7 +45,7 @@ function clientRow(workspaceId: string, c: Client) {
   const { id, name, website, createdAt, ...data } = c;
   return { id, workspaceId, name, website, host: hostOf(website), data, createdAt: new Date(createdAt), updatedAt: new Date() };
 }
-function workRow(workspaceId: string, w: Work) {
+export function workRow(workspaceId: string, w: Work) {
   const { id, clientId, templateId, stage, createdAt, updatedAt: _u, ...data } = w;
   return { id, workspaceId, clientId, templateId, stage, data, createdAt: new Date(createdAt), updatedAt: new Date() };
 }

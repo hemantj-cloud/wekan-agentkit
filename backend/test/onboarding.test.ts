@@ -72,7 +72,7 @@ describe('save', () => {
     await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...d, stage: 'reading' } } });
     await ctx.app.inject({ method: 'POST', url: '/api/onboarding/site-read', headers: { ...H, cookie }, payload: { url: 'salon.com' } });
     const withSite = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
-    const res = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...withSite, templateId: 'leads', stage: 'save' } } });
+    const res = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...withSite, templateId: 'operations-desk', stage: 'save' } } });
     expect(res.statusCode).toBe(200);
   }
 
@@ -98,7 +98,7 @@ describe('save', () => {
     expect(cs[0].host).toBe('salon.com');
     const ws2 = await ctx.db.select().from(work).where(eq(work.workspaceId, ws.id));
     expect(ws2).toHaveLength(1);
-    expect(ws2[0].templateId).toBe('leads');
+    expect(ws2[0].templateId).toBe('operations-desk');
     expect(ws2[0].stage).toBe('build');
     expect((ws2[0].data as { sampleSetup?: boolean }).sampleSetup).toBeUndefined();
 
@@ -133,7 +133,7 @@ describe('sample business (Path B)', () => {
     await ctx.app.inject({ method: 'POST', url: '/api/onboarding/site-read', headers: { ...H, cookie }, payload: { url: 'sample-business.example' } });
     const d = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
     expect(d.client.site.prepared).toBeTruthy();
-    expect((await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...d, templateId: 'leads', stage: 'save' } } })).statusCode).toBe(200);
+    expect((await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...d, templateId: 'operations-desk', stage: 'save' } } })).statusCode).toBe(200);
 
     const saved = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'Sample Studio' } })).json();
     expect(saved.redirect).toBe('/projects/new?first');

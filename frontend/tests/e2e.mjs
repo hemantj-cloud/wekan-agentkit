@@ -171,12 +171,15 @@ if (signedInSid) {
 // Share page: public, no economics.
 {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto(BASE + '/share/leads?n=Corner%20Bakery&h=cornerbakery.com&k=general');
+  await page.goto(BASE + '/share/operations-desk?n=Corner%20Bakery&h=cornerbakery.com&k=general');
   await page.waitForTimeout(1500);
   const text = await page.locator('body').innerText();
   check(/Interactive demo for Corner Bakery/.test(text), 'share: shows the client name');
   check(!/margin|profit|hourly rate|per hour|setup price/i.test(text), 'share: no economics on the client-facing page');
   await page.screenshot({ path: `${OUT}/share.png` });
+  // A link shared before Phase 2b names a retired template; it opens that template's replacement.
+  await page.goto(BASE + '/share/leads?n=Corner%20Bakery&h=cornerbakery.com&k=general');
+  check(await page.getByText(/Interactive demo for Corner Bakery/).waitFor({ timeout: 15_000 }).then(() => true).catch(() => false), 'share: a pre-Phase 2b link still opens');
   await page.goto(BASE + '/share/nope');
   check(await page.getByText(/isn’t valid/).waitFor({ timeout: 15_000 }).then(() => true).catch(() => false), 'share: invalid template message');
 }

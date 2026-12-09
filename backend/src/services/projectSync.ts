@@ -1,4 +1,4 @@
-import { agreementFor, fingerprint, findClient, hostOf, latestProposal, normalizeWorkspace, templateById, type Client, type Project, type Work, type Workspace } from '@agentkit/domain';
+import { agreementFor, fingerprint, findClient, hostOf, isTemplateId, latestProposal, normalizeWorkspace, type Client, type Project, type Work, type Workspace } from '@agentkit/domain';
 import type { SyncProjectBody } from '@agentkit/domain';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
 import { canon } from './workspace';
@@ -59,7 +59,7 @@ export function applyProjectSync(s: Workspace, projectId: string, body: SyncProj
       });
       if (reviewed) old.previewed = fingerprint(old);
     } else {
-      if (!templateById(w.templateId)) throw badRequest('That template doesn’t exist.');
+      if (!isTemplateId(w.templateId)) throw badRequest('That template doesn’t exist.');
       if (!w.projectId || !(projects.has(w.projectId) || incomingProjectIds.has(w.projectId))) throw badRequest('A new solution needs its project.');
       if (s.work.some(x => x.clientId === clientId && x.templateId === w.templateId && x.projectId && x.projectId !== w.projectId)) throw conflict('IN_ANOTHER_PROJECT', 'That solution is already in another project for this client.');
       const fresh: Work = { ...w, clientId, createdAt: now, updatedAt: now, releases: [] };

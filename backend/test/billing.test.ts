@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { billingView, ledgerView, requiredIntegrations, templateById, type Work } from '@agentkit/domain';
-import { approveCurrent, as, savedWorkspace, setup } from './helpers';
+import { approveCurrent, addSolution, as, savedWorkspace, setup } from './helpers';
 import { loadWorkspace } from '../src/services/workspace';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
@@ -21,7 +21,7 @@ beforeAll(async () => {
   await approveCurrent(ctx, A.workspaceId, A.workId);
   const v = (await a('POST', base + '/releases', {})).body.version;
   for (let i = 0; i < 4; i++) await a('POST', base + '/releases/' + v + '/advance', {});
-  pipelineClient = (await a('POST', '/api/clients', { name: 'Pipeline Co', website: 'pipelineco.com', templateId: 'leads' })).body.clientId;
+  pipelineClient = (await addSolution(a, 'Pipeline Co', 'pipelineco.com')).body.clientId;
 });
 afterAll(async () => { await ctx.close(); });
 
