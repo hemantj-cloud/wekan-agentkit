@@ -47,7 +47,7 @@ export function IntakeRoute() {
     navigate(r.redirect!, { replace: true });
   }
   return <>
-    <Onboarding key="intake" variant="workspace" draft={draft} agency={data?.state.agency ?? {}} stage={stage} go={go} setDraft={fn => setDraft(fn)} save={save} readSite={intakeApi.readSite} startSample={intakeApi.startSample} replace={replace}/>
+    <Onboarding key="intake" variant="workspace" draft={draft} agency={data?.state.agency ?? {}} stage={stage} go={go} setDraft={fn => setDraft(fn)} save={save} readSite={intakeApi.readSite} ai={intakeApi.ai} startSample={intakeApi.startSample} replace={replace}/>
     <SyncStatus sync={sync} retry={flush} onRestart={() => setDiscard(true)} canRestart={stage !== 'client' || Boolean(draft.client.name || draft.client.website)} restartLabel="Discard"/>
     <Dialog open={discard} onClose={() => setDiscard(false)} title="Discard this client?">
       <p className="muted">What you entered for this client will be cleared. Your saved clients and solutions stay as they are.</p>

@@ -5,6 +5,11 @@ import { api, ApiError } from './client';
  * A server-side draft (onboarding at /onboarding, the workspace's "add a client" intake at /clients/intake).
  * The screen keeps a local copy for instant typing and this module writes it back, one request at a time.
  */
+export type DraftAiFeature = 'ranking' | 'configuration';
+export type DraftAiPayloads = { ranking: { order: string[] }; configuration: { templateId: string; capabilities: string[] } };
+export type DraftAiAnswer<F extends DraftAiFeature> = { feature: F; source: 'model' | 'fallback'; reason?: string } & DraftAiPayloads[F];
+export type DraftAi = <F extends DraftAiFeature>(feature: F, body?: unknown) => Promise<DraftAiAnswer<F>>;
+
 export function draftApi(base: string) {
   let loading: Promise<Draft> | undefined;
   let chain: Promise<unknown> = Promise.resolve();
@@ -23,6 +28,11 @@ export function draftApi(base: string) {
       const run = chain.catch(() => undefined).then(() => api<{ draft: Draft }>(base, { method: 'PUT', body: { draft, activeMsDelta: Math.min(60_000, Math.max(0, Math.round(activeMsDelta))) } }).then(r => r.draft));
       chain = run;
       return run;
+    },
+    /** D32 (`AI_MODE=full`): AI on the stored draft (opportunity order, suggested capabilities), after pending edits are saved. Nothing is saved. */
+    async ai<F extends DraftAiFeature>(feature: F, body: unknown = {}): Promise<DraftAiAnswer<F>> {
+      await whenSaved();
+      return api<DraftAiAnswer<F>>(base + '/ai/' + feature, { method: 'POST', body });
     },
     /** Reads the client's homepage on the server, after the draft carrying that website has been saved. */
     async readSite(website: string, signal?: AbortSignal): Promise<SiteRead> {

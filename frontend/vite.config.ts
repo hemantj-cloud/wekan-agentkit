@@ -1,7 +1,10 @@
 import { defineConfig } from 'vite';
 
+/** API_PORT runs a second local stack next to `npm run dev` (e.g. the API in another AI_MODE). */
+const api = 'http://127.0.0.1:' + (process.env.API_PORT ?? '3100');
+
 export default defineConfig({
-  server: { proxy: { '/api': { target: 'http://127.0.0.1:3100', changeOrigin: false } } },
-  preview: { proxy: { '/api': { target: 'http://127.0.0.1:3100', changeOrigin: false } } },
+  server: { proxy: { '/api': { target: api, changeOrigin: false } } },
+  preview: { proxy: { '/api': { target: api, changeOrigin: false } } },
   build: { sourcemap: true, chunkSizeWarningLimit: 900 },
 });

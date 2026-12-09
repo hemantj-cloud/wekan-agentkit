@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
+import type { DraftAi, DraftAiAnswer, DraftAiFeature } from '../api/drafts';
 import { getAiMode, projectAi, type AiAnswer, type AiFeature, type AiModeDTO, type AiPayloads } from '../api/ai';
 
 /** The task id behind each project feature (backend `ai/tasks.ts`), to read `GET /api/ai/mode`. */
@@ -10,11 +11,11 @@ let modeOnce: Promise<AiModeDTO> | undefined;
 export const resetAi = () => { modeOnce = undefined; answers.clear(); };
 
 /** Whether a project AI feature is on (AI_MODE=full and a model configured). Off until the server says otherwise. */
-export function useAiFeature(feature: AiFeature) {
+export function useAiFeature(feature: AiFeature | DraftAiFeature) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;
-    (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => { if (live) setOn(m.tasks.includes(taskOf[feature])); });
+    (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => { if (live) setOn(m.tasks.includes(taskOf[feature as AiFeature])); });
     return () => { live = false; };
   }, [feature]);
   return on;
@@ -40,6 +41,25 @@ export function useProjectAi<F extends AiFeature>(projectId: string, feature: F,
     return () => { live = false; };
   }, [want, projectId, feature, key]);
   return { on, loading, answer: answer?.source === 'model' ? answer : undefined };
+}
+
+/**
+ * The onboarding draft's AI (D32): one answer per draft feature and input key, asked once per page. Returns nothing while
+ * the feature is off, there is no `ai` (tests, older callers), or the model fell back (anonymous off, capped, invalid).
+ */
+export function useDraftAi<F extends DraftAiFeature>(ai: DraftAi | undefined, feature: F, key: string, opts: { body?: unknown; when?: boolean } = {}) {
+  const on = useAiFeature(feature) && Boolean(ai);
+  const [answer, setAnswer] = useState<DraftAiAnswer<F> | undefined>();
+  const want = on && opts.when !== false;
+  useEffect(() => {
+    if (!want || !ai) { setAnswer(undefined); return; }
+    let live = true;
+    const id = ['draft', feature, key].join('|');
+    if (!answers.has(id)) answers.set(id, ai(feature, opts.body).catch(e => { answers.delete(id); throw e; }) as Promise<AiAnswer<unknown>>);
+    answers.get(id)!.then(a => { if (live) setAnswer(a as unknown as DraftAiAnswer<F>); }, () => { if (live) setAnswer(undefined); });
+    return () => { live = false; };
+  }, [want, feature, key]);
+  return answer?.source === 'model' ? answer : undefined;
 }
 
 export const AI_SUGGESTION = 'AI suggestion';

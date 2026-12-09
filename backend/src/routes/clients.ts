@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { interpret } from '../ai/interpret';
 import {
   AddClientRequest, ImportRequest, ImportResponse, MutationResponse, PatchClientRequest, PutDraftRequest, SiteReadRequest,
-  blankClient, findClient, hostOf, sameSiteClients, importRows, liveRelease, needs, templateById, upsertClient, type Workspace,
+  blankClient, findClient, hostOf, inferName, sameSiteClients, importRows, liveRelease, needs, templateById, upsertClient, type Workspace,
 } from '@agentkit/domain';
 import type { Deps } from '../server';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
@@ -11,6 +11,7 @@ import { attachSite, getOrCreateDraft, intakeScope, putDraft, restartDraft, save
 import { limit } from '../services/rateLimit';
 import { readSite } from '../services/siteReader';
 import { cachedRead } from '../services/siteCache';
+import { draftAi } from './draftAi';
 
 const needIds = new Set<string>(needs.map(n => n.id));
 const respond = (ws: WorkspaceRow, state: Workspace, extra: { clientId?: string | null; workId?: string | null; projectId?: string | null; redirect?: string } = {}) => MutationResponse.parse({ ...workspaceDto(ws, state), ...extra });
@@ -86,7 +87,7 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
   });
 
   /* ---------- intake: the onboarding journey inside the workspace, without registration ---------- */
-  const intake = async (req: FastifyRequest) => { const { ws, user } = await requireWorkspace(db, req); return { ws, scope: intakeScope(ws.id, user.id), userId: user.id }; };
+  const intake = async (req: FastifyRequest) => { const { ws, user } = await requireWorkspace(db, req); return { ws, user, scope: intakeScope(ws.id, user.id), userId: user.id }; };
   app.get('/api/clients/intake', async req => ({ draft: await getOrCreateDraft(db, (await intake(req)).scope) }));
   app.put('/api/clients/intake', async req => {
     const body = PutDraftRequest.parse(req.body);
@@ -98,11 +99,17 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
     const { url } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
     if (!host) throw badRequest('That doesn’t look like a website address.');
-    const { ws, scope } = await intake(req);
+    const { ws, user, scope } = await intake(req);
     await limit(db, 'site:ws:' + ws.id, 10, 60_000);
-    const site = await read(host);
+    // Same AI findings as onboarding (D32): the intake is the onboarding journey inside the workspace.
+    const raw = await read(host);
+    const site = await interpret(deps.ai, raw, inferName(raw, url), { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
     await attachSite(db, scope, site, host);
     return { site };
+  });
+  app.post('/api/clients/intake/ai/:feature', async req => {
+    const { ws, user, scope } = await intake(req);
+    return draftAi(deps.ai, await getOrCreateDraft(db, scope), (req.params as { feature: string }).feature, req.body, { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
   });
   app.post('/api/clients/intake/save', async req => {
     const { ws, userId } = await intake(req);
