@@ -109,7 +109,7 @@ Sidebar: **Home · Clients · Projects · Templates · Billing**, plus **Setting
 
 ### 2.7 AI on the screens: three modes (M42, D32)
 
-One setting in the API's environment, `AI_MODE`, decides how much of the app uses AI. Changing it is an env change and an API redeploy, nothing else. **Production runs `partial`** (the setting is unset) until you and the owner agree to switch.
+One setting in the API's environment, `AI_MODE`, decides how much of the app uses AI. Changing it is an env change and an API redeploy, nothing else. **Production runs `full` since 2026-12-09** (owner's call; `AI_MODE=full` in the API project, production e2e 46/46 after the switch). Before that it ran `partial`.
 
 | Mode | What the AI does | What the agency sees |
 |---|---|---|
@@ -154,8 +154,8 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | Billing | Actual = verified live Production only; pipeline separate; expenses | Live (no real invoicing) | `packages/domain/src/billing.ts`, `routes/billing.ts` |
 | AI | Provider (OpenRouter, model `anthropic/claude-haiku-5.5`), spend caps, `ai_calls` token ledger, shared cache for public text only | Live | `backend/src/ai/` |
 | AI | Website interpretation (findings) on the onboarding read and a client's re-read, signed-in users only; each AI finding is labelled "Summarised by AI from the homepage" (M41). The Add client intake read (`POST /api/clients/intake/site-read`) doesn't call the model yet (§8 #13) | Live | `ai/interpret.ts`, `server.ts:195`, `routes/clients.ts:163`; label in `frontend/src/v34/aiLabel.ts` |
-| AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro (§2.7) | Built and deployed behind `AI_MODE=full` (M42, D32) as labelled suggestions; not active in production (`partial`) | `ai/tasks.ts`, `routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` |
-| AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live since 2026-12-09 (production: `partial`) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
+| AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro (§2.7) | Built and deployed behind `AI_MODE=full` (M42, D32) as labelled suggestions; active in production since 2026-12-09 (`full`) | `ai/tasks.ts`, `routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` |
+| AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live since 2026-12-09 (production: `full`, switched the same day) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
 | AI | Summaries on Home, Operations and Billing | Planned (M43) | `docs/screens_and_routes/M43-ai-summaries.md` |
 | AI | Usage totals per workspace/day/project | API only, no screen | `GET /api/ai/usage` |
 | AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08, re-run 2026-12-09 (100% schema-valid, $0.007) | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
@@ -239,7 +239,7 @@ The server refuses any database not named `agentkit`, `agentkit_dev`, `agentkit_
 |---|---|
 | Google OAuth (sign-in) | Real |
 | Neon Postgres | Real |
-| OpenRouter (AI) | Real. Production (`AI_MODE=partial`): website findings of signed-in users. `AI_MODE=full` adds the six features in §2.7 |
+| OpenRouter (AI) | Real. Production (`AI_MODE=full` since 2026-12-09): website findings of signed-in users plus the six features in §2.7 |
 | NitroCloud (hosting/deploy) | **Not connected.** Env names exist (`NITROCLOUD_API_URL`, `NITROCLOUD_API_KEY`), no code calls it |
 | MailerSend (email) | **Not connected.** Env names only |
 | Client systems (Calendar, Drive, Gmail, HubSpot, Shopify, Slack, …) | **Sandbox only**, labelled simulated. Logos never imply a live connection |
@@ -317,7 +317,7 @@ Ordered by impact. Each has our recommendation and what it changes.
 | Q3 | **Real hosting access (NitroCloud).** We need a Studios-owned production organisation, an `nsk_live_` API key and an app cap above 3 (one app per Production solution). | You ask the NitroStack team for these three things. | The key we have is a copied user session token for an unknown environment. | Git-based deploys through NitroStack's GitHub App. | Blocks every real deploy (Phase 3). Until then, deploy stays simulated and labelled. |
 | Q4 | **AI before sign-in.** The evaluation passed on 2026-12-08 (95.8% well-formed, every kept quote exact, $0.007 for 24 sites) and again on 2026-12-09 (100% well-formed, every kept quote exact, $0.007 for 25 sites). Switch it on for anonymous visitors? | **Yes, with the current caps** ($5/day total, 3 calls per visitor, 20 per IP). | Findings matter most on the first screen; worst-case cost is capped. | Keep off until launch traffic is known. | One env var (`AI_ANON_ENABLED=1`); production already has `AI_EVAL_PASSED=1`. |
 | Q5 | ~~**AI label on findings.**~~ **Done (M41 A1, 2026-12-09).** AI-written findings now show "Summarised by AI from the homepage" next to their source, in onboarding, Discovery and "Why this solution". Editing one replaces the label with "Edited by you" / "Corrected by you". | Shout if you'd rather have no label. | Honesty labels are a product rule. | No label (quotes are verbatim anyway). | Done. |
-| Q6 | **AI suggestions in Discovery.** **The owner decided (D32, 2026-12-09):** built behind `AI_MODE`. `full` shows AI ordering of solutions, requirements from notes, capabilities worth adding, clearer scope wording, a suggested proposal intro and revision areas, each a labelled suggestion the agency accepts one at a time (M42); AI summaries on Home, Operations and Billing follow (M43). Production stays `partial` (findings only). | Tell us if you'd want any of these off, or a different default for production. | Your recommendation (labelled chips, accepted one by one) is how it's built. | Keep `partial` in production for the first release. | One env change (`AI_MODE=full`) and a redeploy of the API. |
+| Q6 | **AI suggestions in Discovery.** **The owner decided (D32, 2026-12-09):** built behind `AI_MODE`. `full` shows AI ordering of solutions, requirements from notes, capabilities worth adding, clearer scope wording, a suggested proposal intro and revision areas, each a labelled suggestion the agency accepts one at a time (M42); AI summaries on Home, Operations and Billing follow (M43). Production switched to `full` on 2026-12-09 (owner's call). | Tell us if you'd want any of these off in production. | Your recommendation (labelled chips, accepted one by one) is how it's built. | Keep `partial` in production for the first release. | One env change (`AI_MODE=full`) and a redeploy of the API. |
 | Q7 | **Live solution after a scope change post-approval.** | Keep serving the approved version (current behaviour) **and** add a "needs re-approval" row on Home. | The client keeps a working service; the agency sees the gap. | Only one of the two. | Small Home change. |
 | Q8 | **Share link integrity.** Share links are unsigned URL parameters. | Sign them (HMAC) before anything price-related goes into a link. Today they carry no prices, so it's low risk. | Prevents edited links. | Store links server-side (tracked, revocable). | Backend + share page. |
 | Q9 | **Settings:** show Team as "Coming soon"? Use the brand colour anywhere? | No Team tab until members exist; keep the brand colour unused until there's an agency-branded page. | Don't advertise what isn't built. | Show "Coming soon". | Cosmetic. |
@@ -338,7 +338,7 @@ Google sign-in and sessions; anonymous drafts; workspace isolation; homepage rea
 
 | Item | What's missing |
 |---|---|
-| AI layer | In production (`AI_MODE=partial`) only website findings are used, and the Add client intake read still uses the rule-based findings (§8 #13). The six other tasks are wired behind `AI_MODE=full` (M42); the new summaries are M43. No usage screen (API only). |
+| AI layer | Production runs `AI_MODE=full` (since 2026-12-09): findings plus the six suggestions. The Add client intake read still uses the rule-based findings (§8 #13); the new summaries are M43. No usage screen (API only). |
 | Proposal assets | ~~The interactive experience link opened the v18-era demo~~ Fixed in Phase 2b (§8 #3): Share, Templates and the client page use v34's experience; walkthroughs re-recorded from it. |
 | Studios rates | Figures are illustrative; `rates` table empty. |
 | Clean-up of v18 code | Done in Phase 2b: `v18.ts`, the v18 demo screens and `POST /api/work` are deleted (TD-V1, TD-V9). |
@@ -404,6 +404,7 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 - The v34 rebuild is merged: PR #1 (`d18280f`, "v34 rebuild: projects, proposals, implementation and operations (M32–M40)") and PR #2 (`aa15aca`, docs).
 - M41 Phase A (the AI label and the doc fixes from §8): PR #3, merged as `e2ba127` and deployed to the web app on 2026-12-09; production e2e 45/45. Release notes: PR #4.
 - M42 (the `AI_MODE` switch and the six AI suggestions): PR #5, merged as `c5c92dc` and deployed (API and web) on 2026-12-09. Production runs `partial` (`GET /api/ai/mode` → findings only); production e2e 45/45. Switching to `full` is one env var (`AI_MODE=full` in the API project) and an API redeploy.
+- 2026-12-09, later: production switched to `AI_MODE=full` (owner's call): env var added to the API project, API redeployed from `master` (`f7f2cc1`), `GET /api/ai/mode` → `full` with all seven tasks, production e2e 46/46. To go back: remove the variable (or set `partial`) and redeploy the API.
 - Phase 2b, the Agency Kit catalogue (M44–M48): PR #7, merged as `017bcd7` on 2026-12-09. CI: the `push` run on the PR head `28779c7` is green (check, backend, e2e); the `pull_request` run's backend job was cancelled by the shared test-database queue (TD-Q8), not failed. Production run: `pg_dump` backup, no new migrations, template backfill (1 solution `briefing → database-connector`, 45 drafts; 0 left), API and web deployed, production e2e **46/46** (the third run; two earlier runs stalled at the sample business's first step, TD-Q6), `/api/ai/mode` → `partial`. Docs: PR #8, and an accuracy pass of this file against `master`: PR #9 (`71c436d`). The questions for you are also tracked in `docs/qna/open-business-questions.md` § Q-P2b.
 - The v34 prototype this follows: https://github.com/abhishekd-afk/wekan-ai-studios at `4a03724`.
 
@@ -491,7 +492,7 @@ Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, front
 | Website findings run on two reads only (§3, §8 #13) | `grep -rn "interpret(" backend/src` finds the definition in `ai/interpret.ts` plus two callers, `server.ts` (onboarding read) and `routes/clients.ts` (a client's re-read), not the intake read |
 | Which AI features may call the model is decided in one place (§2.7) | `grep -rn "enabledTasks" backend/src`: defined in `ai/modes.ts`, checked in `ai/service.ts`, reported by `routes/ai.ts`; `grep -rln "ai/tasks" backend/src` outside `ai/` finds only `routes/projectAi.ts`; `backend/test/aiModes.test.ts` (rules = no provider call for any task) |
 | AI suggestions are only suggestions (§2.7) | `routes/projectAi.ts` doesn't write (`grep -n "mutate\|insert" backend/src/routes/projectAi.ts` finds nothing); `frontend/src/app/__tests__/aiSuggestions.test.tsx` (accept adds, dismiss hides, partial mode asks nothing); `backend/test/projectAi.test.ts` |
-| Production runs `partial` (§2.7) | `curl https://wekan-agentkit.vercel.app/api/ai/mode` → `"mode":"partial"` |
+| Production runs `full` (§2.7) | `curl https://wekan-agentkit.vercel.app/api/ai/mode` → `"mode":"full"` with seven tasks |
 | AI findings carry the AI label (§2.1, §8 #1) | `grep -rn "by === 'ai'" frontend/src` finds `byAI` in `v34/aiLabel.ts`; `grep -rn "byAI" frontend/src/v34` shows it used in `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx`; `npx vitest run src/app/__tests__/aiLabel.test.tsx` (in `frontend/`) |
 | Model never sets prices or gates (§4.2) | `ai/tasks.ts` rule checks; `economics()` and gates take no AI input |
 | Anonymous AI refused in production unless evaluated (§5.2) | `backend/src/config/env.ts`, `backend/test/aiEnv.test.ts` |
