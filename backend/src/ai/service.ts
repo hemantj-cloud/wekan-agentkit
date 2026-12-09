@@ -84,7 +84,8 @@ export function aiService(db: Db, env: Env, provider: Provider | undefined, log?
     if (cacheKey) {
       const [hit] = await db.select().from(aiCache).where(eq(aiCache.key, cacheKey));
       const parsed = hit && task.schema.safeParse(hit.output);
-      if (parsed?.success && !task.check(parsed.data, input)) { await record(t, ctx, { outcome: 'ok', reason: 'cache', valid: true, inputHash }); return { output: parsed.data, source: 'model', reason: 'cache' }; }
+      const cached = parsed?.success ? (task.repair ? task.repair(parsed.data, input) : parsed.data) : undefined;
+      if (cached !== undefined && !task.check(cached, input)) { await record(t, ctx, { outcome: 'ok', reason: 'cache', valid: true, inputHash }); return { output: cached, source: 'model', reason: 'cache' }; }
     }
     const { system, user } = task.prompt(input);
     const started = performance.now();
@@ -97,12 +98,13 @@ export function aiService(db: Db, env: Env, provider: Provider | undefined, log?
       let raw: unknown;
       try { raw = JSON.parse(c.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { raw = undefined; }
       const parsed = raw === undefined ? undefined : task.schema.safeParse(raw);
-      const problem = !parsed?.success ? 'invalid' : task.check(parsed.data, input) ? 'invalid' : undefined;
-      if (problem || !parsed?.success) { await record(t, ctx, { ...base, outcome: 'fallback', reason: 'invalid', valid: false }); last = 'invalid'; await alerts(ctx); continue; }
+      const output = parsed?.success ? (task.repair ? task.repair(parsed.data, input) : parsed.data) : undefined;
+      const problem = output === undefined ? 'invalid' : task.check(output, input) ? 'invalid' : undefined;
+      if (problem || output === undefined) { await record(t, ctx, { ...base, outcome: 'fallback', reason: 'invalid', valid: false }); last = 'invalid'; await alerts(ctx); continue; }
       await record(t, ctx, { ...base, outcome: 'ok', valid: true });
       if (cacheKey) await db.insert(aiCache).values({ key: cacheKey, output: raw as object }).onConflictDoNothing();
       await alerts(ctx);
-      return { output: parsed.data, source: 'model' };
+      return { output, source: 'model' };
     }
     if (last === 'error') await record(t, ctx, { outcome: 'error', reason: 'error', inputHash, latencyMs: Math.round(performance.now() - started) });
     return fallback(last);

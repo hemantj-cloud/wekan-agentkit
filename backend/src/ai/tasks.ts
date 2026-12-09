@@ -20,6 +20,8 @@ export type Task<I, O> = {
   schema: z.ZodType<O>;
   /** The rule check: returns why the output is unusable, or nothing. */
   check: (output: O, input: I) => string | undefined;
+  /** Optional: drops the parts of a valid answer that break the rules, before the check (e.g. one bad finding of three). */
+  repair?: (output: O, input: I) => O;
   fallback: (input: I) => O;
 };
 
@@ -29,25 +31,42 @@ const norm = (s: string) => s.replace(/[\s ]+/g, ' ').replace(/[“”]/g, '"')
 /** A quote counts only if it appears word for word (ignoring spacing, case and curly quotes) in the source text. */
 export const verbatim = (quote: string, source: string) => quote.trim().length >= 8 && norm(source).includes(norm(quote));
 const digits = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
+/** The homepage text joins its parts with " · ", so a quote may list items from it (menu entries, services) with some
+ *  left out. It counts when every listed item appears on the page word for word. */
+export const quoted = (quote: string, source: string) => verbatim(quote, source)
+  || (quote.includes('·') && quote.split('·').map(x => x.trim()).filter(Boolean).every(x => x.length >= 3 && norm(source).includes(norm(x))) && quote.trim().length >= 8);
+/** Long quotes are cut at an item or word boundary: a cut quote is still on the page. */
+const trimQuote = (q: string, max = 300) => {
+  if (q.length <= max) return q;
+  const cut = q.slice(0, max);
+  const at = cut.lastIndexOf(' · ') > max / 2 ? cut.lastIndexOf(' · ') : cut.lastIndexOf(' ');
+  return cut.slice(0, at > 0 ? at : max).trim();
+};
 
 /* ---------- website interpretation: up to three findings, each with a verbatim quote ---------- */
 
 export type FindingsInput = { name: string; site: SiteRead };
 const icons = ['business', 'service', 'quote', 'catalogue', 'booking', 'team', 'note'] as const;
-const FindingsOut = z.object({ findings: z.array(z.object({ title: z.string().min(3).max(80), text: z.string().min(10).max(300), quote: z.string().min(8).max(300), icon: z.enum(icons) })).max(3) });
+// The icon is decoration: an unknown one becomes "note" rather than losing the finding.
+const Icon = z.preprocess(v => (icons as readonly unknown[]).includes(v) ? v : 'note', z.enum(icons));
+const FindingsOut = z.object({ findings: z.array(z.object({ title: z.string().min(3).max(200).transform(x => x.length <= 80 ? x : x.slice(0, 80).replace(/\s+\S*$/, '')), text: z.string().min(10).max(300), quote: z.string().min(8).max(2000).transform(q => trimQuote(q)), icon: Icon })).max(3) });
+/** Why one finding can't be shown, if it can't: its quote isn't on the page, or its sentence has a number the page doesn't. */
+const findingProblem = (f: SiteFinding, text: string) =>
+  !f.quote || !quoted(f.quote, text) ? 'quote not on the page: ' + (f.quote ?? '').slice(0, 60)
+  : digits(f.text).some(d => !(f.quote ?? '').includes(d) && !text.includes(d)) ? 'a finding adds a number the page does not say' : undefined;
 export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
   id: 'findings', feature: 'website-interpretation', private: false, maxTokens: 700,
   prompt: ({ name, site }) => ({
-    system: sys('findings', 'From the public homepage text below, write at most three findings an agency would want to know before suggesting an AI assistant: what the business does, how customers reach it, and what work repeats. Each finding has a short title, one plain sentence, an icon from ' + icons.join(', ') + ', and a quote copied exactly from the homepage text that supports it. Skip anything the text does not say.'),
+    system: sys('findings', 'From the public homepage text below, write at most three findings an agency would want to know before suggesting an AI assistant: what the business does, how customers reach it, and what work repeats. Each finding has a short title, one plain sentence, an icon from exactly this list: ' + icons.join(', ') + ', and a quote copied exactly from the homepage text that supports it (one short passage, copied character for character). Use no number in the sentence that is not in the homepage text. Skip anything the text does not say.'),
     user: json({ business: name, homepage: siteText(site).slice(0, 8000) }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
   }),
   schema: FindingsOut.transform(o => o.findings.map(f => ({ title: f.title, text: f.text, quote: f.quote, icon: f.icon, source: 'Homepage', by: 'ai' as const }))) as unknown as z.ZodType<SiteFinding[]>,
+  // One finding that breaks a rule is dropped; the others are kept.
+  repair: (out, { site }) => { const text = siteText(site); return out.filter(f => !findingProblem(f, text)); },
   check: (out, { site }) => {
+    if (!out.length) return 'no finding is supported by the page';
     const text = siteText(site);
-    const bad = out.find(f => !f.quote || !verbatim(f.quote, text));
-    if (bad) return 'quote not on the page: ' + (bad.quote ?? '').slice(0, 60);
-    // A sentence may not bring numbers the quote doesn't have.
-    if (out.some(f => digits(f.text).some(d => !(f.quote ?? '').includes(d)))) return 'a finding adds a number the page does not say';
+    for (const f of out) { const why = findingProblem(f, text); if (why) return why; }
     return undefined;
   },
   fallback: () => [],
