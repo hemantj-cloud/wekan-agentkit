@@ -121,4 +121,4 @@ Phase 2b (the ten Agency Kit templates, PR #7) is live. Where the PDF was silent
 | 15 | Start Google Drive restricted-scope verification now? | Not started (owner action) | §6 Q12 | – |
 | 16 | Decisions stay append-only (a typo is fixed by a new decision)? | Append-only | §6 Q13 | – |
 | 17 | Use the AI findings on the Add client intake read too (one-line change)? | Rule-based there | §8 #13 | – |
-| 18 | Any of the six AI suggestions off, or a different production default than `partial`? | `partial` | §6 Q6 | – |
+| 18 | Production now runs `AI_MODE=full` (all six AI suggestions on, owner's call 2026-12-09). Want any of them off? | `full` | §6 Q6 | – |
