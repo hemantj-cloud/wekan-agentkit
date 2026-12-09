@@ -1,7 +1,7 @@
 # WeKan AI Studios (AgentKit): PM review pack
 
 **For:** Abhishek Dutta (PM) and his coding agent
-**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5, deployed 2026-12-09: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7; production stays `partial`) and after **Phase 2b** (PR #7, merged as `017bcd7` and deployed 2026-12-09): the catalogue is now the ten Agency Kit templates (D26); §3, §6 Q1, §7, §8 #3, §9 and §10 are updated
+**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo; last checked against `master` at `7ab8833`. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5, deployed 2026-12-09: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7; production stays `partial`) and after **Phase 2b** (PR #7, merged as `017bcd7` and deployed 2026-12-09): the catalogue is now the ten Agency Kit templates (D26); §3, §6 Q1, §7, §8 #3, §9 and §10 are updated
 **Repository (public):** https://github.com/hemantj-cloud/wekan-agentkit
 **Live app:** https://wekan-agentkit.vercel.app (API: https://wekan-agentkit-api.vercel.app, health check `GET /api/health`)
 
@@ -153,14 +153,14 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | Workspace | Home, Clients (import/export), Projects, Templates, Billing, Settings (5 tabs), Help | Live | `frontend/src/screens/workspace/` |
 | Billing | Actual = verified live Production only; pipeline separate; expenses | Live (no real invoicing) | `packages/domain/src/billing.ts`, `routes/billing.ts` |
 | AI | Provider (OpenRouter, model `anthropic/claude-haiku-5.5`), spend caps, `ai_calls` token ledger, shared cache for public text only | Live | `backend/src/ai/` |
-| AI | Website interpretation (findings) on the onboarding read and a client's re-read, signed-in users only; each AI finding is labelled "Summarised by AI from the homepage" (M41). The Add client intake read (`POST /api/clients/intake/site-read`) doesn't call the model yet (§8 #13) | Live | `ai/interpret.ts`, `server.ts:194`, `routes/clients.ts:167`; label in `frontend/src/v34/aiLabel.ts` |
+| AI | Website interpretation (findings) on the onboarding read and a client's re-read, signed-in users only; each AI finding is labelled "Summarised by AI from the homepage" (M41). The Add client intake read (`POST /api/clients/intake/site-read`) doesn't call the model yet (§8 #13) | Live | `ai/interpret.ts`, `server.ts:195`, `routes/clients.ts:163`; label in `frontend/src/v34/aiLabel.ts` |
 | AI | Ranking, requirements, configuration, scope wording, revision analysis, proposal intro (§2.7) | Built and deployed behind `AI_MODE=full` (M42, D32) as labelled suggestions; not active in production (`partial`) | `ai/tasks.ts`, `routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` |
 | AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live since 2026-12-09 (production: `partial`) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
 | AI | Summaries on Home, Operations and Billing | Planned (M43) | `docs/screens_and_routes/M43-ai-summaries.md` |
 | AI | Usage totals per workspace/day/project | API only, no screen | `GET /api/ai/usage` |
 | AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08, re-run 2026-12-09 (100% schema-valid, $0.007) | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
 | Templates | Catalogue of the ten Agency Kit templates (D26): staff desks inside Claude or ChatGPT with approval cards naming the approver, guided walkthroughs, finish lines, re-recorded walkthrough videos. Old records on the seven retired ids were mapped to their replacement (production: 1 solution, 45 drafts); old links and shared proposals still open | Live since 2026-12-09 (Phase 2b, M44–M48) | `packages/domain/src/catalogue.ts`, `desks.ts`, `legacy.ts`, `frontend/src/v34/Experience.tsx` |
-| Quality | Accessibility (axe WCAG 2.2 AA on every route, both viewports), keyboard pass | Passing 2026-12-08 | `frontend/tests/shots.mjs`, `keyboard.mjs` |
+| Quality | Accessibility (axe WCAG 2.2 AA on every route, both viewports), keyboard pass | Passing, re-run 2026-12-09 after Phase 2b (62 screenshots, axe clean, keyboard pass green) | `frontend/tests/shots.mjs`, `keyboard.mjs` |
 
 **The ten templates live today (2026-12-09):** Database Connector, API Connector, Approved Actions pack, SaaS App Starter, Read-only SaaS App, Insurance Servicing Desk, Insurance Carrier Connector pack, Operations Desk, Quote and Proposal Desk, Legal Intake-to-Matter Desk. The seven earlier templates are retired; their ids map to these (M47).
 
@@ -227,9 +227,9 @@ The server refuses any database not named `agentkit`, `agentkit_dev`, `agentkit_
 - **Health and auth:** `GET health`, `GET auth/me`, `GET auth/google/start`, `GET auth/google/callback`, `POST auth/logout`, `GET cron/cleanup`
 - **Onboarding:** `GET|PUT onboarding`, `POST onboarding/restart|sample|site-read|save`
 - **Workspace:** `GET|PATCH|DELETE workspace`
-- **Clients:** `GET|POST clients`, `POST clients/import`, `GET clients/export.csv`, `GET|PUT clients/intake`, `POST clients/intake/restart|sample|site-read|save`, `GET|PATCH|DELETE clients/:id`, `POST clients/:id/site-read`
+- **Clients:** `GET|POST clients` (`POST` takes no template since Phase 2b), `POST clients/import`, `GET clients/export.csv`, `GET|PUT clients/intake`, `POST clients/intake/restart|sample|site-read|save`, `GET|PATCH|DELETE clients/:id`, `POST clients/:id/site-read`
 - **Projects:** `POST projects`, `GET|PATCH|DELETE projects/:id`, `POST projects/:id/sync`
-- **Work (solution and release engine):** `GET|PATCH|DELETE work/:id`, `POST work/:id/build|tests|releases`, `POST work/:id/releases/:version/advance|verify`, `PATCH work/:id/incidents/:incidentId`, legacy `POST work`
+- **Work (solution and release engine):** `GET|PATCH|DELETE work/:id`, `POST work/:id/build|tests|releases`, `POST work/:id/releases/:version/advance|verify`, `PATCH work/:id/incidents/:incidentId` (the legacy `POST work` was removed in Phase 2b; solutions start with `POST projects`)
 - **Billing:** `GET billing`, `GET billing/:clientId`, `POST expenses`, `DELETE expenses/:id`
 - **AI:** `GET ai/usage`, `GET ai/mode` (M42), `POST projects/:id/ai/:feature` (M42: `ranking`, `requirements`, `configuration`, `scope-wording`, `intro`, `revision`; builds its input from the stored project, saves nothing)
 
@@ -247,7 +247,7 @@ The server refuses any database not named `agentkit`, `agentkit_dev`, `agentkit_
 ### 4.6 Deployment
 
 - Vercel team `hemant-defe`: web project `wekan-agentkit`, API project `wekan-agentkit-api`. Deploy commands are in `CLAUDE.md` → Deploy.
-- Migrations run from the CLI (`npm run db:migrate -- --prod`), never on cold start. Production migrations 0002–0005 were applied on 2026-12-08 after a `pg_dump` backup.
+- Migrations run from the CLI (`cd backend && npx tsx --env-file=.env scripts/migrate.ts --prod`; `npm run db:migrate -- --prod` from the root drops the flag), never on cold start. Production migrations 0002–0005 were applied on 2026-12-08 after a `pg_dump` backup; Phase 2b (2026-12-09) needed none.
 - CI (`.github/workflows/ci.yml`): typecheck, build, domain and frontend unit tests, backend tests on `agentkit_ci`, signed-out e2e. Nightly AI evaluation (`ai-eval.yml`) runs only when the repo has the `OPENROUTER_API_KEY` secret and the `AI_MODEL` variable.
 - Secrets live only in `backend/.env` (gitignored) and Vercel. `backend/.env.example` lists the names.
 
@@ -278,7 +278,7 @@ These are in the code today. Each is cheap to change now and expensive later. "D
 | Q-V9 | Brief = Markdown + browser print-to-PDF; walkthrough = recorded video; assets frozen once shared | Server-side PDF on Vercel hits size and time limits | No server PDF |
 | Out of scope | Studios never emails or messages the client; no contracts, e-signature, CRM, payments, client portal or client-side approval | Your product scope §5 | The agency records the client's decision |
 | M33 | Decisions are append-only (a correction is a new decision, not an edit) | Audit trail for approvals | DB trigger refuses updates |
-| M36-3 | Discovery is rule-based; the AI suggestions (ranking, requirements, scope wording) aren't shown | v34 has none there; adding them is a product change | Tasks built, not wired |
+| M36-3, D32 | Discovery is rule-based by default; the AI suggestions (ranking, requirements, capabilities, scope wording) show only in `AI_MODE=full` (M42), as suggestions accepted one at a time | v34 has none there; the owner chose to build them behind a switch | Wired, off in production (`partial`) |
 | M38-2, A4-3 | Client connections are sandbox only (labelled) until real hosting exists; live connections will open only after approval | Nothing real to connect yet | "Authorize" is simulated |
 | M38-3 | Old `/solutions/:id/...` links redirect to the project | Bookmarks and Billing links keep working | Redirect in `SolutionRoute.tsx` |
 | M38-4 | One server action per solution at a time; double clicks are ignored | A double click built seven times in testing | `serverFor` in `v34/Deliver.tsx` |
@@ -299,7 +299,7 @@ These are in the code today. Each is cheap to change now and expensive later. "D
 | D19 | LLM proposes, domain decides | Prices, gates and approvals must be deterministic | See §4.2 |
 | Q-V3, M34-3 | Anonymous visitors get the rule-based fallback. Caps: 3 calls per anonymous session, 20 per IP per day, $5/day for all anonymous use, $20/month per workspace (alerts at 50/80/100%, fallback at the cap) | Platform pays for anonymous calls | All env-configurable; a cap never shows an error |
 | M34-1, D25 | Model `anthropic/claude-haiku-5.5`; tests use a fake provider; free models only for public text locally | Cheapest model that passed the evaluation (~$0.0003 per homepage) | Changing model requires re-running the evaluation |
-| M34-4 | Model before sign-in stays **off** in production (`AI_ANON_ENABLED` unset), although the evaluation passed | It's a cost decision for you | See §6 Q1 |
+| M34-4 | Model before sign-in stays **off** in production (`AI_ANON_ENABLED` unset), although the evaluation passed | It's a cost decision for you | See §6 Q4 |
 | D30, M19 | Real deploys will use NitroCloud's Studio API (as persona-ai did): create app → presigned ZIP upload → confirm → poll | Reuses a working integration | Not built; waiting on access |
 | D31 | CEO preview (for Pablo) dropped | Owner decision | Preview code inert while `PREVIEW_EMAILS` is unset |
 | D32 | `AI_MODE` switch (rules / partial / full); in `full`, AI output that changes scope or the proposal is a suggestion accepted one at a time | Owner decision, 2026-12-09 (answers §6 Q6) | Production stays `partial`; see §2.7 |
@@ -315,7 +315,7 @@ Ordered by impact. Each has our recommendation and what it changes.
 | Q1 | ~~**The 10-template catalogue (D26).**~~ **Done (Phase 2b, PR #7, live 2026-12-09).** The ten templates are built as data in the domain with a completeness test each; every guided walkthrough reaches its finish line in the browser. The choices we made where the PDF was silent are in the M44–M47 files (“Decided here”), with questions for you. | Answer the Phase 2b questions (packs sold alone, Read-only SaaS App gating, value assumptions, per-client hours, which approvals can be switched off, the mapping of old solutions). | The PDF doesn't decide these. | – | Small data changes in `catalogue.ts` / `desks.ts`. |
 | Q2 | **Studios prices** for hosting and AI usage (D23, D27): per app or per workspace, USD, markup? | Until you set them: keep the illustrative, labelled figures (current behaviour). Set prices after ~4 weeks of `ai_calls` data. | Prices should come from measured cost. | Hide the hosting/AI lines until real prices exist. | Changes Economics, the estimate and the brief; the `rates` table is ready. |
 | Q3 | **Real hosting access (NitroCloud).** We need a Studios-owned production organisation, an `nsk_live_` API key and an app cap above 3 (one app per Production solution). | You ask the NitroStack team for these three things. | The key we have is a copied user session token for an unknown environment. | Git-based deploys through NitroStack's GitHub App. | Blocks every real deploy (Phase 3). Until then, deploy stays simulated and labelled. |
-| Q4 | **AI before sign-in.** The evaluation passed (95.8% well-formed, every kept quote exact, $0.007 for 24 sites). Switch it on for anonymous visitors? | **Yes, with the current caps** ($5/day total, 3 calls per visitor, 20 per IP). | Findings matter most on the first screen; worst-case cost is capped. | Keep off until launch traffic is known. | One env var (`AI_ANON_ENABLED=1`); production already has `AI_EVAL_PASSED=1`. |
+| Q4 | **AI before sign-in.** The evaluation passed on 2026-12-08 (95.8% well-formed, every kept quote exact, $0.007 for 24 sites) and again on 2026-12-09 (100% well-formed, every kept quote exact, $0.007 for 25 sites). Switch it on for anonymous visitors? | **Yes, with the current caps** ($5/day total, 3 calls per visitor, 20 per IP). | Findings matter most on the first screen; worst-case cost is capped. | Keep off until launch traffic is known. | One env var (`AI_ANON_ENABLED=1`); production already has `AI_EVAL_PASSED=1`. |
 | Q5 | ~~**AI label on findings.**~~ **Done (M41 A1, 2026-12-09).** AI-written findings now show "Summarised by AI from the homepage" next to their source, in onboarding, Discovery and "Why this solution". Editing one replaces the label with "Edited by you" / "Corrected by you". | Shout if you'd rather have no label. | Honesty labels are a product rule. | No label (quotes are verbatim anyway). | Done. |
 | Q6 | **AI suggestions in Discovery.** **The owner decided (D32, 2026-12-09):** built behind `AI_MODE`. `full` shows AI ordering of solutions, requirements from notes, capabilities worth adding, clearer scope wording, a suggested proposal intro and revision areas, each a labelled suggestion the agency accepts one at a time (M42); AI summaries on Home, Operations and Billing follow (M43). Production stays `partial` (findings only). | Tell us if you'd want any of these off, or a different default for production. | Your recommendation (labelled chips, accepted one by one) is how it's built. | Keep `partial` in production for the first release. | One env change (`AI_MODE=full`) and a redeploy of the API. |
 | Q7 | **Live solution after a scope change post-approval.** | Keep serving the approved version (current behaviour) **and** add a "needs re-approval" row on Home. | The client keeps a working service; the agency sees the gap. | Only one of the two. | Small Home change. |
@@ -370,9 +370,9 @@ Google sign-in and sessions; anonymous drafts; workspace isolation; homepage rea
 
 ## 8. Where the code differs from the plan
 
-Found while checking the code for this document (2026-12-09). **M41 Phase A** (PR #3) closed the rows marked "Fixed in M41"; the rest are deliberate, wait for your answers, or belong to the catalogue milestone (see [M41](screens_and_routes/M41-review-gaps.md)).
+Found while checking the code for this document (2026-12-09). **M41 Phase A** (PR #3) closed the rows marked "Fixed in M41", and **Phase 2b** (PR #7) closed #3; the rest are deliberate or wait for your answers (see [M41](screens_and_routes/M41-review-gaps.md)).
 
-| Status after M41 Phase A | Rows |
+| Status after M41 Phase A and Phase 2b | Rows |
 |---|---|
 | Fixed in M41 | #1, #2, #4, #5, #6, #7, #10 (doc; the setting itself is the owner's), #11, #12 |
 | Fixed in Phase 2b (PR #7) | #3 |
@@ -393,7 +393,7 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 | 10 | Tech-debt TD-Q5: branch protection needs GitHub Pro | The repo is public now, so it's free | **Doc fixed in M41** (A5). Owner action still open: require CI on `master` (§6 Q11) |
 | 11 | Last CI run on `master` (merge of PR #2, docs only) | **Cancelled**, not failed. The previous `master` run (PR #1 merge, all code) passed | **Fixed in M41** (A6): the PR #3 merge run on `master` (`e2ba127`) is green: check, backend, e2e ([run](https://github.com/hemantj-cloud/wekan-agentkit/actions/runs/48150522979), attempt 2; attempt 1 was cancelled by the shared test-database queue, TD-Q8) |
 | 12 | Tracker README links `docs/phase2.md` | File doesn't exist (TD-Q7) | **Fixed in M41** (A2): the link points to M17 and the tech-debt list |
-| 13 | §3 said website interpretation runs on "both site reads" | Found in M41 while checking the AI label: the model runs on the onboarding read (`server.ts:194`) and a client's re-read (`routes/clients.ts:167`), but not on the Add client intake read (`POST /api/clients/intake/site-read`), which gets rule-based findings | Low: a signed-in agency adding a client gets the older findings. A one-line change; not in Phase A, so it waits for your OK |
+| 13 | §3 said website interpretation runs on "both site reads" | Found in M41 while checking the AI label: the model runs on the onboarding read (`server.ts:195`) and a client's re-read (`routes/clients.ts:163`), but not on the Add client intake read (`POST /api/clients/intake/site-read`), which gets rule-based findings | Low: a signed-in agency adding a client gets the older findings. A one-line change; not in Phase A, so it waits for your OK |
 
 ---
 
@@ -416,7 +416,7 @@ You are reviewing **WeKan AI Studios** (repo name AgentKit). Your job: check tha
 ### 10.1 Read first (in this order)
 
 1. `CLAUDE.md` (repo root): commands, layout, product invariants, design rules. Its "Where the code is" paragraph was brought up to date in M41 (§8 #5).
-2. `docs/screens_and_routes/README.md`: decision log (D1–D31) and tracker (status table updated in M41).
+2. `docs/screens_and_routes/README.md`: decision log (D1–D32) and tracker (status table updated through Phase 2b, M44–M48).
 3. `docs/v34/00-scope-change.md`: plan and the deliberate differences from v34 (§3b).
 4. `docs/v34/m40-journey-map.md`: v34's browser journeys mapped to our tests.
 5. `docs/tech-debt.md`: known shortcuts.
@@ -468,13 +468,13 @@ No secrets are in the repo. Without Google credentials you can still run everyth
 npm run typecheck                              # all three workspaces
 npm test -w packages/domain                    # expect 204 passed (2026-12-09, Phase 2b)
 npm test -w frontend                           # expect 31 passed
-npm test -w backend                            # needs TEST_DATABASE_URL; 105 passed on 2026-12-09 (101 + 4 pure AI tests)
+npm test -w backend                            # needs TEST_DATABASE_URL; 105 expected (101 on agentkit_test + 4 pure AI tests in aiKit.test.ts), 2026-12-09
 npm run build
 cd frontend && node tests/e2e.mjs              # signed-out e2e (onboarding, guard, share)
 cd frontend && BASE=https://wekan-agentkit.vercel.app node tests/e2e.mjs   # against production
 ```
 
-Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, frontend 18/18, backend 93/93 (17 files; about 19 minutes because Neon is slow from our machine). Re-run on 2026-12-09 after M41 Phase A: typecheck passed, domain 183/183, frontend 25/25, backend 93/93, signed-out e2e 45/45, axe on every route at both viewports clean, keyboard pass 23/23. Re-run on 2026-12-09 for M42: typecheck passed, domain 183/183, frontend 31/31, backend 102/102 (19 files), signed-out e2e 45/45 locally and in production, full signed-in e2e (`E2E_SIGNIN=1`, local) 189/189; the AI suggestions checked in a browser with the real model in `full` at both viewports (axe clean, no overflow, keyboard accept). The full signed-in e2e (169/169 on 2026-12-08) needs `E2E_SIGNIN=1` and the local test helper (`backend/scripts/e2e-signin.ts`).
+Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, frontend 18/18, backend 93/93 (17 files; about 19 minutes because Neon is slow from our machine). Re-run on 2026-12-09 after M41 Phase A: typecheck passed, domain 183/183, frontend 25/25, backend 93/93, signed-out e2e 45/45, axe on every route at both viewports clean, keyboard pass 23/23. Re-run on 2026-12-09 for M42: typecheck passed, domain 183/183, frontend 31/31, backend 102/102 (19 files), signed-out e2e 45/45 locally and in production, full signed-in e2e (`E2E_SIGNIN=1`, local) 189/189; the AI suggestions checked in a browser with the real model in `full` at both viewports (axe clean, no overflow, keyboard accept). Re-run on 2026-12-09 for Phase 2b: typecheck passed, domain 204/204, frontend 31/31, backend 101/101 plus the 4 new AI tests (run separately; the CI push run on the PR head ran the whole backend suite green), full signed-in e2e (`E2E_SIGNIN=1`, local, on `master`) 201/201 including the ten template walkthroughs reaching their finish lines, `shots --all` 62 screenshots with no overflow and axe clean, keyboard pass green; production e2e 46/46. The full signed-in e2e (169/169 on 2026-12-08) needs `E2E_SIGNIN=1` and the local test helper (`backend/scripts/e2e-signin.ts`).
 
 ### 10.5 Claims to verify (suggested checklist)
 
