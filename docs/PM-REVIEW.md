@@ -1,7 +1,7 @@
 # WeKan AI Studios (AgentKit): PM review pack
 
 **For:** Abhishek Dutta (PM) and his coding agent
-**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5, deployed 2026-12-09: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7; production stays `partial`)
+**Written:** 2026-12-09, from the code on `master` at commit `aa15aca` (the source of truth) and the docs in this repo. **Updated:** 2026-12-09 after M41 Phase A (PR #3: the AI label on findings and the doc gaps in §8; §8 says which rows are closed) and after **M42** (PR #5, deployed 2026-12-09: the `AI_MODE` switch and AI suggestions on the Discovery, Proposal and Revision screens, §2.7; production stays `partial`) and after **Phase 2b** (PR #7, merged as `017bcd7` and deployed 2026-12-09): the catalogue is now the ten Agency Kit templates (D26); §3, §6 Q1, §7, §8 #3, §9 and §10 are updated
 **Repository (public):** https://github.com/hemantj-cloud/wekan-agentkit
 **Live app:** https://wekan-agentkit.vercel.app (API: https://wekan-agentkit-api.vercel.app, health check `GET /api/health`)
 
@@ -158,11 +158,11 @@ Status key: **Live** = built, tested and deployed to production · **Built, not 
 | AI | `AI_MODE` switch: `rules` (no model calls), `partial` (findings only, the default), `full` | Live since 2026-12-09 (production: `partial`) | `backend/src/ai/modes.ts`, `GET /api/ai/mode` |
 | AI | Summaries on Home, Operations and Billing | Planned (M43) | `docs/screens_and_routes/M43-ai-summaries.md` |
 | AI | Usage totals per workspace/day/project | API only, no screen | `GET /api/ai/usage` |
-| AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08 | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
-| Templates | Catalogue of seven v34 templates with demos, sandboxes, walkthroughs | Live, **to be replaced** (D26) | `packages/domain/src/catalogue.ts` and friends |
+| AI | 30-site evaluation + nightly workflow | Built; passed 2026-12-08, re-run 2026-12-09 (100% schema-valid, $0.007) | `backend/scripts/ai-eval.ts`, `.github/workflows/ai-eval.yml` |
+| Templates | Catalogue of the ten Agency Kit templates (D26): staff desks inside Claude or ChatGPT with approval cards naming the approver, guided walkthroughs, finish lines, re-recorded walkthrough videos. Old records on the seven retired ids were mapped to their replacement (production: 1 solution, 45 drafts); old links and shared proposals still open | Live since 2026-12-09 (Phase 2b, M44–M48) | `packages/domain/src/catalogue.ts`, `desks.ts`, `legacy.ts`, `frontend/src/v34/Experience.tsx` |
 | Quality | Accessibility (axe WCAG 2.2 AA on every route, both viewports), keyboard pass | Passing 2026-12-08 | `frontend/tests/shots.mjs`, `keyboard.mjs` |
 
-**The seven templates live today:** Knowledge & Action Assistant, Lead Qualification & Booking Desk, Follow-up & Reactivation Engine, Onboarding & Documentation Desk, Business Briefing Assistant, Request & Approval Desk, Shopify ChatGPT Shopping App.
+**The ten templates live today (2026-12-09):** Database Connector, API Connector, Approved Actions pack, SaaS App Starter, Read-only SaaS App, Insurance Servicing Desk, Insurance Carrier Connector pack, Operations Desk, Quote and Proposal Desk, Legal Intake-to-Matter Desk. The seven earlier templates are retired; their ids map to these (M47).
 
 ---
 
@@ -312,7 +312,7 @@ Ordered by impact. Each has our recommendation and what it changes.
 
 | # | Question | Recommendation | Why | Alternatives | Impact |
 |---|---|---|---|---|---|
-| Q1 | **The 10-template catalogue (D26).** `docs/templates/Templates_Agency_Kit.pdf` replaces today's seven templates. Its templates are staff-facing connectors and desks with approval cards, not website assistants. | Start a catalogue milestone now. Build the 10 as data in the domain (signals, intake, demo, sandbox, finish line per template), with a completeness test per template. Keep the seven live until all ten pass. You confirm each template's "what evidence on a homepage suggests it" before we code it. | Every stage (discovery, demo, scope, walkthroughs, Phase 3 runtime) is per template. Doing deploys before the catalogue means building twice. | Replace gradually (mixed catalogue for a while); or keep the seven and add the ten (17). | **Biggest pending item.** Discovery signals, demos, sandboxes, scenarios and ~24 MB of walkthrough videos are redone. Existing projects keep their template ids (ids can't be renamed without a data migration). |
+| Q1 | ~~**The 10-template catalogue (D26).**~~ **Done (Phase 2b, PR #7, live 2026-12-09).** The ten templates are built as data in the domain with a completeness test each; every guided walkthrough reaches its finish line in the browser. The choices we made where the PDF was silent are in the M44–M47 files (“Decided here”), with questions for you. | Answer the Phase 2b questions (packs sold alone, Read-only SaaS App gating, value assumptions, per-client hours, which approvals can be switched off, the mapping of old solutions). | The PDF doesn't decide these. | – | Small data changes in `catalogue.ts` / `desks.ts`. |
 | Q2 | **Studios prices** for hosting and AI usage (D23, D27): per app or per workspace, USD, markup? | Until you set them: keep the illustrative, labelled figures (current behaviour). Set prices after ~4 weeks of `ai_calls` data. | Prices should come from measured cost. | Hide the hosting/AI lines until real prices exist. | Changes Economics, the estimate and the brief; the `rates` table is ready. |
 | Q3 | **Real hosting access (NitroCloud).** We need a Studios-owned production organisation, an `nsk_live_` API key and an app cap above 3 (one app per Production solution). | You ask the NitroStack team for these three things. | The key we have is a copied user session token for an unknown environment. | Git-based deploys through NitroStack's GitHub App. | Blocks every real deploy (Phase 3). Until then, deploy stays simulated and labelled. |
 | Q4 | **AI before sign-in.** The evaluation passed (95.8% well-formed, every kept quote exact, $0.007 for 24 sites). Switch it on for anonymous visitors? | **Yes, with the current caps** ($5/day total, 3 calls per visitor, 20 per IP). | Findings matter most on the first screen; worst-case cost is capped. | Keep off until launch traffic is known. | One env var (`AI_ANON_ENABLED=1`); production already has `AI_EVAL_PASSED=1`. |
@@ -339,10 +339,10 @@ Google sign-in and sessions; anonymous drafts; workspace isolation; homepage rea
 | Item | What's missing |
 |---|---|
 | AI layer | In production (`AI_MODE=partial`) only website findings are used, and the Add client intake read still uses the rule-based findings (§8 #13). The six other tasks are wired behind `AI_MODE=full` (M42); the new summaries are M43. No usage screen (API only). |
-| Proposal assets | The "interactive experience" link opens the **v18-era demo** (`screens/Demo.tsx`), not v34's four-act Experience (§8 #3). The client detail page's opportunity panel uses the same older demo. The walkthrough videos were recorded from it. Planned inside the catalogue milestone (M41 Phase C). |
+| Proposal assets | ~~The interactive experience link opened the v18-era demo~~ Fixed in Phase 2b (§8 #3): Share, Templates and the client page use v34's experience; walkthroughs re-recorded from it. |
 | Studios rates | Figures are illustrative; `rates` table empty. |
-| Clean-up of v18 code | `packages/domain/src/v18.ts` and the legacy `POST /api/work` route remain (TD-V1, TD-V9). The Templates, Share and client detail pages still use v18 helpers (M41 Phase C). |
-| M40 acceptance | 28 of v34's 35 browser journeys covered, 4 not applicable, 3 partly covered (31 insurance multi-turn, 32 illustration motion, 33 guided takeover/reduced motion). |
+| Clean-up of v18 code | Done in Phase 2b: `v18.ts`, the v18 demo screens and `POST /api/work` are deleted (TD-V1, TD-V9). |
+| M40 acceptance | 29 of v34's 35 browser journeys covered, 4 not applicable, 2 partly covered (32 illustration motion, 33 guided takeover/reduced motion). Journey 31 is covered for the ten desks since Phase 2b. |
 | Releases data model | Releases, usage and incidents live in `work.data` jsonb; they need their own tables before real deploys (TD-P3). |
 
 ### 7.3 Simulated on purpose (labelled in the app)
@@ -357,7 +357,7 @@ Google sign-in and sessions; anonymous drafts; workspace isolation; homepage rea
 
 | Item | Blocked by / plan |
 |---|---|
-| 10-template catalogue (D26) | Next milestone; needs your input per template (§6 Q1) |
+| ~~10-template catalogue (D26)~~ | Done 2026-12-09 (Phase 2b); open choices are questions in M44–M47 |
 | Real deploy to hosting (M18 runtime, M19 deploy) | NitroCloud access (§6 Q3) |
 | Real integrations (Calendar, Drive, email, others) | Phase 3 (M20, M24, M25); Drive needs Google verification |
 | Real usage and health metrics (M21) | Real deploys |
@@ -375,14 +375,15 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 | Status after M41 Phase A | Rows |
 |---|---|
 | Fixed in M41 | #1, #2, #4, #5, #6, #7, #10 (doc; the setting itself is the owner's), #11, #12 |
-| Open | #3 (catalogue milestone), #13 (new) |
+| Fixed in Phase 2b (PR #7) | #3 |
+| Open | #13 |
 | Deliberate, no action | #8, #9 |
 
 | # | Plan or doc says | Code does | Severity |
 |---|---|---|---|
 | 1 | M34-5: AI findings are labelled "Summarised by AI from the homepage" | The backend marks them `by: 'ai'`, but no screen reads that field. They show source "Homepage" with no AI label | **Fixed in M41** (A1): `frontend/src/v34/aiLabel.ts`, used by `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx`; tests in `frontend/src/app/__tests__/aiLabel.test.tsx` |
 | 2 | M34 lists eight AI tasks used across the product | One task (website findings) is used; six are built and tested but not called; the demo conversation task wasn't built | **Fixed in M41** (A4): M34 now says only website findings are used and the rest wait for §6 Q6. The behaviour is deliberate (M36-3) |
-| 3 | M37: the proposal's interactive experience is v34's experience | The share page, the Templates page and the client detail page's opportunity panel (`screens/workspace/Clients.tsx` → `screens/Opportunity.tsx`) use the older v18 demo component (`frontend/src/screens/Demo.tsx`); walkthrough videos were recorded from it (M35-6) | Medium: what the client sees differs from onboarding's Experience. Open: planned inside the catalogue milestone (M41 Phase C) |
+| 3 | M37: the proposal's interactive experience is v34's experience | The share page, the Templates page and the client detail page's opportunity panel (`screens/workspace/Clients.tsx` → `screens/Opportunity.tsx`) use the older v18 demo component (`frontend/src/screens/Demo.tsx`); walkthrough videos were recorded from it (M35-6) | **Fixed in Phase 2b** (M45, PR #7): Share, Templates and the client page's opportunity panel use v34's experience; `screens/Demo.tsx`, `screens/Opportunity.tsx` deleted; walkthroughs re-recorded (M48) |
 | 4 | Tracker table (`docs/screens_and_routes/README.md`) lists M40 "Not started" and M32–M39 "Done locally" | All merged to `master` and live since 2026-12-08 (PR #1, merge `d18280f`); M40 is in progress. The "Current pointer" line in the same file is correct | **Fixed in M41** (A2): M32–M39 Done, M40 and M41 In progress |
 | 5 | `CLAUDE.md` "Where the code is": screens are still v18 | Screens are v34 (`frontend/src/v34/`); only Templates, Share and the client detail page still use v18 helpers | **Fixed in M41** (A3) |
 | 6 | `03-feature-inventory.md` §4a: V5–V13 show milestone numbers, not done | Built and live | **Fixed in M41** (A2): V5–V13 ✅ with their milestone |
@@ -403,6 +404,7 @@ Found while checking the code for this document (2026-12-09). **M41 Phase A** (P
 - The v34 rebuild is merged: PR #1 (`d18280f`, "v34 rebuild: projects, proposals, implementation and operations (M32–M40)") and PR #2 (`aa15aca`, docs).
 - M41 Phase A (the AI label and the doc fixes from §8): PR #3, merged as `e2ba127` and deployed to the web app on 2026-12-09; production e2e 45/45. Release notes: PR #4.
 - M42 (the `AI_MODE` switch and the six AI suggestions): PR #5, merged as `c5c92dc` and deployed (API and web) on 2026-12-09. Production runs `partial` (`GET /api/ai/mode` → findings only); production e2e 45/45. Switching to `full` is one env var (`AI_MODE=full` in the API project) and an API redeploy.
+- Phase 2b, the Agency Kit catalogue (M44–M48): PR #7, merged as `017bcd7` on 2026-12-09. CI: the `push` run on the PR head `28779c7` is green (check, backend, e2e); the `pull_request` run's backend job was cancelled by the shared test-database queue (TD-Q8), not failed. Production run: `pg_dump` backup, no new migrations, template backfill (1 solution `briefing → database-connector`, 45 drafts; 0 left), API and web deployed, production e2e **46/46** (the third run; two earlier runs stalled at the sample business's first step, TD-Q6), `/api/ai/mode` → `partial`. Docs: PR #8.
 - The v34 prototype this follows: https://github.com/abhishekd-afk/wekan-ai-studios at `4a03724`.
 
 ---
@@ -436,7 +438,8 @@ You are reviewing **WeKan AI Studios** (repo name AgentKit). Your job: check tha
 | Sample business | `backend/src/services/sample.ts` | never written to the DB |
 | Frontend router | `frontend/src/app/App.tsx` | all routes |
 | Screens | `frontend/src/v34/*` (onboarding, Discover, Sell, Deliver, Solution, Live, RevisionPage, Experience), `frontend/src/screens/workspace/*`, `frontend/src/screens/project/Project.tsx` | |
-| Share page | `frontend/src/app/SharePage.tsx` | uses `screens/Demo.tsx` (v18-era, §8 #3) |
+| Share page | `frontend/src/app/SharePage.tsx` | v34's `Demo` (fixed in Phase 2b, §8 #3); a retired id opens its replacement |
+| Templates (Phase 2b) | `packages/domain/src/catalogue.ts`, `desks.ts`, `legacy.ts`; `backend/scripts/backfill-templates.ts` | the ten templates, their desks and approval gates, the retired-id map and backfill |
 | AI label | `frontend/src/v34/aiLabel.ts` | `byAI`, `AI_LABEL`; used by `Onboarding.tsx`, `Discover.tsx`, `Explore.tsx` |
 | AI modes and suggestions (M42) | `backend/src/ai/modes.ts`, `backend/src/routes/projectAi.ts`, `frontend/src/v34/Ai.tsx` | `enabledTasks`, the mode check in `aiService` (`blocked`), `useProjectAi`, `AiSuggestions`; used by `Discover.tsx`, `Sell.tsx`, `RevisionPage.tsx` |
 
@@ -463,9 +466,9 @@ No secrets are in the repo. Without Google credentials you can still run everyth
 
 ```bash
 npm run typecheck                              # all three workspaces
-npm test -w packages/domain                    # expect 183 passed
+npm test -w packages/domain                    # expect 204 passed (2026-12-09, Phase 2b)
 npm test -w frontend                           # expect 31 passed
-npm test -w backend                            # needs TEST_DATABASE_URL; 93 passed on 2026-12-08
+npm test -w backend                            # needs TEST_DATABASE_URL; 105 passed on 2026-12-09 (101 + 4 pure AI tests)
 npm run build
 cd frontend && node tests/e2e.mjs              # signed-out e2e (onboarding, guard, share)
 cd frontend && BASE=https://wekan-agentkit.vercel.app node tests/e2e.mjs   # against production
@@ -495,9 +498,10 @@ Re-run on 2026-12-09 while writing this: typecheck passed, domain 183/183, front
 | Sample business never saved (§2.1) | `services/sample.ts`, `backend/test/onboarding.test.ts` |
 | No NitroStack/NitroCloud in user-facing text (§1) | `grep -rni nitro frontend/src packages/domain/src` (only a source comment in `pricing.ts`) |
 | No real deploy or email code (§4.5) | `grep -rniE "nitrocloud|mailersend" backend/src` finds env names only |
-| Share/Templates/client page use the v18-era demo (§8 #3) | `grep -rln "screens/Demo\|from '../Demo'\|from './Demo'" frontend/src` (outside `v34/`): `app/SharePage.tsx`, `screens/workspace/Templates.tsx`, `screens/Opportunity.tsx` (used by `screens/workspace/Clients.tsx`) |
-| Seven templates in the catalogue (§3) | `packages/domain/src/catalogue.ts` |
+| Share/Templates/client page use v34's demo (§8 #3, fixed) | `grep -rln "screens/Demo" frontend/src` finds nothing; `ls frontend/src/screens/Demo.tsx` fails |
+| Ten Agency Kit templates in the catalogue (§3) | `packages/domain/src/catalogue.ts` (`templateIds`), `packages/domain/test/kit.test.ts` |
+| Retired ids still open, new writes refuse them (§3) | `legacyTemplateIds` in `catalogue.ts`; `backend/test/clients.test.ts` (`templateId: 'knowledge'` → 400) |
 
 ### 10.6 What to report back
 
-For each mismatch: the claim, the file and line, what the code actually does, and whether it's a bug, a doc error or a product question. We'd especially like a second opinion on §6 Q1 (catalogue plan) and §8 #1 and #3.
+For each mismatch: the claim, the file and line, what the code actually does, and whether it's a bug, a doc error or a product question. We'd especially like a second opinion on the Phase 2b choices (M44–M47 “Decided here”) and §8 #13.
