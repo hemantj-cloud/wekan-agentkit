@@ -31,7 +31,7 @@ check(mode.mode === 'full' && mode.model, `API in full mode with a model (${JSON
 const browser = await chromium.launch({ executablePath: chrome, headless: true });
 for (const [w, h] of [[1440, 900], [390, 844]]) {
   const tag = w + 'x' + h;
-  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const page = await browser.newPage({ viewport: { width: w, height: h }, bypassCSP: true });
   const ai = [];
   page.on('response', async r => { if (/\/api\/onboarding\/(ai\/|site-read)/.test(r.url()) && r.request().method() === 'POST') ai.push({ url: r.url().replace(/.*\/api/, ''), status: r.status(), body: await r.json().catch(() => null) }); });
   await page.goto(BASE + '/?new');
