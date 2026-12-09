@@ -1,6 +1,6 @@
 # M47: Existing records on retired template ids (mapping and backfill)
 
-**Status:** In progress · **Started:** 2026-12-09 · **Completed:** –
+**Status:** Done · **Started:** 2026-12-09 · **Completed:** 2026-12-09
 **Depends on:** M44 (K2) · **Closes:** TD-T6 · **Unlocks:** M48 release
 
 ## What exists (read-only counts, 2026-12-09)
@@ -55,4 +55,5 @@ Open onboarding drafts also carry a `templateId` (production: `knowledge` 44, no
 | Date | What happened | Next |
 |---|---|---|
 | 2026-12-09 | Counted records on dev and production (read-only). Plan written. | D1–D3 |
+| 2026-12-09 | D4 on production after PR #7 merged and `pg_dump` (`backups/agentkit-prod-20261209-093258.dump`, 18 tables with data). Dry run: `briefing → database-connector [stage build]: 1`, 45 drafts re-keyed. `--prod`: the same; then a dry run found 0 to map and 0 solutions on retired ids. Proposals, decisions and revisions untouched (production had none). | Done |
 | 2026-12-09 | D1–D3 done (`82d1951`, `742a37f`). Dev dry run: 15 of 15 solutions would map (`knowledge → database-connector` 4, `leads → operations-desk` 7, `requests → approved-actions` 2, `shopify → saas-app` 2), 93 drafts re-keyed. Real run on dev: same counts, 0 left on retired ids; second dry run: 0 to map (idempotent). | D4 at release |
