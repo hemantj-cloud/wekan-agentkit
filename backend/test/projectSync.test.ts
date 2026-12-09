@@ -52,7 +52,7 @@ describe('project sync (M36): the page proposes, the server decides', () => {
 
   test('one solution per project; another solution starts a separate project', async () => {
     const { p, w } = mine(await state());
-    const t = templateById('knowledge')!;
+    const t = templateById('database-connector')!;
     const extra: Work = { ...structuredClone(w), id: crypto.randomUUID(), templateId: t.id, projectId: p.id, releases: [] };
     const grow = await sync(p.id, { projects: [{ ...p, componentIds: [...p.componentIds, extra.id] }], work: [extra] });
     expect(grow.status).toBe(409);

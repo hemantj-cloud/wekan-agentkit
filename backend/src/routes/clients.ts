@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { interpret } from '../ai/interpret';
 import {
-  AddClientRequest, ImportRequest, ImportResponse, MutationResponse, PatchClientRequest, PutDraftRequest, SiteReadRequest, StartWorkRequest,
-  blankClient, findClient, hostOf, sameSiteClients, importRows, liveRelease, needs, startBuilding, templateById, upsertClient, type Workspace,
+  AddClientRequest, ImportRequest, ImportResponse, MutationResponse, PatchClientRequest, PutDraftRequest, SiteReadRequest,
+  blankClient, findClient, hostOf, sameSiteClients, importRows, liveRelease, needs, templateById, upsertClient, type Workspace,
 } from '@agentkit/domain';
 import type { Deps } from '../server';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
@@ -35,20 +35,16 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
     return { clients: state.clients };
   });
 
-  /** The short form: a client by name and website, optionally straight into a template's Build. */
+  /** The short form: a client by name and website. Solutions start as projects (`POST /api/projects`). */
   app.post('/api/clients', async req => {
     const body = AddClientRequest.parse(req.body);
     if (body.website && !hostOf(body.website)) throw badRequest('That website doesn’t look right. Try something like example.com.');
-    const t = body.templateId ? templateById(body.templateId) : undefined;
-    if (body.templateId && !t) throw badRequest('That template doesn’t exist.');
     const { ws } = await requireWorkspace(db, req);
     const { result, state } = await mutate(db, ws.id, s => {
       const existing = findClient(s, body);
       if (existing) throw duplicate(existing);
       const c = upsertClient(s, { ...blankClient(), name: body.name, website: body.website });
-      if (!t) return { clientId: c.id, workId: null, redirect: '/clients/' + c.id };
-      const started = startBuilding(s, c.id, t)!;
-      return { clientId: c.id, workId: started.work.id, redirect: '/solutions/' + started.work.id + '/build' };
+      return { clientId: c.id, workId: null, redirect: '/clients/' + c.id };
     });
     return respond(ws, state, result);
   });
@@ -170,20 +166,5 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
       if (c && hostOf(c.website) === host) c.site = site;
     });
     return respond(ws, state, { clientId: idOf(req) });
-  });
-
-  /* ---------- start a solution ---------- */
-  app.post('/api/work', async req => {
-    const body = StartWorkRequest.parse(req.body);
-    const t = templateById(body.templateId);
-    if (!t) throw badRequest('That template doesn’t exist.');
-    if (body.capabilities?.some(id => !t.capabilities.some(c => c.id === id))) throw badRequest('Unknown capability for this template.');
-    const { ws } = await requireWorkspace(db, req);
-    const { result, state } = await mutate(db, ws.id, s => {
-      const started = startBuilding(s, body.clientId, t, { estimate: body.estimate as never, capabilities: body.capabilities, progress: body.progress as never, problem: body.problem });
-      if (!started) throw notFound('Client not found.');
-      return { clientId: body.clientId, workId: started.work.id, redirect: '/solutions/' + started.work.id + '/build' };
-    });
-    return respond(ws, state, result);
   });
 }

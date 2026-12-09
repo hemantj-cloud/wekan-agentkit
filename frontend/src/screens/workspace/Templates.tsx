@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { defaultCapabilities, defaultEstimate, demoClientForV18, economics, exampleDemoClient, num, pct, published, templateById, templates, usd, usdc } from '@agentkit/domain';
+import { defaultCapabilities, defaultEstimate, demoClientFor, economics, exampleDemoClient, num, pct, published, templateById, templates, usd, usdc } from '@agentkit/domain';
 import { useWorkspace } from '../../app/WorkspaceContext';
 import { createProject } from '../../api/projects';
-import { Demo } from '../Demo';
+import { Demo } from '../../v34/Demo';
 import { WalkthroughVideo } from '../Video';
 import { Disclosure } from '../ui';
 import { NotFoundPage } from './parts';
@@ -60,7 +60,7 @@ export function TemplateDetail() {
     </div>
     {error && <p className="field-error" role="alert">{error}</p>}
     {!client && <p className="fine">Showing an example business. Everything in the demo is simulated with sample data.</p>}
-    <Demo key={client?.id ?? 'example'} t={t} client={client ? demoClientForV18(client) : placeholder} caps={caps} assistantName={client ? client.name + ' assistant' : 'Assistant'} approval site={client?.site} share="" canvas/>
+    <Demo key={client?.id ?? 'example'} t={t} client={client ? demoClientFor(client) : placeholder} caps={caps} assistantName={client ? client.name + ' assistant' : 'Assistant'} approval site={client?.site} share="" canvas/>
     <WalkthroughVideo t={t} caps={caps}/>
     <div className="facts-grid">
       <div><h3>Who buys it</h3><p>{t.buyer}</p></div>

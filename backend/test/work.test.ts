@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { deployable, requiredIntegrations, templateById, type Work } from '@agentkit/domain';
-import { as, savedWorkspace, setup } from './helpers';
+import { addSolution, as, savedWorkspace, setup } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 let A: Awaited<ReturnType<typeof savedWorkspace>>, B: Awaited<ReturnType<typeof savedWorkspace>>;
@@ -77,7 +77,7 @@ describe('solutions: economics, build, test', () => {
   });
 
   test('failing configuration: tests stored but blocking', async () => {
-    const add = await a('POST', '/api/clients', { name: 'Bare Co', website: 'bareco.com', templateId: 'leads' });
+    const add = await addSolution(a, 'Bare Co', 'bareco.com');
     const run = await a('POST', '/api/work/' + add.body.workId + '/tests');
     const w = workOf(run.body, add.body.workId);
     expect(deployable(w)).toBe(false);
@@ -85,7 +85,7 @@ describe('solutions: economics, build, test', () => {
   });
 
   test('remove a solution that isn’t live', async () => {
-    const add = await a('POST', '/api/clients', { name: 'Drop Co', website: 'dropco.com', templateId: 'leads' });
+    const add = await addSolution(a, 'Drop Co', 'dropco.com');
     const r = await a('DELETE', '/api/work/' + add.body.workId);
     expect(r.status).toBe(200);
     expect(r.body.redirect).toBe('/clients/' + add.body.clientId);

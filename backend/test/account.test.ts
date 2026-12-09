@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { as, savedWorkspace, setup } from './helpers';
+import { addSolution, as, savedWorkspace, setup } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 let A: Awaited<ReturnType<typeof savedWorkspace>>, B: Awaited<ReturnType<typeof savedWorkspace>>;
@@ -38,7 +38,7 @@ describe('account', () => {
     expect((await c('GET', '/api/workspace')).body.workspace.settings.rate).toBe(85);
     expect((await a('GET', '/api/workspace')).body.workspace.settings.rate).toBeUndefined();
     // A new solution's estimate starts from the agency's rate and margin targets.
-    const added = await c('POST', '/api/clients', { name: 'Rate Co', website: 'rateco.com', templateId: 'leads' });
+    const added = await addSolution(c, 'Rate Co', 'rateco.com');
     const w = (await c('GET', '/api/workspace')).body.workspace.work.find((x: { clientId: string }) => x.clientId === added.body.clientId);
     expect(w.estimate.rate).toBe(85);
     expect(w.estimate.targets).toEqual({ setup: 40, monthly: 60 });
@@ -48,7 +48,7 @@ describe('account', () => {
   });
 
   test('DELETE needs the exact name and removes every workspace row in one go; the other workspace is untouched', async () => {
-    await a('POST', '/api/clients', { name: 'Extra Co', website: 'extraco.com', templateId: 'leads' });
+    await addSolution(a, 'Extra Co', 'extraco.com');
     await a('POST', '/api/expenses', { clientId: A.clientId, label: 'Travel', amount: 50, kind: 'one-time' });
     expect(await count('clients', A.workspaceId)).toBe(2);
     expect((await a('DELETE', '/api/workspace', { confirm: 'wrong' })).status).toBe(400);

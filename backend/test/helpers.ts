@@ -51,7 +51,7 @@ export const namedDraft = (base: Draft = blankDraft()): Draft => ({ ...base, cli
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
 /** A signed-in founder who went through onboarding and saved: workspace, one client (Corner Salon) and one solution. */
-export async function savedWorkspace(ctx: Ctx, email = 'founder@test.dev', templateId = 'leads') {
+export async function savedWorkspace(ctx: Ctx, email = 'founder@test.dev', templateId = 'operations-desk') {
   const { cookie, user } = await signedInCookie(ctx.db, email);
   const get = async () => (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
   await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...namedDraft(await get()), stage: 'reading' } } });
@@ -59,6 +59,14 @@ export async function savedWorkspace(ctx: Ctx, email = 'founder@test.dev', templ
   await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...(await get()), templateId, stage: 'save' } } });
   const saved = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'North Studio', ownerName: 'Sam' } })).json();
   return { cookie, user, ...saved as { workspaceId: string; clientId: string; workId: string } };
+}
+
+/** A client and one solution on a kit template, as the workspace adds them: the client, then a project from the template. */
+export async function addSolution(req: ReturnType<typeof as>, name: string, website: string, templateId = 'operations-desk') {
+  const client = await req('POST', '/api/clients', { name, website });
+  const made = await req('POST', '/api/projects', { clientId: client.body.clientId, templateId });
+  const work = (made.body.workspace.work as { id: string; clientId: string; templateId: string }[]).find(w => w.clientId === client.body.clientId && w.templateId === templateId)!;
+  return { status: made.status, body: { ...made.body, clientId: client.body.clientId as string, workId: work.id } };
 }
 
 /** Request helper bound to one cookie. */

@@ -52,7 +52,7 @@ describe('projects (M33)', () => {
     expect((await b('GET', '/api/projects/' + id)).status).toBe(404);
     expect((await b('PATCH', '/api/projects/' + id, { phase: 'sell' })).status).toBe(404);
     expect((await b('DELETE', '/api/projects/' + id)).status).toBe(404);
-    expect((await b('POST', '/api/projects', { clientId: A.clientId, templateId: 'requests' })).status).toBe(404);
+    expect((await b('POST', '/api/projects', { clientId: A.clientId, templateId: 'approved-actions' })).status).toBe(404);
     expect((await a('GET', '/api/projects/nope')).status).toBe(404);
   });
 
@@ -80,27 +80,27 @@ describe('projects (M33)', () => {
   });
 
   test('a new project for another template; the same template reopens its project', async () => {
-    const made = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'requests' });
+    const made = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'approved-actions' });
     expect(made.status).toBe(200);
     expect(made.body.redirect).toBe('/projects/' + made.body.projectId + '/discover/questions');
     expect(projectsOf(made.body)).toHaveLength(2);
-    const again = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'requests' });
+    const again = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'approved-actions' });
     expect(again.body.projectId).toBe(made.body.projectId);
     expect(again.body.redirect).toMatch(/\?resumed$/);
     expect((await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'made-up' })).status).toBe(400);
     const gone = await a('DELETE', '/api/projects/' + made.body.projectId);
     expect(gone.status).toBe(200);
     expect(projectsOf(gone.body)).toHaveLength(1);
-    expect(gone.body.workspace.work.some((w: { templateId: string }) => w.templateId === 'requests')).toBe(false);
+    expect(gone.body.workspace.work.some((w: { templateId: string }) => w.templateId === 'approved-actions')).toBe(false);
   });
 
   test('a project started from the client page keeps the opportunity\'s capabilities and problem (M39)', async () => {
-    const caps = ['search', 'cite'];
+    const caps = ['entities', 'search', 'record', 'roles'];
     expect((await a('POST', '/api/projects', { clientId: A.clientId, seed: { capabilities: caps } })).status).toBe(400);
-    expect((await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'knowledge', seed: { capabilities: ['nope'] } })).status).toBe(400);
-    const made = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'knowledge', seed: { capabilities: caps, problem: 'Staff can’t find the policy.' } });
+    expect((await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'database-connector', seed: { capabilities: ['nope'] } })).status).toBe(400);
+    const made = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'database-connector', seed: { capabilities: caps, problem: 'Staff can’t find the policy.' } });
     expect(made.status).toBe(200);
-    const w = made.body.workspace.work.find((x: { templateId: string }) => x.templateId === 'knowledge');
+    const w = made.body.workspace.work.find((x: { templateId: string }) => x.templateId === 'database-connector');
     expect(w.config.capabilities).toEqual(caps);
     expect(w.problem).toBe('Staff can’t find the policy.');
     expect(w.projectId).toBe(made.body.projectId);

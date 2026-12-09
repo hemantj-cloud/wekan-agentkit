@@ -80,3 +80,21 @@ button, input, textarea, select { font-family: inherit; }
 .ai-sugg .ai-acts { display: inline-flex; flex: none; align-items: center; gap: var(--s-2); }
 .ai-sugg .fine { margin: 0; }
 .ai-ordered { gap: 5px; color: var(--mark-ink); }
+
+/* Staff desks (Phase 2b, M45): the approver on approval cards, records, bar charts and the host's context line. Tokens only. */
+.w-approver, .app-modal-approver { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; color: var(--mark-ink); font-size: var(--fs-caption); }
+.app-modal-approver { margin: 0 0 var(--s-3); font-size: var(--fs-label); }
+.app-modal-approver strong { color: var(--muted); font-weight: 500; }
+.w-record > small { margin-top: 2px; }
+.w-chart { margin: 0; }
+.w-chart figcaption { display: flex; align-items: center; gap: var(--s-2); font-weight: 600; font-size: var(--fs-label); }
+.w-chart ul { display: grid; gap: var(--s-2); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
+.w-chart li { display: grid; grid-template-columns: minmax(0, 7em) 1fr auto; align-items: center; gap: var(--s-2); font-size: var(--fs-caption); }
+.wc-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.wc-bar { height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
+.wc-bar > span { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--hue) 70%, var(--line)); }
+.wc-value { font-variant-numeric: tabular-nums; font-weight: 500; }
+.gpt-context { margin: 0 0 var(--s-3); color: var(--muted); font-size: var(--fs-caption); }
+.gpt-context small { font-size: inherit; font-weight: 600; }
+.af-desk { display: grid; gap: var(--s-3); }
+.af-desk .af-a { margin: 0; }

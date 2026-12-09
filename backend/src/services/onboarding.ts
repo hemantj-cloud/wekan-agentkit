@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
-import { allowedStage, blankClient, blankDraft, normalizeWorkspace, hostOf, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead, type Workspace } from '@agentkit/domain';
+import { allowedStage, blankClient, blankDraft, normalizeWorkspace, hostOf, mapLegacyDraft, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead, type Workspace } from '@agentkit/domain';
 import { SAMPLE_HOST, SAMPLE_NAME, sampleRead } from './sample';
 import type { Db } from '../db/client';
 import { onboardingDrafts, workspaces } from '../db/schema';
@@ -23,7 +23,7 @@ export async function findOpenDraft(db: Db, scope: Session | DraftScope): Promis
   return row;
 }
 
-const toDraft = (row: Row): Draft => normalizeDraft({ ...(row.data as Draft), activeMs: row.activeMs });
+const toDraft = (row: Row): Draft => mapLegacyDraft(normalizeDraft({ ...(row.data as Draft), activeMs: row.activeMs })).draft;
 
 export async function getOrCreateDraft(db: Db, scope: Session | DraftScope): Promise<Draft> {
   const row = await findOpenDraft(db, scope);
@@ -40,7 +40,8 @@ export async function getOrCreateDraft(db: Db, scope: Session | DraftScope): Pro
 export async function putDraft(db: Db, scope: Session | DraftScope, incoming: Draft, activeMsDelta: number): Promise<Draft> {
   const row = await findOpenDraft(db, scope);
   const current = row ? toDraft(row) : blankDraft();
-  const draft = normalizeDraft(structuredClone(incoming));
+  // A tab still open from before the kit catalogue (D26) saves retired ids; they are mapped, never stored (M47).
+  const draft = mapLegacyDraft(normalizeDraft(structuredClone(incoming))).draft;
   const sameHost = hostOf(draft.client.website) === hostOf(current.client.website);
   draft.client.site = sameHost ? current.client.site : undefined;
   // Only the server starts the sample business (startSample); it stays the sample until the website changes.

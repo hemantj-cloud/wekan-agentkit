@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { as, savedWorkspace, setup } from './helpers';
+import { addSolution, as, savedWorkspace, setup } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 let A: Awaited<ReturnType<typeof savedWorkspace>>, B: Awaited<ReturnType<typeof savedWorkspace>>;
@@ -37,14 +37,18 @@ describe('clients', () => {
     expect((await a('PATCH', '/api/clients/' + jp.body.clientId, { name: '7-Eleven Japan Stores' })).status).toBe(200);
   });
 
-  test('add with a template starts Build with nothing pre-filled', async () => {
-    const r = await a('POST', '/api/clients', { name: 'Oak Books', website: 'oakbooks.com', templateId: 'knowledge' });
-    const w = r.body.workspace.work.find((x: { id: string }) => x.id === r.body.workId);
-    expect(r.body.redirect).toBe('/solutions/' + r.body.workId + '/build');
-    expect(w).toMatchObject({ stage: 'build', templateId: 'knowledge', releases: [] });
+  test('adding a client starts nothing: a template becomes a project, with nothing pre-filled', async () => {
+    const r = await a('POST', '/api/clients', { name: 'Oak Books', website: 'oakbooks.com', templateId: 'database-connector' });
+    expect(r.status).toBe(200);
+    expect(r.body.redirect).toBe('/clients/' + r.body.clientId);
+    expect(r.body.workspace.work.some((x: { clientId: string }) => x.clientId === r.body.clientId)).toBe(false);
+    const made = await a('POST', '/api/projects', { clientId: r.body.clientId, templateId: 'database-connector' });
+    const w = made.body.workspace.work.find((x: { clientId: string }) => x.clientId === r.body.clientId);
+    expect(w).toMatchObject({ templateId: 'database-connector', releases: [] });
     expect(w.config.connections).toEqual({});
     expect(w.config.dataAccess).toBe(false);
     expect(w.config.contact).toBe('');
+    expect((await a('POST', '/api/projects', { clientId: r.body.clientId, templateId: 'knowledge' })).status).toBe(400);
   });
 
   test('another workspace’s client is not found, for every verb', async () => {
@@ -52,15 +56,16 @@ describe('clients', () => {
     expect((await b('PATCH', '/api/clients/' + A.clientId, { note: 'x' })).status).toBe(404);
     expect((await b('DELETE', '/api/clients/' + A.clientId)).status).toBe(404);
     expect((await b('POST', '/api/clients/' + A.clientId + '/site-read')).status).toBe(404);
-    expect((await b('POST', '/api/work', { clientId: A.clientId, templateId: 'leads' })).status).toBe(404);
+    expect((await b('POST', '/api/projects', { clientId: A.clientId, templateId: 'operations-desk' })).status).toBe(404);
+    expect((await b('POST', '/api/work', { clientId: A.clientId, templateId: 'operations-desk' })).status).toBe(404);
     expect((await b('GET', '/api/clients')).body.clients.map((c: { id: string }) => c.id)).not.toContain(A.clientId);
     expect((await a('GET', '/api/clients/' + A.clientId)).status).toBe(200);
   });
 
   test('edit note and needs; becoming another client (same website and name) is refused', async () => {
-    const r = await a('PATCH', '/api/clients/' + A.clientId, { note: 'Misses calls after six.', told: ['bookings'] });
+    const r = await a('PATCH', '/api/clients/' + A.clientId, { note: 'Misses calls after six.', told: ['operations'] });
     const c = r.body.workspace.clients.find((x: { id: string }) => x.id === A.clientId);
-    expect(c).toMatchObject({ note: 'Misses calls after six.', told: ['bookings'] });
+    expect(c).toMatchObject({ note: 'Misses calls after six.', told: ['operations'] });
     expect(c.site.title).toBe('A salon');
     expect((await a('PATCH', '/api/clients/' + A.clientId, { told: ['nope'] })).status).toBe(400);
     expect((await a('PATCH', '/api/clients/' + A.clientId, { name: 'Harbor Dental', website: 'harbordental.com' })).status).toBe(409);
@@ -108,7 +113,7 @@ describe('clients', () => {
     expect((await a('POST', '/api/clients/intake/site-read', { url: 'riverspa.com' })).body.site.status).toBe('read');
     const withSite = (await a('GET', '/api/clients/intake')).body.draft;
     expect(withSite.client.site.title).toBe('A salon');
-    expect((await a('PUT', '/api/clients/intake', { draft: { ...withSite, templateId: 'leads', stage: 'save' } })).status).toBe(200);
+    expect((await a('PUT', '/api/clients/intake', { draft: { ...withSite, templateId: 'operations-desk', stage: 'save' } })).status).toBe(200);
     // B can't see A's intake.
     expect((await b('GET', '/api/clients/intake')).body.draft.client.name).toBe('');
     const saved = await a('POST', '/api/clients/intake/save');
@@ -120,19 +125,8 @@ describe('clients', () => {
     expect((await a('POST', '/api/clients/intake/save')).status).toBe(409);
   });
 
-  test('start a solution from the opportunity page with the founder’s choices', async () => {
-    const add = await a('POST', '/api/clients', { name: 'Elm Clinic', website: 'elmclinic.com' });
-    const r = await a('POST', '/api/work', { clientId: add.body.clientId, templateId: 'leads', capabilities: ['nope'] });
-    expect(r.status).toBe(400);
-    const ok = await a('POST', '/api/work', { clientId: add.body.clientId, templateId: 'leads', problem: 'Calls go unanswered.' });
-    const w = ok.body.workspace.work.find((x: { id: string }) => x.id === ok.body.workId);
-    expect(w).toMatchObject({ stage: 'build', problem: 'Calls go unanswered.' });
-    const again = await a('POST', '/api/work', { clientId: add.body.clientId, templateId: 'leads' });
-    expect(again.body.workId).toBe(ok.body.workId);
-  });
-
   test('delete a client removes its solutions', async () => {
-    const add = await a('POST', '/api/clients', { name: 'Gone Co', website: 'goneco.com', templateId: 'leads' });
+    const add = await addSolution(a, 'Gone Co', 'goneco.com');
     const r = await a('DELETE', '/api/clients/' + add.body.clientId);
     expect(r.status).toBe(200);
     expect(r.body.workspace.clients.some((c: { id: string }) => c.id === add.body.clientId)).toBe(false);
