@@ -1,6 +1,6 @@
 # M45: The kit templates on every screen, and M41 Phase C
 
-**Status:** In progress · **Started:** 2026-12-09 · **Completed:** –
+**Status:** Done (released with M48) · **Started:** 2026-12-09 · **Completed:** 2026-12-09
 **Depends on:** M44 · **Includes:** M41 Phase C1, C3, C4 · **Unlocks:** M48
 
 The kit's templates are staff-facing desks inside Claude or ChatGPT with approval cards. v34's Experience structure stays: **scene → try → outcome → compare**. Inside "try", the simulated app is a Claude/ChatGPT-style conversation for the client's staff (or the SaaS company's customers for templates 4–5), with result tables, record cards and approval cards.
@@ -25,6 +25,9 @@ The kit's templates are staff-facing desks inside Claude or ChatGPT with approva
 | M45-1 | The simulated host is drawn neutrally ("Claude or ChatGPT", no product logos inside the frame) and labelled "Simulation · sample data". | Logos must never imply a live connection; the kit supports both hosts. | – |
 | M45-2 | `POST /api/work` and template-on-`POST /api/clients` are removed outright, not deprecated. | Nothing in the v34 screens calls them (only v18 helpers did); keeping them keeps v18 alive. | – |
 | M45-3 | The share page for a retired template id opens the replacement template's experience (via the legacy map). | Old links keep working without showing a deleted demo. | – |
+| M45-4 | The frame names the host as text only: “{client} · in Claude or ChatGPT” for staff desks and “{client} app · in Claude or ChatGPT” for directory apps; the header reads “Claude or ChatGPT” with a “Simulated assistant” tag. | No vendor logos or look-alike interfaces (M45-1); one frame for all ten. | – |
+| M45-5 | The guided walkthrough skips a self-approved confirmation step when nothing is waiting for it (confirmations off). | The tour must reach the same finish line in both settings. | – |
+| M45-6 | The approval dialog's buttons read Approve / Reject; Escape and the close button reject. Its note: “This changes only the sandbox. No real system, customer or carrier is contacted.” | The kit's wording; nothing implies a live change. | – |
 
 ## Done when
 
@@ -35,3 +38,4 @@ No screen branches on a template id; every template's experience reaches its fin
 | Date | What happened | Next |
 |---|---|---|
 | 2026-12-09 | Plan written. M41 Phase C1, C3 and C4 moved here. | E1–E8 |
+| 2026-12-09 | E1–E8 done (`742a37f`): Experience, Playground, Widgets, Artifacts, Stationery and Diagram read the domain (no template-id branches); approval card with the approver; record and chart widgets; Templates, Share and Clients on v34; `screens/Demo.tsx`, `screens/Opportunity.tsx`, `screens/Diagram.tsx`, `v34/Enquiry.tsx` deleted; `POST /api/work` removed. The sample business ranks Operations Desk (strong) then Quote Desk. Browser: all ten guided walkthroughs reach their finish line with no page error (now an e2e check). Backend 101/101 + 4, frontend 31/31. | Release (M48) |

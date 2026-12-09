@@ -1,6 +1,6 @@
 # M44: The Agency Kit catalogue in the domain (Phase 2b, D26)
 
-**Status:** In progress · **Started:** 2026-12-09 · **Completed:** –
+**Status:** Done (released with M48) · **Started:** 2026-12-09 · **Completed:** 2026-12-09
 **Depends on:** M32–M43 (v34 live) · **Decision:** D26 · **Source:** [../templates/Templates_Agency_Kit.pdf](../templates/Templates_Agency_Kit.pdf) only · **Unlocks:** M45–M48
 
 The catalogue becomes the kit's 10 templates. Nothing is ported from the void sources (the seven v18/v34 templates, `docs/phase3/Agency_Templates.pdf`, `docs/templates-expansion/00-plan.md`, M27–M30). Rules stay in `packages/domain`; screens only read them.
@@ -30,7 +30,7 @@ The catalogue becomes the kit's 10 templates. Nothing is ported from the void so
 | K6 | Finish lines from validated state only (`scenarioOf`), outcome and artifact rules | `scenarios.ts`, `artifacts.ts` | Tests: no finish from message count; a declined approval never finishes |
 | K7 | Story, signal, scene, value and archetype per template | `story.ts` | Every template has its own entry (no fallback) |
 | K8 | Suite: the sample client kind per template; `needsAppReview` for `directory` templates; advisor text; scope and brief wording; walkthrough keys | `suite.ts`, `model.ts`, `advisor.ts`, `brief.ts`, `scope.ts`, `walkthroughs.ts` | Tests suite passes for every template; scope fingerprint changes with each capability |
-| K9 | All playgrounds are chat (the kit's templates all live in a conversation with cards). The non-chat sandbox kinds stay compiled but unused (TD-T8) | `catalogue.ts` | – |
+| K9 | All playgrounds are chat (the kit's templates all live in a conversation with cards). The non-chat sandbox kinds are deleted, not kept (M44-10) | `catalogue.ts`, `sandbox.ts`, `playground.ts` | – |
 | K10 | Domain tests rewritten for the catalogue | `packages/domain/test/*` | `npm test -w packages/domain` green |
 
 ## Decided here
@@ -46,6 +46,8 @@ The catalogue becomes the kit's 10 templates. Nothing is ported from the void so
 | M44-7 | `insurance.ts` is deleted, not generalised. The Servicing Desk and Carrier pack use their own fictional, labelled sample agency in `desks.ts`. | The old file was a customer-facing health-insurance guide with a real insurer's public pages; the kit's desk is staff-facing and must not name real companies. | – |
 | M44-8 | Sample names in the demos are the kit's own examples where they are generic (Maria Lopez, Harbor Builders, Delta Supplies, K-220, Grupo Arena), and the kit's company references (HoneyQuote, AWL, Northwind) are replaced by fictional names (Northgate Traders). Every one is labelled sample data. | No real companies in product copy (rule 2). | – |
 | M44-9 | Business kinds become insurance, legal, supplier, saas, professional, organization, general. | The kit's buyers. | – |
+| M44-10 | The workflow, document, approval and briefing sandboxes (v34's non-chat playgrounds) are deleted with their templates instead of kept unused, so no TD-T8. | Nothing uses them; dead rules would drift. | – |
+| M44-11 | Self-approved changes (Approved Actions under $500, contact updates, ticket notes) skip the approval card when the agency turns confirmations off; changes that need a named approver (licensed agent, lawyer, sales manager, a second person above a threshold) always show it, whatever the setting. | The kit's approval rules are per action, and a second-person rule can't be switched off by the person making the change. | Is it right that “confirm before acting” can be turned off only for self-approved changes, never for the ones that need a licensed agent, lawyer, manager or second person? |
 
 ## Done when
 
@@ -56,3 +58,4 @@ Every template has its catalogue entry, discovery signals, a confirmation questi
 | Date | What happened | Next |
 |---|---|---|
 | 2026-12-09 | Plan written (branch `phase2b-agency-kit`). | K1–K10 |
+| 2026-12-09 | K1–K10 done (`82d1951`): the ten templates, discovery, intake, `desks.ts` (one engine, ten desks), finish lines, story, suite, `legacy.ts`; `insurance.ts` and `v18.ts` deleted. Domain 204/204 in 7 files, including `kit.test.ts` (per template: ranking from a fictional page, scope fingerprint, sample setup passes every test, guided finish line, labelled samples). | Release (M48) |

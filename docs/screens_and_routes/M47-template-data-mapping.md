@@ -47,9 +47,12 @@ Open onboarding drafts also carry a `templateId` (production: `knowledge` 44, no
 |---|---|---|---|
 | M47-1 | Map, don't delete: each retired id becomes the nearest kit template (table above). | Deleting an agency's clients' work is irreversible; production has one record. | Is the mapping of old solutions to new templates acceptable, especially Lead desk → Operations Desk and Shopify app → SaaS App Starter? The alternative is archiving them. |
 | M47-2 | Shared proposal versions stay as they were, old name included; approved agreements on mapped work become stale. | A shared version never changes (invariant). | – |
+| M47-3 | Open onboarding drafts are re-keyed to the kit ids and lose their old playground sessions; mapped solutions' saved sandbox sessions start fresh (their configuration key names the new template). | The old conversations can't be resumed on a different desk. | – |
+| M47-4 | Drafts are also mapped on read and write (`putDraft`/`toDraft`), so a draft the backfill missed (written mid-deploy) is still safe. | The read path stays safe without the backfill. | – |
 
 ## Session log
 
 | Date | What happened | Next |
 |---|---|---|
 | 2026-12-09 | Counted records on dev and production (read-only). Plan written. | D1–D3 |
+| 2026-12-09 | D1–D3 done (`82d1951`, `742a37f`). Dev dry run: 15 of 15 solutions would map (`knowledge → database-connector` 4, `leads → operations-desk` 7, `requests → approved-actions` 2, `shopify → saas-app` 2), 93 drafts re-keyed. Real run on dev: same counts, 0 left on retired ids; second dry run: 0 to map (idempotent). | D4 at release |

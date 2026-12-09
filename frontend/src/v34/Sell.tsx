@@ -171,7 +171,7 @@ function ProposalStep(x: P) {
   const copy = async (text: string, what: string) => setFlash(await copyText(text) ? what + ' copied.' : 'Copy failed. Select the text instead.');
   const items = shown.items.map(i => ({ ...i, w: works.find(y => y.id === i.workId) }));
   const frames = framesFrom(items.map(i => ({ templateId: i.templateId, caps: i.capabilities, saved: p.playground?.[i.templateId] })));
-  const clips = items.map(i => { const id = clipFor(templateById(i.templateId)!, i.capabilities); return { name: i.name, id, rec: walkthroughs[id], url: 'walkthroughs/' + id + '.webm', poster: 'walkthroughs/' + id + '.jpg' }; });
+  const clips = items.map(i => { const id = clipFor(templateById(i.templateId)!, i.capabilities); return { name: i.name, id, rec: walkthroughs[id], url: '/walkthroughs/' + id + '.webm', poster: '/walkthroughs/' + id + '.jpg' }; });
   const recorded = clips.filter(c => c.rec);
   const seconds = recorded.reduce((s, c) => s + c.rec.length, 0);
   const links = items.map(i => { const t = templateById(i.templateId)!; const cfg = i.w?.config; return { name: i.name, url: shareLink(t, demoClientFor(client), i.capabilities, cfg?.approval ?? true, cfg?.rules, state.settings?.logoText || state.name) }; });

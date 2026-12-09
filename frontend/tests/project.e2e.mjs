@@ -130,7 +130,7 @@ export async function journey({ page, label, BASE, OUT, check, overflow, client 
 export async function decisions({ page, label, BASE, check, run }) {
   const { read, until, primary, advance, dialog } = helpers(page, BASE);
   const make = async name => {
-    const r = await page.request.post(BASE + '/api/projects', { headers: { 'x-requested-with': 'agentkit' }, data: { client: { name, website: '' }, templateId: 'leads' } });
+    const r = await page.request.post(BASE + '/api/projects', { headers: { 'x-requested-with': 'agentkit' }, data: { client: { name, website: '' }, templateId: 'operations-desk' } });
     return (await r.json()).projectId;
   };
   /** Discovery → Economics → proposal v1 shared, with the decision question open. */

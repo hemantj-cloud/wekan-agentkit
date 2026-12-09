@@ -37,8 +37,9 @@ cd frontend && SID=… node tests/keyboard.mjs                       # keyboard-
 cd frontend && npx vitest run src/app/__tests__                    # component tests (jsdom + Testing Library, mocked API): onboarding guard, load/sync errors, shell
 cd backend && npx tsx --env-file=.env scripts/dev-session.ts       # local only: signed-in session + empty workspace on agentkit_dev, prints SID=… (--cleanup removes it)
 cd backend && npx tsx --env-file=.env scripts/backfill-projects.ts # store a project for every pre-v34 solution (--dry-run, --prod); prints what's left
+cd backend && npx tsx --env-file=.env scripts/backfill-templates.ts # Phase 2b: map solutions and drafts on retired template ids to kit ids (--dry-run, --prod); proposals untouched
 cd backend && AI_MODEL=… npx tsx --env-file=.env scripts/ai-eval.ts   # 30-site website-interpretation evaluation (eval/sites.txt → eval/results/); --limit=N
-cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=id,id; OUT=dir for a dry run)
+cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=quote-desk,legal-intake; OUT=dir for a dry run)
 ```
 
 Single test: `cd backend && npx vitest run test/onboarding.test.ts -t "stage guard"`.
@@ -76,18 +77,18 @@ WeKan AI Studios helps an agency find which AI solution to sell each client, dem
 - **LLM layer (M34, D19):** it only proposes; every rule and number comes from `packages/domain`.
 - **AI modes (M42, D32):** `AI_MODE` in the API's env: `rules` (no model calls), `partial` (website findings only; the default) or `full` (every AI feature). In `full`, display-only output (solution order, revision areas) is applied and labelled; anything that changes the scope or the proposal is an "AI suggestion" the agency accepts one at a time (`frontend/src/v34/Ai.tsx`). Gating lives only in `aiService` (`ai/modes.ts`); screens read `GET /api/ai/mode`. AI text never reaches a client-facing page unless the agency accepted it.
 
-**Where the code is (2026-12-09):** `packages/domain` follows v34 since M32, and the screens are v34 since M33–M39 (live since 2026-12-08): onboarding, Discover, Sell, Deliver, Solution, Live and RevisionPage in `frontend/src/v34/`, the workspace pages in `frontend/src/screens/workspace/`, the project shell in `frontend/src/screens/project/Project.tsx`. Only `screens/workspace/Templates.tsx` and `app/SharePage.tsx` still use the v18-era demo (`screens/Demo.tsx`) and v18 helpers (`demoClientForV18`), plus the client detail page in `screens/workspace/Clients.tsx` through the v18 `screens/Opportunity.tsx`. They move to v34's `Experience`, and `packages/domain/src/v18.ts` is deleted, in M41 Phase C, inside the D26 catalogue milestone. New code uses the v34 names (`saveDraft`, `stageFor`, `nextStep`, `stageLabel`), never `v18.ts` (TD-V1).
+**Where the code is (2026-12-09):** `packages/domain` follows v34 since M32, and the screens are v34 since M33–M39 (live since 2026-12-08): onboarding, Discover, Sell, Deliver, Solution, Live and RevisionPage in `frontend/src/v34/`, the workspace pages in `frontend/src/screens/workspace/`, the project shell in `frontend/src/screens/project/Project.tsx`. Since Phase 2b (M44–M48) the catalogue is the ten Agency Kit templates (D26), and Templates, Share and the client detail page use v34's Demo/Experience too. `v18.ts`, `screens/Demo.tsx`, `screens/Opportunity.tsx` and the v18 routes are deleted; use the v34 names (`saveDraft`, `stageFor`, `nextStep`, `stageLabel`).
 
 ### Domain modules (`packages/domain/src`)
 
 Screens only call these and never duplicate their logic. Port v34 rules found in screen files into the domain with tests.
 
-- `catalogue.ts` (seven templates until Phase 2b, D22), `pricing.ts` (published vs illustrative rates), `discovery.ts` (evidence ranking: 3+ match, 5+ strong; the site read; findings), `intake.ts` (questions), `advisor.ts`, `walkthroughs.ts`.
+- `catalogue.ts` (the ten Agency Kit templates, D26; `legacyTemplateIds` maps the seven retired ids, `templateById` follows it, `templateIds`/`TemplateIdSchema` accept only kit ids), `legacy.ts` (`mapLegacyWork`, `mapLegacyDraft`: retired ids → kit ids, used by the backfill and `putDraft`), `pricing.ts` (published vs illustrative rates), `discovery.ts` (evidence ranking: 3+ match, 5+ strong; the site read; findings), `intake.ts` (questions), `advisor.ts`, `walkthroughs.ts`.
 - `model.ts`: workspace, clients (C1/D15: same client = same website host **and** same name), projects, drafts, work, tests, fingerprints, deploy state machine, health, `nameOf`.
 - `scope.ts` (requirements, scope fingerprint), `proposal.ts` (versions, sharing, decisions, agreement), `revision.ts` (requested changes), `brief.ts` (the proposal document), `billing.ts`.
-- Experience: `conversation.ts` (scripts, traces, `summaryOf`, `requestOf`, `responseOf`), `insurance.ts` (a fictional, labelled sample insurer), `sandbox.ts`, `playground.ts` (`tracesOf`, `heroOf`), `scenarios.ts` (finish lines), `story.ts` (`archetypeOf`), `artifacts.ts` (`outcomeOf`, `artifactRan`), `clientBrand.ts` (colours from the homepage's `theme-color` only, contrast-gated; only inside the simulated app, D16), `suite.ts`.
+- Experience: `desks.ts` (the ten staff desks as data: greeting, starters, intents, tool calls, approval gates with their approver, guided tour, finish lines, sandbox checks; every sample name fictional and labelled), `conversation.ts` (the engine: `startDemo`, `act`, `guideFor`, `deskCopy`, traces, `requestOf`, `responseOf`), `sandbox.ts` (`sandboxChecks`, `failedStep`), `playground.ts` (chat-only: `configKey`, `fresh`, `tracesOf`, `heroOf`), `scenarios.ts` (finish lines from memory flags), `story.ts` (`archetypeOf`), `artifacts.ts` (`outcomeOf`, `artifactRan`), `clientBrand.ts` (colours from the homepage's `theme-color` only, contrast-gated; only inside the simulated app, D16), `suite.ts`.
 - `api/schemas.ts`: zod request/response shapes, including the v34 records (`ProjectSchema`, `ProposalVersionSchema`, `RecordDecisionRequest`, `RevisionDraftSchema`, …).
-- Not ported from v34: `session.ts`, `legacy.ts`, `samples.ts` (prototype storage and sample data). Sample prompts and fictional reads live only in `packages/domain/test/fixtures.ts`.
+- Not ported from v34: `session.ts`, v34's `legacy.ts` (ours is the Phase 2b id map), `samples.ts` (prototype storage and sample data). Sample prompts and fictional reads live only in `packages/domain/test/fixtures.ts`.
 
 ### Product invariants
 

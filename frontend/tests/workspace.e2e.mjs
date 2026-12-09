@@ -35,9 +35,10 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
 
   // The old add-client link now opens New project (v34); a client is added through the API here, then the duplicate guard (D15)
   const short = `Harbor E2E ${label} ${RUN}`;
+  // A retired template id (Phase 2b) in an old link lands on its Agency Kit replacement.
   await page.goto(BASE + '/clients/add?template=leads');
-  await page.waitForURL(/\/projects\/new\?template=leads$/, { timeout: 30_000 });
-  check(true, `${label}: the old add-client link opens New project with the template`);
+  await page.waitForURL(/\/projects\/new\?template=operations-desk$/, { timeout: 30_000 });
+  check(true, `${label}: the old add-client link with a retired template opens New project on its replacement`);
   const post = body => page.evaluate(b => fetch('/api/clients', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'agentkit' }, body: JSON.stringify(b) }).then(async r => ({ status: r.status, body: await r.json() })), body);
   const made = await post({ name: short, website: '' });
   check(made.status === 200, `${label}: a client is added (${made.status})`);
@@ -106,9 +107,9 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   // M11 Templates
   await page.goto(BASE + '/templates');
   await settle();
-  check(await page.locator('.template-grid > li').count() === 7, `${label}: templates shows all 7`);
+  check(await page.locator('.template-grid > li').count() === 10, `${label}: templates shows all 10`);
   const posters = await page.evaluate(async () => Promise.all([...document.querySelectorAll('video')].map(v => fetch(v.poster).then(r => r.ok && /image/.test(r.headers.get('content-type') ?? '')))));
-  check(posters.length === 7 && posters.every(Boolean), `${label}: every walkthrough poster loads`);
+  check(posters.length === 10 && posters.every(Boolean), `${label}: every walkthrough poster loads`);
   check(await ctaCount() <= 1, `${label}: templates has at most one primary action`);
   await noOverflow('templates');
   await shot('templates');
@@ -118,14 +119,14 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     check(played, 'templates: a walkthrough video plays');
   }
 
-  await page.goto(BASE + '/templates/leads');
+  await page.goto(BASE + '/templates/operations-desk');
   await settle();
   const tpl = await page.locator('main').innerText();
   check(/Example business/.test(tpl) && /simulated/i.test(tpl), `${label}: template demo without a client uses the labelled example business`);
   check(await ctaCount() === 1, `${label}: template detail has one primary action`);
   const ask = async () => {
     const before = await page.locator('.demo').first().innerText();
-    await page.getByLabel('Type a message').first().fill('Can I book a haircut tomorrow?');
+    await page.getByLabel('Type a message').first().fill('What is the status of order 88213?');
     await page.getByLabel('Type a message').first().press('Enter');
     return page.waitForFunction(prev => document.querySelector('.demo')?.innerText.length > prev.length + 20, before, { timeout: 20_000 }).then(() => true).catch(() => false);
   };
@@ -136,6 +137,22 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   await settle();
   check(/client=/.test(page.url()) && CLIENT.test(await page.locator('main').innerText()), `${label}: template demo switches to a real client`);
   check(await ask(), `${label}: template demo answers for a client`);
+  // Phase 2b (journey 31 for the Agency Kit): every template's guided walkthrough reaches its finish line, with no page error.
+  if (label === 'desktop') {
+    const errors = [];
+    const onError = e => errors.push(e.message);
+    page.on('pageerror', onError);
+    const ids = ['database-connector', 'api-connector', 'approved-actions', 'saas-app', 'saas-readonly', 'servicing-desk', 'carrier-pack', 'operations-desk', 'quote-desk', 'legal-intake'];
+    for (const id of ids) {
+      await page.goto(BASE + '/templates/' + id);
+      await page.getByRole('button', { name: 'Play guided walkthrough' }).first().click();
+      const done = await page.getByText('Walkthrough complete').first().waitFor({ timeout: 60_000 }).then(() => true).catch(() => false);
+      const open = await page.locator('.app-modal').count();
+      check(done && !open, `templates: ${id} walkthrough reaches its finish line`);
+    }
+    page.off('pageerror', onError);
+    check(!errors.length, 'templates: the ten walkthroughs raise no page error' + (errors.length ? ' (' + errors[0] + ')' : ''));
+  }
   await page.goto(BASE + '/templates/nope');
   await settle();
   check(/Template not found/.test(await page.locator('main').innerText()), `${label}: unknown template shows not found`);
