@@ -93,3 +93,32 @@ Decisions needed:
 ## Q-V: the v34 roadmap (2026-12-08)
 
 The PM's roadmap moves the product to prototype v34 ([plan](../v34/00-scope-change.md)). The questions (Q-V1 to Q-V9, plus the earlier A4/Q3.4 items), were **decided by the owner on 2026-12-08** (brand "WeKan AI Studios"; all others as recommended, D21). The v34 repo and wordmark were found the same day. Still external: NitroCloud's production URL, Studio API support and app cap (NitroStack). The Slack message in that plan's §7 tells the PM what was decided. Q3.9 ("Client said yes": record a price or date?) is answered by v34: decisions are recorded with evidence and a follow-up date (M37).
+
+---
+
+## Q-P2b: Phase 2b and the review pack (2026-12-09)
+
+**Status:** Open · drafted 2026-12-09 for Dutta (PM) as one Slack message with a link to [../PM-REVIEW.md](../PM-REVIEW.md). Record each answer in the **Decision** column, then in the milestone file named in **Source** and, if it changes behaviour, in the decision log.
+
+Phase 2b (the ten Agency Kit templates, PR #7) is live. Where the PDF was silent we took the recommended default; questions 1–6 ask the PM to confirm it. Questions 7–18 are the open items in PM-REVIEW §6 and §8 #13.
+
+| # | Question | Default today | Source | Decision |
+|---|---|---|---|---|
+| 1 | Sell the Approved Actions pack and the Carrier Connector pack on their own, or only with the connector/desk they depend on? | On their own, dependency in prerequisites | M44-3 | – |
+| 2 | Hide the Read-only SaaS App until there's a named paying client, or show it with that condition? | Shown with the condition | M44-4 | – |
+| 3 | Value assumptions per template (minutes saved, volumes)? | Illustrative, labelled (D27) | M44-5 | – |
+| 4 | Per-client hours: Database Connector under 4 h, API Connector under 3 days, SaaS App Starter 35–70 h, Read-only 15–25 h? | As listed | M44-6 | – |
+| 5 | “Confirm before acting” can be switched off only for self-approved changes; licensed agent, lawyer, manager and second-person approvals always ask? | Yes | M44-11 | – |
+| 6 | Old solutions mapped instead of archived: Lead desk → Operations Desk, Shopify app → SaaS App Starter, Knowledge/Briefing → Database Connector, Requests → Approved Actions? | Mapped (production: 1 solution, 45 drafts) | M47-1 | – |
+| 7 | Studios prices for hosting and AI: per app or per workspace, USD, markup? | Illustrative figures until ~4 weeks of `ai_calls` data | PM-REVIEW §6 Q2 | – |
+| 8 | Ask NitroStack for a production organisation, a live API key and an app cap above 3? | Deploy stays simulated | §6 Q3 | – |
+| 9 | Turn on AI findings before sign-in (`AI_ANON_ENABLED=1`)? | Off; we recommend on with the caps | §6 Q4 | – |
+| 10 | After a post-approval scope change: keep serving the approved version and add a “needs re-approval” row on Home? | Keeps serving; no Home row yet | §6 Q7 | – |
+| 11 | Sign share links (HMAC) before anything price-related goes into them? | Unsigned, no prices | §6 Q8 | – |
+| 12 | No Team tab until members exist; brand colour unused for now? | As stated | §6 Q9 | – |
+| 13 | No live model in the interactive demo for this release? | Scripted | §6 Q10 | – |
+| 14 | Turn on branch protection for `master` (free now the repo is public)? | Off (owner action) | §6 Q11 | – |
+| 15 | Start Google Drive restricted-scope verification now? | Not started (owner action) | §6 Q12 | – |
+| 16 | Decisions stay append-only (a typo is fixed by a new decision)? | Append-only | §6 Q13 | – |
+| 17 | Use the AI findings on the Add client intake read too (one-line change)? | Rule-based there | §8 #13 | – |
+| 18 | Any of the six AI suggestions off, or a different production default than `partial`? | `partial` | §6 Q6 | – |
