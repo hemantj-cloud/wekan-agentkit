@@ -26,6 +26,7 @@ import type { Provider } from './ai/provider';
 import { interpret } from './ai/interpret';
 import { aiRoutes } from './routes/ai';
 import { projectAiRoutes } from './routes/projectAi';
+import { draftAi } from './routes/draftAi';
 
 export type Deps = {
   db: Db;
@@ -195,6 +196,14 @@ export function buildServer(deps: Deps) {
     const site = await interpret(deps.ai, read, inferName(read, url), { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
     await attachSite(db, session, site, host);
     return { site };
+  });
+
+  /** D32 (`AI_MODE=full`): opportunity order and suggested capabilities on the draft; anonymous calls follow the anonymous caps. */
+  app.post('/api/onboarding/ai/:feature', async (req, reply) => {
+    const session = await sessionOf(req, reply);
+    const user = session.userId ? await userFor(db, session) : undefined;
+    const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
+    return draftAi(deps.ai, await getOrCreateDraft(db, session), (req.params as { feature: string }).feature, req.body, { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
   });
 
   app.post('/api/onboarding/save', async (req, reply) => {

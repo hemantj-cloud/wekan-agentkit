@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CircleAlert, FileText, Globe, HeartPulse, Link2, Lock, Paperclip, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, FileText, Globe, HeartPulse, Link2, Lock, Paperclip, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
 import { framingFor, templateById, brandFor, findingsFor, hostOf, inferName, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
   type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type ClientFile, type Draft, type DraftStage } from '@agentkit/domain';
 import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
@@ -10,6 +10,8 @@ import { Explore } from './Explore';
 import { hasRun, savedTraces } from './Playground';
 import { Dialog, TopbarSlot } from './ui';
 import { AI_LABEL, AI_LABEL_INLINE, byAI, editedBy } from './aiLabel';
+import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useDraftAi } from './Ai';
+import type { DraftAi } from '../api/drafts';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
 
@@ -33,6 +35,8 @@ type Props = {
   /** Replaces the local draft with the server's (after the sample starts). */
   replace: (d: Draft) => void;
   account?: SaveAccount;
+  /** AI on the stored draft (D32, `AI_MODE=full`): opportunity order and suggested capabilities. */
+  ai?: DraftAi;
   /** “workspace” is an authenticated agency adding a client: the same journey, without registration. */
   variant?: 'onboarding' | 'workspace';
 };
@@ -56,7 +60,7 @@ function useElapsedTime(flush: (ms: number) => void, stage: DraftStage) {
 const capsOf = (d: Draft, t: Template) => d.caps[t.id] ?? capabilitiesFor(t, d.client);
 const findingsOf = (c: Client) => c.findings ?? findingsFor(baseFacts(c));
 
-export function Onboarding({ draft, stage, setDraft, go, save, readSite, startSample, replace, account, variant = 'onboarding' }: Props) {
+export function Onboarding({ draft, stage, setDraft, go, save, readSite, startSample, replace, account, ai, variant = 'onboarding' }: Props) {
   const heading = useRef<HTMLDivElement>(null);
   const update: Update = patch => setDraft(d => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch), updatedAt: new Date().toISOString() }));
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
@@ -88,7 +92,7 @@ export function Onboarding({ draft, stage, setDraft, go, save, readSite, startSa
     {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant} sample={async () => { replace(await startSample()); go('reading'); }}/>}
     {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
     {stage === 'extra' && <UnderstandingStep draft={draft} updateClient={updateClient} next={step('opportunities')} rewrite={website => { update(d => ({ client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
-    {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
+    {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
     {stage === 'save' && <RevealStep draft={draft} save={save} account={account} variant={variant}/>}
   </main>;
 }
@@ -357,22 +361,35 @@ const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
  * One opportunity at a time: a horizontal picker, one sentence, the application’s starting state, and three actions whose
  * emphasis follows what the person has done: experience it, then understand why, then continue.
  */
-function OpportunitiesStep({ draft, update, pending, next, moreContext }: { draft: Draft; update: Update; pending: () => number; next: (e?: { detail?: number }) => void; moreContext: () => void }) {
+function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { draft: Draft; update: Update; ai?: DraftAi; pending: () => number; next: (e?: { detail?: number }) => void; moreContext: () => void }) {
   const c = draft.client;
   const { options, strong } = useMemo(() => optionsFor(c), [c]);
   const thin = useMemo(() => evidenceStrength(c) === 'thin', [c]);
-  const ids = options.map(m => m.template.id);
+  // D32: the model may reorder the evidence-backed options (display only); it can't add one (no evidence, no recommendation).
+  const evidenceKey = [c.site?.at ?? '', c.note, (c.files ?? []).map(f => f.name).join(','), (c.links ?? []).join(','), JSON.stringify(c.answers ?? {})].join('|');
+  const rank = useDraftAi(ai, 'ranking', evidenceKey, { when: strong && options.length > 1 });
+  const order = rank?.order ?? [];
+  const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  const aiOrdered = strong && options.length > 1 && order.length > 0;
+  const ids = (aiOrdered ? [...options].sort((a, b) => at(a.template.id) - at(b.template.id)) : options).map(m => m.template.id);
   const shownIds = templateById(draft.templateId) && !ids.includes(draft.templateId) ? [...ids, draft.templateId] : ids;
   const [explore, setExplore] = useState(false);
   const [full, setFull] = useState(false);
   const win = useRef<HTMLDivElement>(null);
+  /** True while the shown opportunity is the one picked automatically (nobody chose or tried one yet). */
+  const auto = useRef(!templateById(draft.templateId));
   useEffect(() => {
     const id = templateById(draft.templateId) ? draft.templateId : ids[0];
     if (id && (id !== draft.templateId || draft.selected?.length !== 1 || draft.selected[0] !== id)) update({ templateId: id, selected: [id] });
   }, []);
+  // When the AI order arrives before anyone has chosen, show its first option.
+  useEffect(() => {
+    if (aiOrdered && auto.current && ids[0] !== draft.templateId && !draft.playground?.[draft.templateId]) update({ templateId: ids[0], selected: [ids[0]] });
+    if (aiOrdered) auto.current = false;
+  }, [aiOrdered]);
   const t = templateById(draft.templateId) ?? templateById(ids[0]);
   if (!t) return null;
-  const show = (id: string) => { if (id !== draft.templateId) update({ templateId: id, selected: [id] }); };
+  const show = (id: string) => { auto.current = false; if (id !== draft.templateId) update({ templateId: id, selected: [id] }); };
   const caps = capsOf(draft, t);
   const frame = framingFor(t, caps);
   const saved = draft.playground?.[t.id];
@@ -386,6 +403,7 @@ function OpportunitiesStep({ draft, update, pending, next, moreContext }: { draf
     <h1>{strong ? <>Here’s what you could offer {c.name}.</> : <>The closest fits for {c.name}.</>}</h1>
     {!strong ? <p className="st-opp-note">Nothing on the website points clearly to one solution, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit or add information</button></p>
       : thin && <p className="st-opp-note">The website says little about this, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit or add information</button></p>}
+    {aiOrdered && <p className="st-opp-ai"><span className="st-stamp ai-ordered"><Sparkles size={13} aria-hidden="true"/> {AI_ORDERED}</span></p>}
     <div className="st-pick" role="radiogroup" aria-label="Opportunities">
       {shownIds.map(id => { const tt = templateById(id)!; const on = id === t.id; return <button key={id} type="button" role="radio" aria-checked={on} className={'st-opt' + (on ? ' on' : '')} tabIndex={on ? 0 : -1} onKeyDown={e => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -404,6 +422,7 @@ function OpportunitiesStep({ draft, update, pending, next, moreContext }: { draf
           <button type="button" className={btn('experience')} onClick={() => setFull(true)}><Play size={15} aria-hidden="true"/> Experience the product</button>
           <button type="button" className={btn('why')} onClick={() => setExplore(true)}>Why this solution?</button>
         </div>
+        <CapabilitySuggestions ai={ai} t={t} caps={caps} clientName={c.name} evidenceKey={evidenceKey} onAdd={id => update(d => ({ caps: { ...d.caps, [t.id]: [...new Set([...capsOf(d, t), id])] } }))}/>
       </div>
       <div className="st-preview">
         <AppPreview t={t} client={demo} clientName={c.name} caps={caps} windowRef={win}/>
@@ -417,6 +436,17 @@ function OpportunitiesStep({ draft, update, pending, next, moreContext }: { draf
     <Explore open={explore} onClose={() => setExplore(false)} onExplored={markWhy} client={c} t={t} caps={caps} onCaps={next => update(d => ({ caps: { ...d.caps, [t.id]: next } }))}
       problem={draft.problems?.[t.id] || undefined} onAlternative={id => show(id)}/>
   </section>;
+}
+
+/** D32: optional capabilities the model suggests from the evidence; each is turned on only when the agency adds it. */
+function CapabilitySuggestions({ ai, t, caps, clientName, evidenceKey, onAdd }: { ai?: DraftAi; t: Template; caps: string[]; clientName: string; evidenceKey: string; onAdd: (id: string) => void }) {
+  const answer = useDraftAi(ai, 'configuration', t.id + '|' + evidenceKey, { body: { templateId: t.id } });
+  const dismissed = useDismissed();
+  const off = answer?.templateId === t.id ? t.capabilities.filter(cap => !cap.core && !caps.includes(cap.id) && answer.capabilities.includes(cap.id) && !dismissed.has(t.id + ':' + cap.id)) : [];
+  if (!off.length) return null;
+  return <AiSuggestions title={'Worth adding for ' + clientName} note="Suggested from what we know about the client. You can change it later in Why this solution?">
+    {off.map(cap => <AiItem key={cap.id} label={cap.name} acceptLabel="Add" detail={cap.detail} onAccept={() => onAdd(cap.id)} onDismiss={() => dismissed.add(t.id + ':' + cap.id)}>{cap.name}</AiItem>)}
+  </AiSuggestions>;
 }
 
 /* ---------- Final reveal ---------- */

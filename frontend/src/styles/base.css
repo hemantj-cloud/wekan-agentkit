@@ -80,6 +80,9 @@ button, input, textarea, select { font-family: inherit; }
 .ai-sugg .ai-acts { display: inline-flex; flex: none; align-items: center; gap: var(--s-2); }
 .ai-sugg .fine { margin: 0; }
 .ai-ordered { gap: 5px; color: var(--mark-ink); }
+/* Onboarding (D32): the order stamp sits centred over the picker; suggestions follow the two actions. */
+.onboarding .st-opp-ai { display: flex; justify-content: center; margin: 0 0 var(--s-3); }
+.st-product-copy .ai-sugg { margin: var(--s-5) 0 0; text-align: left; }
 
 /* Staff desks (Phase 2b, M45): the approver on approval cards, records, bar charts and the host's context line. Tokens only. */
 .w-approver, .app-modal-approver { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; color: var(--mark-ink); font-size: var(--fs-caption); }

@@ -34,6 +34,7 @@ cd frontend && node tests/e2e.mjs                                  # Playwright 
 cd frontend && SID=… node tests/shots.mjs /home /clients            # screenshots of signed-in routes at both viewports (SID printed by E2E_SIGNIN=1 E2E_KEEP=1)
 cd frontend && SID=… node tests/shots.mjs --all                    # every route at both viewports + axe-core WCAG 2.2 AA scan (report in OUT/axe.json); exits 1 on overflow or any violation
 cd frontend && SID=… node tests/keyboard.mjs                       # keyboard-only pass: onboarding → deploy/verify → billing, focus indicator on every stop
+cd frontend && SITE=… NOTE='…' BASE=http://localhost:5190 node tests/ai-onboarding.mjs   # onboarding in AI_MODE=full with the real model: AI findings, AI order, capability suggestions, both viewports, axe (API with AI_MODE=full; API_PORT=3110 npx vite --port 5190 runs a second web server against it)
 cd frontend && npx vitest run src/app/__tests__                    # component tests (jsdom + Testing Library, mocked API): onboarding guard, load/sync errors, shell
 cd backend && npx tsx --env-file=.env scripts/dev-session.ts       # local only: signed-in session + empty workspace on agentkit_dev, prints SID=… (--cleanup removes it)
 cd backend && npx tsx --env-file=.env scripts/backfill-projects.ts # store a project for every pre-v34 solution (--dry-run, --prod); prints what's left
