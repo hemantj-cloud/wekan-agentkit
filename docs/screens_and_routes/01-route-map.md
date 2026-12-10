@@ -17,6 +17,8 @@ The prototype repeats its workspace under `#/saved/…`, `#/workspace/…` and `
 | `#/start/save` | `/start/save` | Reveal, then Google sign-in and agency details. Path A → `/projects/:id/discover/client?welcome`; Path B (sample) → `/projects/new?first` | `GET /api/auth/google/start`, `POST /api/onboarding/save` | M07, M35 |
 | `#/share/:templateId?n=&h=&k=&c=&a=` | `/share/:templateId?n=&h=&k=&c=&a=` | Client-facing demo, no economics | none | M08 |
 
+LLM calls before sign-in (M49): `/start/reading` runs the `findings` task inside `site-read`; `/start/opportunities` calls `POST /api/onboarding/ai/ranking` and `/ai/configuration` (`AI_MODE=full`). The other public screens make none. Anonymous visitors get the model only with `AI_ANON_ENABLED=1`. Details: [M49](M49-onboarding-ai-quality.md) §1.
+
 Step guard: `allowedStage()` (prototype `Onboarding.tsx:22`, moving to `packages/domain`) runs on **both** sides. The server rejects a stage that isn't allowed, and the client redirects to the furthest allowed stage.
 
 ## Auth (backend routes reached through `/api`)
