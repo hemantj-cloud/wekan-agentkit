@@ -1,6 +1,6 @@
 # Technical debt register
 
-**Updated:** 2026-12-09 (M41; Phase 2b M44–M48) · Keep this current: add an item when you knowingly take a shortcut, and tick or delete it when it's paid. Each item says where it lives, why it matters and which milestone pays it.
+**Updated:** 2026-12-10 (M41; Phase 2b M44–M48; M49) · Keep this current: add an item when you knowingly take a shortcut, and tick or delete it when it's paid. Each item says where it lives, why it matters and which milestone pays it.
 
 Severity: **High** = blocks a planned milestone or can break production · **Medium** = slows every change in its area · **Low** = tidy-up.
 
@@ -16,6 +16,7 @@ Severity: **High** = blocks a planned milestone or can break production · **Med
 | TD-T6 | ~~`templateId` is a free string in the DB and API. Removing or renaming a template orphans `work` rows.~~ Resolved (Phase 2b, M47): new writes accept only catalogue ids (`TemplateIdSchema`, 400 otherwise); `templateById` follows `legacyTemplateIds` so old records render; `backend/scripts/backfill-templates.ts` maps stored work and drafts (`--dry-run`, `--prod`), never proposals. | `backend/src/db/schema.ts:73`, `api/schemas.ts` | Template ids are effectively permanent. Rename only with a data migration. | Low | Policy (no rename) |
 | TD-T7 | Walkthrough videos are binary recordings (~39 MB for the ten kit clips since 2026-12-09; each includes the page load before the walkthrough starts) that go stale whenever a demo changes. Re-recording needs Playwright + ffmpeg and a signed-in session (`SID`). | `frontend/public/walkthroughs/`, `frontend/scripts/record-walkthroughs.mjs` | Every new or changed template needs a re-record. The recorder dry run (M17 B8) hasn't been done yet. | Medium | M17 B8, then each template milestone |
 | TD-T9 | (Phase 2b, 2026-12-09) Retired template ids stay in `legacyTemplateIds` for good: shared proposal versions, old share links and old drafts name them. The map must never point at a deleted kit id. | `packages/domain/src/catalogue.ts`, `legacy.ts` | Removing a kit template later needs another mapping row, not a delete. `kit.test.ts` checks every legacy id resolves. | Low | Policy |
+| TD-T10 | (M49, 2026-12-10) The client name comes from the page title or the host; a title that starts with a phone number gives the host ("Bakerbrothersplumbing"). The site read's headings include cookie-banner text on some sites. | `inferName` in `packages/domain`, `backend/src/services/siteReader.ts` | The first screen a visitor sees names the client wrongly or shows consent text as a heading. | Medium | M49-3, M49-4 |
 
 ## V. v34 re-sync leftovers (M32, 2026-12-08)
 

@@ -84,6 +84,7 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M46 | [AI tasks on the kit catalogue](M46-kit-ai.md) | Ranking, configuration, findings icons, revision areas on kit ids; fixtures; 30-site evaluation; `AI_MODE=full` browser check | Done (PR #7, deployed 2026-12-09) |
 | M47 | [Existing records on retired template ids](M47-template-data-mapping.md) | Legacy id map, backfill (`--dry-run`, `--prod`), shared proposals untouched; closes TD-T6 | Done (PR #7; production backfill 2026-12-09) |
 | M48 | [Walkthroughs, verification, docs and release](M48-kit-verification-and-release.md) | Re-recorded walkthroughs, tests, e2e, axe, keyboard, docs, release | Done (PR #7 merged as `017bcd7`, deployed 2026-12-09; docs PR #8) |
+| M49 | [Onboarding AI in practice](M49-onboarding-ai-quality.md) | Pre-login screens and their LLM calls; production crawler and ledger check; findings rule fix (list quotes, repair, icon, length); Nemotron free models for testing | Fix on `master` (`6d62a0a`, CI green); API deploy pending |
 
 **Void (history only, do not use):** the seven v18/v34 templates, `docs/phase3/Agency_Templates.pdf`, [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) and M27–M30 ([M27](M27-template-foundations.md), [M28](M28-collections-and-self-service.md), [M29](M29-template-extensions.md), [M30](M30-documents-and-sales.md)). M31 was superseded by M32 and M37.
 
