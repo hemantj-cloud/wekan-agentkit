@@ -2,10 +2,9 @@
  * v34 onboarding walk (M35), shared by the signed-out onboarding (`/`, `/start/*`) and the workspace's Add client (`/clients/new/*`):
  * website → reading → understanding (findings, editor) → opportunities (Experience, Why) → reveal.
  */
-export async function walk(page, { at, check, label, site, sample = false, shot = async () => {} }) {
+export async function walk(page, { at, check, label, site, tour = false, shot = async () => {} }) {
   const stage = s => new RegExp(at + '/' + s);
-  if (sample) await page.getByRole('button', { name: /Try a sample business/ }).click();
-  else {
+  {
     // v34 journey 1: an empty or invalid website is refused on the spot, announced and nothing is read.
     const field = page.getByLabel(/Enter your client’s website/);
     await field.fill('not a website');
@@ -29,8 +28,6 @@ export async function walk(page, { at, check, label, site, sample = false, shot 
   await page.getByRole('button', { name: /Edit or add information/ }).waitFor();
   await page.waitForTimeout(1500);
   await shot('understanding');
-  const text = await page.locator('main').innerText();
-  if (sample) check(/Sample business · illustrative, not a real company/.test(text), label + ': the sample business is labelled');
   // The editor: correct a finding, or add a note when there are none.
   await page.getByRole('button', { name: /Edit or add information/ }).click();
   const dialog = page.locator('dialog.ed2');
@@ -53,9 +50,9 @@ export async function walk(page, { at, check, label, site, sample = false, shot 
   const begin = page.getByRole('button', { name: /Let’s begin/ });
   check(await begin.waitFor({ timeout: 10_000 }).then(() => true).catch(() => false), label + ': the Experience opens on its scene');
   await shot('experience');
-  // v34 journeys 6 and 33 (sample business, deterministic): the guided walkthrough performs the real steps, pauses and resumes,
+  // v34 journeys 6 and 33 : the guided walkthrough performs the real steps, pauses and resumes,
   // reaches a finish line, and the session survives closing until Restart.
-  if (sample) {
+  if (tour) {
     const xp = page.locator('.xp');
     await begin.click();
     await xp.getByRole('button', { name: 'Guided walkthrough', exact: true }).click();

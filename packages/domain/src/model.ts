@@ -94,7 +94,9 @@ export type Draft = {
 };
 
 export type Phase = 'discover' | 'sell' | 'deliver' | 'live';
-export type Requirement = { id: string; text: string; kind: 'requirement' | 'constraint'; source: 'agency' | 'answer' | 'note' | 'file'; confirmed: boolean };
+export type Requirement = { id: string; text: string; kind: 'requirement' | 'constraint'; source: 'agency' | 'answer' | 'note' | 'file'; confirmed: boolean;
+  /** The model wrote this sentence (an accepted suggestion). Shown wherever the sentence is. */
+  by?: 'ai' };
 export type Agreement = { at: string; scope: string; components: { templateId: string; name: string; capabilities: string[] }[]; setup: number; monthly: number; carried?: boolean;
   /** The proposal version the client approved. Absent for records carried from before proposals. */
   proposal?: number };
@@ -131,6 +133,8 @@ export type Project = {
   proposals?: Proposal[];
   /** The client-facing introduction being drafted for the next proposal version. */
   intro?: string;
+  /** The opening paragraph the model wrote, as accepted. `intro` is labelled while it still equals this. */
+  aiIntro?: string;
   validDays?: number;
   archived?: string;
   handover?: { to: string; at: string; note?: string };

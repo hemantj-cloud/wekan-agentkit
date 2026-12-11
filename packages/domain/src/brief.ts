@@ -2,6 +2,9 @@ import { enabledCapabilities, framingFor, requiredIntegrations, ruleText, ruleVa
 import { components, customConnectors, type Project, type Workspace } from './model';
 import { economics, published, usd } from './pricing';
 
+/** The label on any sentence the model wrote, on screen and in the brief. */
+export const AI_WRITTEN = 'Written by AI';
+
 /** The solution brief as Markdown, built only from the project's recorded scope, requirements and prices. */
 export function briefMarkdown(state: Workspace, p: Project, opts: { intro?: string; version?: number; validDays?: number } = {}) {
   const client = state.clients.find(c => c.id === p.clientId);
@@ -9,7 +12,7 @@ export function briefMarkdown(state: Workspace, p: Project, opts: { intro?: stri
   const name = client?.name ?? 'the client';
   const out: string[] = [];
   out.push(`# ${p.name} for ${name}`, '', `Prepared by ${state.settings?.logoText || state.name} · ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })} · ${opts.version ? 'Proposal v' + opts.version : 'Draft for discussion'}`, '');
-  if (opts.intro?.trim()) out.push(opts.intro.trim(), '');
+  if (opts.intro?.trim()) out.push(opts.intro.trim(), '', ...(p.aiIntro && opts.intro.trim() === p.aiIntro.trim() ? [`(${AI_WRITTEN}: the paragraph above.)`, ''] : []));
   const lead = works[0] && templateById(works[0].templateId);
   out.push('## The problem', '', p.problem || works[0]?.problem || (lead ? framingFor(lead, works[0].config.capabilities).problem : ''), '');
   if (p.process) out.push('### How it works today', '', p.process, '');
@@ -33,7 +36,7 @@ export function briefMarkdown(state: Workspace, p: Project, opts: { intro?: stri
     out.push('Limitations:', '', ...t.limitations.map(x => `- ${x}`), '');
   }
   const reqs = p.requirements ?? [];
-  if (reqs.length) out.push('## Requirements and constraints', '', ...reqs.map(r => `- ${r.confirmed ? '[confirmed]' : '[to confirm]'} ${r.kind === 'constraint' ? 'Constraint: ' : ''}${r.text}`), '');
+  if (reqs.length) out.push('## Requirements and constraints', '', ...reqs.map(r => `- ${r.confirmed ? '[confirmed]' : '[to confirm]'} ${r.kind === 'constraint' ? 'Constraint: ' : ''}${r.text}${r.by === 'ai' ? ` (${AI_WRITTEN})` : ''}`), '');
   out.push('## Investment', '', `- Setup: ${usd(setup)} one-time`, `- Monthly: ${usd(monthly)} per month`, ...(opts.validDays ? [`- Valid for ${opts.validDays} days`] : []), '',
     `Prices are ${state.name}’s. Hosting and AI usage are billed by WeKan AI Studios at illustrative rates; labour and assistance rates are illustrative too. Usage volumes are estimates.`, '');
   out.push('---', '', 'Demonstrations use sample data. Nothing described here has been deployed for ' + name + ' yet.');

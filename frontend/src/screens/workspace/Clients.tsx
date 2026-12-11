@@ -93,7 +93,7 @@ export function AddClient() {
 /* ---------------- /clients/:clientId ---------------- */
 
 function SiteSummary({ site, reading, reread, hasWebsite }: { site?: SiteRead; reading: boolean; reread: () => void; hasWebsite: boolean }) {
-  if (reading) return <p className="muted"><Loader2 size={14} className="spin"/> Reading their homepage…</p>;
+  if (reading) return <p className="muted"><Loader2 size={14} className="spin"/> Reading their website…</p>;
   if (!site) return <p className="muted">{hasWebsite ? 'Not read yet.' : 'No website to read.'} Add what they need below.</p>;
   const label = site.status === 'read' ? siteSource(site) : site.status === 'unavailable' ? 'Homepage reading unavailable' : 'Couldn’t read the homepage';
   return <div className="site-summary">
@@ -174,7 +174,7 @@ export function ClientDetail() {
         </div>
       </div>
     </details>
-    {reading && !c.site ? <div className="block" aria-busy="true"><p className="muted"><Loader2 size={14} className="spin"/> Reading their homepage…</p></div>
+    {reading && !c.site ? <div className="block" aria-busy="true"><p className="muted"><Loader2 size={14} className="spin"/> Reading their website…</p></div>
       : <Opportunities client={c} templateId={shownId} onTemplate={setTemplateId}
         heading={<h2 className="opp-title sm">{fresh.length ? <>Opportunities for {c.name}</> : work.length ? <>No other clear opportunity</> : <>No clear opportunity yet</>}</h2>}
         capsFor={t => caps[t.id] ?? work.find(w => w.templateId === t.id)?.config.capabilities ?? capabilitiesFor(t, c)} onCaps={(t, ids) => setCaps(x => ({ ...x, [t.id]: ids }))}

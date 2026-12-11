@@ -177,3 +177,19 @@ describe('sample data is plainly sample data', () => {
     }
   });
 });
+
+/** M51: a sentence the model wrote says so in the brief, and survives the save schema. */
+describe('AI-written text is labelled', () => {
+  test('requirements and the opening paragraph carry the label; typed ones don’t', () => {
+    const { s, p } = workspaceWith('quote-desk');
+    const ai = { id: 'a', text: 'Quotes go out the same day.', kind: 'requirement' as const, source: 'note' as const, confirmed: false, by: 'ai' as const };
+    p.requirements = [ai, { id: 'b', text: 'Typed by hand.', kind: 'constraint', source: 'agency', confirmed: false }];
+    assert.equal(k.RequirementSchema.parse(ai).by, 'ai');
+    p.aiIntro = 'A short opening the model wrote for this client.';
+    const labelled = k.briefMarkdown(s, p, { intro: p.aiIntro });
+    assert.match(labelled, /Quotes go out the same day\. \(Written by AI\)/);
+    assert.match(labelled, /\(Written by AI: the paragraph above\.\)/);
+    assert.doesNotMatch(labelled, /Typed by hand\. \(Written by AI\)/);
+    assert.doesNotMatch(k.briefMarkdown(s, p, { intro: 'The agency rewrote this opening itself.' }), /paragraph above/);
+  });
+});

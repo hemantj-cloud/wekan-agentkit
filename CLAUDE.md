@@ -39,7 +39,7 @@ cd frontend && npx vitest run src/app/__tests__                    # component t
 cd backend && npx tsx --env-file=.env scripts/dev-session.ts       # local only: signed-in session + empty workspace on agentkit_dev, prints SID=… (--cleanup removes it)
 cd backend && npx tsx --env-file=.env scripts/backfill-projects.ts # store a project for every pre-v34 solution (--dry-run, --prod); prints what's left
 cd backend && npx tsx --env-file=.env scripts/backfill-templates.ts # Phase 2b: map solutions and drafts on retired template ids to kit ids (--dry-run, --prod); proposals untouched
-cd backend && AI_MODEL=… npx tsx --env-file=.env scripts/ai-eval.ts   # 30-site website-interpretation evaluation (eval/sites.txt → eval/results/); --limit=N
+cd backend && AI_MODEL=… npx tsx --env-file=.env scripts/ai-eval.ts   # 30-site website-interpretation evaluation (eval/sites.txt → eval/results/); --limit=N --pace=MS (free models) --detail=FILE (kept findings)
 cd frontend && SID=… npx tsx scripts/record-walkthroughs.mjs       # re-record template walkthroughs (needs `npx playwright-core install ffmpeg`; ONLY=quote-desk,legal-intake; OUT=dir for a dry run)
 ```
 
@@ -70,7 +70,7 @@ The target is prototype **v34** (D18): read `../wekan-ai-studios-v34/PRODUCT.md`
 WeKan AI Studios helps an agency find which AI solution to sell each client, demo it, scope and price it, get a versioned proposal approved, then build, deploy and run it.
 
 - **Project:** one client, one solution (`Project.componentIds` → work records). Four stages: **Discovery → Proposal → Implementation → Operations** (phases `discover`/`sell`/`deliver`/`live`; v34 step ids, see M33/M36).
-- **Discovery:** client and website → reading the homepage → the problem → opportunities (evidence-ranked; no evidence, no recommendation) → the experience (interactive demo, sandbox playground) → requirements and the confirmed scope (`scopeFingerprint`).
+- **Discovery:** client and website → reading the website (homepage plus up to four pages, M53) → the problem → opportunities (evidence-ranked; no evidence, no recommendation) → the experience (interactive demo, sandbox playground) → requirements and the confirmed scope (`scopeFingerprint`).
 - **Proposal (in scope since v34):** economics → a versioned proposal; a shared version is frozen. The agency records the client's decision (approved, partial, changes, declined, postponed) with evidence; `approved`/`agreementStale` hold the agreement to the scope and totals it was given for. Requested changes go through a revision (describe → clarify → guided review) that produces the next version.
 - **Implementation:** opens only after approval (`implementationLocked`). Build (`runBuild`), tests bound to the configuration fingerprint, a journey finish line (`scenarioOf`), deploy per environment with resume.
 - **Operations:** health, incidents, usage, billing on verified live releases.
@@ -93,7 +93,7 @@ Screens only call these and never duplicate their logic. Port v34 rules found in
 
 ### Product invariants
 
-- No sample data in production code (`docs/screens_and_routes/00-migration-rules.md` §2): no real companies as examples, no Fill demo data, no demo workspace. The one sample business is fictional, labelled and flagged by the server (`client.sample`, Q-V4).
+- No sample data in production code (`docs/screens_and_routes/00-migration-rules.md` §2): no real companies as examples, no Fill demo data, no demo workspace. There is no sample business (removed 2026-12-11): onboarding starts from a client's website. `client.sample` only marks drafts made before that.
 - Keep real, estimated, fictional and simulated data separate and labelled. Honesty labels (simulated, fictional, estimate, sample data, recorded simulation) are content: don't remove them to tidy a screen. When a simulated piece becomes real, remove its label only then.
 - Test results are bound to a configuration fingerprint. Price edits don't invalidate them; capability, connection or model changes do. Every critical test must pass before Deploy unlocks.
 - A shared proposal version never changes; any change to scope or totals after approval makes the agreement stale until a new version is approved.

@@ -1,6 +1,5 @@
 import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import { allowedStage, blankClient, blankDraft, normalizeWorkspace, hostOf, mapLegacyDraft, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead, type Workspace } from '@agentkit/domain';
-import { SAMPLE_HOST, SAMPLE_NAME, sampleRead } from './sample';
 import type { Db } from '../db/client';
 import { onboardingDrafts, workspaces } from '../db/schema';
 import { conflict, notFound, unauthorized } from '../errors';
@@ -44,7 +43,7 @@ export async function putDraft(db: Db, scope: Session | DraftScope, incoming: Dr
   const draft = mapLegacyDraft(normalizeDraft(structuredClone(incoming))).draft;
   const sameHost = hostOf(draft.client.website) === hostOf(current.client.website);
   draft.client.site = sameHost ? current.client.site : undefined;
-  // Only the server starts the sample business (startSample); it stays the sample until the website changes.
+  // Nothing can start the sample business any more; a draft that already is one stays marked until the website changes.
   draft.client.sample = Boolean(current.client.sample && sameHost) || undefined;
   draft.activeMs = current.activeMs + Math.max(0, Math.min(activeMsDelta, 60_000));
   draft.startedAt = current.startedAt;
@@ -59,17 +58,6 @@ export async function putDraft(db: Db, scope: Session | DraftScope, incoming: Dr
 export async function restartDraft(db: Db, scope: Session | DraftScope): Promise<Draft> {
   await db.update(onboardingDrafts).set({ closedAt: new Date() }).where(scopeOf(scope).where);
   return getOrCreateDraft(db, scope);
-}
-
-/** Starts the labelled sample business (Path B): its prepared read is set here, never fetched, and it is never saved as a client. */
-export async function startSample(db: Db, scope: Session | DraftScope): Promise<Draft> {
-  const row = await findOpenDraft(db, scope);
-  const current = row ? toDraft(row) : blankDraft();
-  const draft: Draft = { ...blankDraft(), startedAt: current.startedAt, activeMs: current.activeMs, stage: 'reading',
-    client: { ...blankClient(), name: SAMPLE_NAME, website: SAMPLE_HOST, sample: true, site: sampleRead() } };
-  if (row) await db.update(onboardingDrafts).set({ stage: draft.stage, data: draft, updatedAt: new Date() }).where(eq(onboardingDrafts.id, row.id));
-  else await db.insert(onboardingDrafts).values({ ...scopeOf(scope).values, stage: draft.stage, data: draft, activeMs: draft.activeMs });
-  return draft;
 }
 
 /** Attaches a homepage read to the open draft when it is for the draft's current website. */

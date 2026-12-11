@@ -29,7 +29,7 @@ function show(draftAi?: ReturnType<typeof vi.fn>) {
     const [d, setD] = useState(box.current);
     box.current = d;
     return <MemoryRouter><Onboarding draft={d} agency={{}} stage="opportunities" setDraft={fn => setD(x => fn(x))} go={vi.fn()} save={vi.fn()}
-      readSite={vi.fn()} startSample={vi.fn()} replace={vi.fn()} ai={draftAi as never}/></MemoryRouter>;
+      readSite={vi.fn()} replace={vi.fn()} ai={draftAi as never}/></MemoryRouter>;
   }
   render(<Host/>);
   return { get: () => box.current };

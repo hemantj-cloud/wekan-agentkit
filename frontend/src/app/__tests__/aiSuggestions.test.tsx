@@ -66,7 +66,7 @@ describe('AI suggestions on the scope (AI_MODE=full)', () => {
     expect(within(block).getByText('AI suggestion')).toBeTruthy();
     expect(within(block).getByText(/“Bookings must only be made during opening hours”/)).toBeTruthy();
     fireEvent.click(within(block).getByRole('button', { name: 'Accept: Book only during opening hours.' }));
-    expect(applied(editP, p).requirements?.at(-1)).toMatchObject({ text: 'Book only during opening hours.', kind: 'constraint', source: 'note', confirmed: false });
+    expect(applied(editP, p).requirements?.at(-1)).toMatchObject({ text: 'Book only during opening hours.', kind: 'constraint', source: 'note', confirmed: false, by: 'ai' });
     fireEvent.click(within(block).getByRole('button', { name: 'Dismiss: Book only during opening hours.' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'From your notes' })).toBeNull());
   });
@@ -76,7 +76,7 @@ describe('AI suggestions on the scope (AI_MODE=full)', () => {
     const block = await screen.findByRole('region', { name: 'Clearer wording for the client' });
     expect(within(block).getByText('Now: Reply fast')).toBeTruthy();
     fireEvent.click(within(block).getByRole('button', { name: 'Use this wording: Answers every policy question within two minutes.' }));
-    expect(applied(editP, p).requirements).toEqual([{ id: 'r1', text: 'Answers every policy question within two minutes.', kind: 'requirement', source: 'agency', confirmed: false }]);
+    expect(applied(editP, p).requirements).toEqual([{ id: 'r1', text: 'Answers every policy question within two minutes.', kind: 'requirement', source: 'agency', confirmed: false, by: 'ai' }]);
   });
 
   test('capabilities: only optional ones that are off are suggested; Add turns it on through the normal scope change', async () => {

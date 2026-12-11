@@ -71,3 +71,5 @@
 ## Session log
 - 2026-12-10: audit and plan written. No code changed.
 - 2026-12-10: M50-1 to M50-7 done on branch `m50-sample-data`. All ten walkthroughs re-recorded. Production read-only check: no test accounts and none of the old demo names in any table, so nothing to clean. Also fixed: typing "Send the reply" in the servicing desk drafted the reply again. Domain 215/215, frontend 35/35, build and share-page axe and overflow checks pass. Backend: 3 tests in `clients.test.ts` failed once with 500 on the slow remote database and passed on rerun (10/10). Keyboard pass clean. E2e: the first full run passed; a second run (to keep a session for the keyboard pass) failed two checks, the update-goes-live step (deployed, not yet verified when checked) and billing, which depends on it; likely the slow database. Next: commit, merge and deploy on the owner's go-ahead.
+
+2026-12-11 (owner): the “Try a sample business” path is removed too (link, both `…/sample` routes and the prepared read).

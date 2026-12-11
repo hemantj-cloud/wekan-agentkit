@@ -7,7 +7,7 @@ import {
 } from '@agentkit/domain';
 import { ContextInput } from './Context';
 import { SolutionDiagram, type View } from './Diagram';
-import { findingsFor, hostOf, nameOf, siteSource, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
+import { AI_WRITTEN, findingsFor, hostOf, nameOf, siteSource, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
 import { Experience, AppPreview } from './Experience';
 import { Explore } from './Explore';
 import { answerLabel, joinAnswer, splitAnswer, type Asked, type Question } from '@agentkit/domain';
@@ -210,7 +210,7 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
           : <div><strong>{typed.title(i)}</strong>{f.title && <span>{typed.text(i)}</span>}{!oneSource && <small className="p27-src">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.source}</a> : f.source}{byAI(f) ? ' · ' + AI_LABEL : ''} · verified from the source</small>}</div>}
         {editing !== i && <button type="button" className="icon-btn" aria-label={'Correct: ' + (f.title ?? f.text)} onClick={() => setEditing(i)}><PenLine size={14}/></button>}
       </li>; })}</ul>
-      : <p className="st-empty">{read ? `The homepage didn’t say much about how ${client.name} works.` : 'Nothing was read from a website.'} Add what you know below.</p>}
+      : <p className="st-empty">{read ? `The website didn’t say much about how ${client.name} works.` : 'Nothing was read from a website.'} Add what you know below.</p>}
     <div className="st-know-foot">
       <button type="button" className="st-edit" onClick={() => setAdding(!adding)} aria-expanded={adding}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
     </div>
@@ -540,17 +540,17 @@ function Requirements({ p, client, works, w, editP, go, toggleCap }: PW & { togg
   return <div className="reqs">
     {proposed.length > 0 && <AiSuggestions title="From your notes" note="Each one quotes your notes. Accepted requirements are yours to edit; nothing is added until you accept.">
       {proposed.map(r => <AiItem key={r.text} label={r.text} detail={<>{r.kind === 'constraint' ? 'Constraint' : 'Requirement'} · “{r.quote}”</>}
-        onAccept={() => editP(x => { x.requirements = [...(x.requirements ?? []), { id: crypto.randomUUID(), text: r.text, kind: r.kind, source: 'note', confirmed: false }]; })}
+        onAccept={() => editP(x => { x.requirements = [...(x.requirements ?? []), { id: crypto.randomUUID(), text: r.text, kind: r.kind, source: 'note', confirmed: false, by: 'ai' }]; })}
         onDismiss={() => dismissed.add('req:' + r.text)}>{r.text}</AiItem>)}
     </AiSuggestions>}
     {reworded.length > 0 && <AiSuggestions title="Clearer wording for the client" note="Same meaning and numbers; the proposal uses the wording you accept.">
       {reworded.map(l => <AiItem key={l.id} label={l.suggested} acceptLabel="Use this wording" detail={<>Now: {l.text}</>}
-        onAccept={() => editP(x => { const y = x.requirements?.find(z => z.id === l.id); if (y) y.text = l.suggested; })}
+        onAccept={() => editP(x => { const y = x.requirements?.find(z => z.id === l.id); if (y) { y.text = l.suggested; y.by = 'ai'; } })}
         onDismiss={() => dismissed.add('word:' + l.id + l.suggested)}>{l.suggested}</AiItem>)}
     </AiSuggestions>}
     {list.length ? <ul className="req-list">{list.map(r => { const f = assessRequirement(r.text, works); return <li key={r.id} className={r.confirmed ? 'confirmed' : ''}>
       <button type="button" role="checkbox" aria-checked={r.confirmed} aria-label={'Confirmed by ' + client.name} className="req-check" onClick={() => editP(x => { const y = x.requirements?.find(z => z.id === r.id); if (y) y.confirmed = !y.confirmed; })}>{r.confirmed && <Check size={12}/>}</button>
-      <span className="grow">{r.text}<small className={'feas feas-' + f.status}>{f.label}</small>
+      <span className="grow">{r.text}<small className={'feas feas-' + f.status}>{f.label}</small>{r.by === 'ai' && <small className="ai-by">{AI_WRITTEN}</small>}
         {f.status === 'extension' && f.capability?.workId === w.id && <button type="button" className="btn-link sm" onClick={() => toggleCap(f.capability!.id, true)}><Plus size={13}/> Add {f.capability.name}</button>}
         {f.status === 'other' && <button type="button" className="btn-link sm" onClick={() => go('discover', 'solutions')}>Look at solutions</button>}
       </span>

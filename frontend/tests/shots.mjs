@@ -62,7 +62,7 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   }
   await context.close();
   // The signed-out onboarding steps (v34), walked with a fresh draft: client → failed read → understanding → editor → opportunities
-  // → Experience → Why → reveal → sign-in dialog; then the sample business's understanding step.
+  // → Experience → Why → reveal → sign-in dialog; .
   if (all && AXE) {
     const anon = await browser.newContext({ viewport });
     const p = await anon.newPage();
@@ -104,11 +104,6 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
     await p.getByRole('button', { name: /Continue with this opportunity/ }).click();
     await p.waitForTimeout(600);
     await scan(p, label, '/start/save (sign-in)');
-    await p.goto(BASE + '/?new');
-    await p.getByRole('button', { name: /Try a sample business/ }).click();
-    await p.waitForURL(/extra/, { timeout: 30_000 });
-    await p.waitForTimeout(2500);
-    await scan(p, label, '/start/extra (sample business)');
     await anon.close();
   }
 }

@@ -27,6 +27,7 @@ export const SiteReadSchema = z.object({
   error: str(500).optional(), at: iso,
   themeColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   findings: z.array(SiteFindingSchema).max(6).optional(),
+  pages: z.array(z.object({ url: str(2000), title: str(300).optional(), text: str(6000) })).max(4).optional(),
   /** Set only by the server, for the labelled sample business (Path B). */
   prepared: str(300).optional(),
   sources: z.array(z.object({ label: str(200), url: str(2000) })).max(6).optional(),
@@ -204,7 +205,7 @@ const money = num(1e9);
 
 /** A requirement or constraint in the scope of work. */
 export const RequirementSchema = z.object({
-  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), confirmed: z.boolean(),
+  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), confirmed: z.boolean(), by: z.literal('ai').optional(),
 });
 /** The confirmed scope: when it was confirmed, and the scope fingerprint (`scopeFingerprint`) it was confirmed for. */
 export const ScopeConfirmationSchema = z.object({ at: iso, scope: str(20_000) });
@@ -259,7 +260,7 @@ export const ProjectSchema = z.object({
   componentIds: z.array(str(64)).max(10), phase: PhaseSchema, step: str(40).optional(), component: str(64).optional(),
   clientConfirmed: iso.optional(), skipped: z.array(str(120)).max(50).optional(),
   problem: str(2000).optional(), problemConfirmed: iso.optional(), solutionsConfirmed: iso.optional(),
-  proposals: z.array(ProposalVersionSchema).max(100).optional(), intro: str(4000).optional(), validDays: z.number().int().min(1).max(365).optional(),
+  proposals: z.array(ProposalVersionSchema).max(100).optional(), intro: str(4000).optional(), aiIntro: str(4000).optional(), validDays: z.number().int().min(1).max(365).optional(),
   archived: iso.optional(), handover: z.object({ to: str(200), at: iso, note: str(2000).optional() }).optional(),
   process: str(4000).optional(), requirements: z.array(RequirementSchema).max(100).optional(), answers: z.record(str(120), str(2000)).optional(),
   designed: ScopeConfirmationSchema.optional(), agreement: AgreementSchema.optional(),

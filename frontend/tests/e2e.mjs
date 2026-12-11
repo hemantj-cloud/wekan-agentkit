@@ -40,7 +40,7 @@ for (const [label, viewport] of VIEWPORTS) {
   check(/Sell AI solutions to your clients/.test(await page.locator('h1').innerText()), label + ': v34 start screen');
   const shot = name => page.screenshot({ path: `${OUT}/${label}-${name}.png` });
   await shot('01-client');
-  await walk(page, { at: '/start', check, label, site: SITE, shot: n => shot('0' + n) });
+  await walk(page, { at: '/start', check, label, site: SITE, tour: true, shot: n => shot('0' + n) });
   check(!(await overflow(page)), label + ': the reveal has no horizontal overflow');
   // Refresh keeps progress (server-side draft). One retry on a network error (seen intermittently from this machine to Vercel).
   await page.reload({ timeout: 45_000 }).catch(e => { if (!/ERR_|Timeout/.test(e.message)) throw e; return page.reload({ timeout: 45_000 }); });
@@ -110,18 +110,6 @@ for (const [label, viewport] of VIEWPORTS) {
   check(errors.length === 0, label + ': empty state has no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await context.close();
   await own.close();
-}
-
-// Path B: the labelled sample business, through to the reveal.
-{
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.goto(BASE + '/');
-  await walk(page, { at: '/start', check, label: 'sample', sample: true, shot: n => page.screenshot({ path: `${OUT}/sample-${n}.png` }) });
-  check(/Start with a real client/.test(await page.locator('main').innerText()), 'sample: the reveal leads to a real client');
-  check(errors.length === 0, 'sample: no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
-  await page.close();
 }
 
 // Signed out, the workspace is not reachable.

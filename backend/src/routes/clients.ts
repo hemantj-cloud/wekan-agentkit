@@ -7,7 +7,7 @@ import {
 import type { Deps } from '../server';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
 import { loadWorkspace, mutate, requireWorkspace, workspaceDto, type WorkspaceRow } from '../services/workspace';
-import { attachSite, getOrCreateDraft, intakeScope, putDraft, restartDraft, saveIntake, startSample } from '../services/onboarding';
+import { attachSite, getOrCreateDraft, intakeScope, putDraft, restartDraft, saveIntake } from '../services/onboarding';
 import { limit } from '../services/rateLimit';
 import { readSite } from '../services/siteReader';
 import { cachedRead } from '../services/siteCache';
@@ -94,7 +94,6 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
     return { draft: await putDraft(db, (await intake(req)).scope, body.draft as never, body.activeMsDelta) };
   });
   app.post('/api/clients/intake/restart', async req => ({ draft: await restartDraft(db, (await intake(req)).scope) }));
-  app.post('/api/clients/intake/sample', async req => ({ draft: await startSample(db, (await intake(req)).scope) }));
   app.post('/api/clients/intake/site-read', async req => {
     const { url } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);

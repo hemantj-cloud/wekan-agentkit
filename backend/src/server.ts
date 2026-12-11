@@ -15,7 +15,7 @@ import { clientRoutes } from './routes/clients';
 import { workRoutes } from './routes/work';
 import { projectRoutes } from './routes/projects';
 import { billingRoutes } from './routes/billing';
-import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding, startSample } from './services/onboarding';
+import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
 import { readSite } from './services/siteReader';
 import { cachedRead } from './services/siteCache';
@@ -27,6 +27,7 @@ import { interpret } from './ai/interpret';
 import { aiRoutes } from './routes/ai';
 import { projectAiRoutes } from './routes/projectAi';
 import { draftAi } from './routes/draftAi';
+import { demoAi } from './routes/demoAi';
 
 export type Deps = {
   db: Db;
@@ -179,11 +180,6 @@ export function buildServer(deps: Deps) {
     return { draft: await restartDraft(db, session) };
   });
 
-  app.post('/api/onboarding/sample', async (req, reply) => {
-    const session = await sessionOf(req, reply);
-    return { draft: await startSample(db, session) };
-  });
-
   app.post('/api/onboarding/site-read', async (req, reply) => {
     const { url } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
@@ -204,6 +200,14 @@ export function buildServer(deps: Deps) {
     const user = session.userId ? await userFor(db, session) : undefined;
     const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
     return draftAi(deps.ai, await getOrCreateDraft(db, session), (req.params as { feature: string }).feature, req.body, { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
+  });
+
+  /** The product experience's AI (typed demo messages, questions about a solution), signed in or not. */
+  app.post('/api/demo/ai/:feature', async (req, reply) => {
+    const session = await sessionOf(req, reply);
+    const user = session.userId ? await userFor(db, session) : undefined;
+    const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
+    return demoAi(deps.ai, (req.params as { feature: string }).feature, req.body, { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
   });
 
   app.post('/api/onboarding/save', async (req, reply) => {

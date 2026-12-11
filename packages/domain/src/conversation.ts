@@ -33,7 +33,7 @@ export type TraceStep = {
 };
 /** `ms` is the measured time the simulation took in the browser. */
 export type Trace = { id: number; request: string; steps: TraceStep[]; value: string; response: string; tokens: { input: number; output: number }; failed?: boolean; ms?: number };
-export type Msg = { id: number; from: 'user' | 'bot'; text: string; widget?: Widget; chips?: Chip[]; spent?: boolean; trace?: Trace };
+export type Msg = { id: number; from: 'user' | 'bot'; /** Set when a model, not the keyword match, read this typed message. */ read?: 'ai'; text: string; widget?: Widget; chips?: Chip[]; spent?: boolean; trace?: Trace };
 /** `themeColor` is the homepage's declared colour, the only source of the simulated app's branding (clientBrand.ts). */
 export type DemoClient = { name: string; host: string; kind: Kind; products?: Product[]; productSource?: string; themeColor?: string; url?: string };
 /** `rules`: the client's rule values (catalogue `ruleBook`); defaults apply when absent. */
@@ -110,6 +110,14 @@ function tokensFor(c: DemoContext, steps: TraceStep[], replies: Reply[]) {
 
 const widgetLabel = (r?: Reply) => !r?.widget ? 'Text reply' : ({ confirm: 'Approval card', done: 'Result card', compare: 'Comparison table', sources: 'Cited sources', table: 'Summary table', draft: 'Draft', checklist: 'Checklist', notice: 'Notice', data: 'Result table', record: 'Record card', chart: 'Bar chart', quote: 'Quote' } as Record<Widget['type'], string>)[r.widget.type];
 
+/** The actions a typed message can lead to in this desk. A model may pick one of these ids; it can't add one. */
+export const typedActions = (templateId: string) => {
+  const d = desks[templateById(templateId)?.id ?? ''];
+  if (!d) return [];
+  const ids = [...new Set([...d.starters, ...d.intents.map(([, a]) => a)])];
+  return ids.map(id => ({ id, label: d.labels[id] ?? id, words: d.intents.filter(([, a]) => a === id).map(([p]) => p.source).join(' ') }));
+};
+
 export type ActOptions = { fail?: boolean };
 
 /** Suggestions the person hasn't already taken. Confirmations, retries and choices stay, since they act on the current state. */
@@ -118,13 +126,15 @@ function unused(chips: Chip[], messages: Msg[]): Chip[] {
   return chips.filter(ch => /^(confirm|cancel|retry|pick):/.test(ch.action) || ch.label === 'Try again' || !said.has(ch.label.trim().toLowerCase()));
 }
 
-export function act(c: DemoContext, state: DemoState, input: { action?: string; text?: string; label?: string }, options: ActOptions = {}): DemoState {
+export function act(c: DemoContext, state: DemoState, input: { action?: string; text?: string; label?: string; understood?: string }, options: ActOptions = {}): DemoState {
   const t0 = performance.now();
   const d = deskOf(c);
   const memory = { ...state.memory };
   const said = (input.label ?? input.text ?? '').trim();
   const messages: Msg[] = state.messages.map(msg => ({ ...msg, chips: undefined, spent: true }));
-  if (said) messages.push({ id: ++sequence, from: 'user', text: said });
+  // `understood` is a model's reading of the typed text: one of this desk's actions, or "none".
+  const understood = input.understood === 'none' || typedActions(c.t.id).some(a => a.id === input.understood) ? input.understood : undefined;
+  if (said) messages.push({ id: ++sequence, from: 'user', text: said, ...(understood ? { read: 'ai' as const } : {}) });
   let [action, arg = ''] = (input.action ?? '').split(/:(.*)/s);
   const suggest = (m: Memory) => d.next?.(m, { has: cap => has(c, cap) }).map(a => ({ action: a, label: d.labels[a] ?? a })) ?? startersFor(c);
   if (!action && input.text) {
@@ -133,7 +143,7 @@ export function act(c: DemoContext, state: DemoState, input: { action?: string; 
     const waiting = Object.keys(memory).filter(k => k.startsWith('pending:'));
     if (waiting.length === 1 && /^(yes|yep|yeah|approve|approved|confirm|go ahead|do it|ok|okay|sure|please do|sounds good)(,? please)?[\s.!]*$/i.test(text)) [action, arg] = ['confirm', waiting[0].slice(8)];
     else if (waiting.length === 1 && /^(no|nope|reject|not now|never ?mind|hold off|don[’']?t)(,? thanks)?[\s.!]*$/i.test(text)) [action, arg] = ['cancel', waiting[0].slice(8)];
-    else[action, arg] = (intentFor(c.t.id, text) ?? '').split(/:(.*)/s).concat('').slice(0, 2) as [string, string];
+    else[action, arg] = (understood === 'none' ? '' : understood ?? intentFor(c.t.id, text) ?? '').split(/:(.*)/s).concat('').slice(0, 2) as [string, string];
   }
   const steps: TraceStep[] = [];
   let value = '';

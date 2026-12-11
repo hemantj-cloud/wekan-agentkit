@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { blankDraft, blankClient, type Client, type Draft, type SiteFinding, type SiteRead } from '@agentkit/domain';
 
 /* M41 A1: a finding the model wrote (`by: 'ai'`) says so next to its source; a rule-based one doesn't; an edit drops the label. API mocked. */
-const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), startSample: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
+const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
 vi.mock('../../api/onboarding', () => ({ onboardingApi: api, ...api }));
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ me: { user: null, workspace: null, openDraft: null }, loading: false, refresh: vi.fn(), signIn: vi.fn(), logout: vi.fn() }) }));
 vi.mock('../WorkspaceContext', () => ({ useWorkspace: () => ({ accept: vi.fn(), flush: vi.fn(async () => {}) }) }));
@@ -15,7 +15,7 @@ const { OnboardingRoute } = await import('../OnboardingRoute');
 const { StatusProvider } = await import('../status');
 const { Discover } = await import('../../v34/Discover');
 
-const LABEL = 'Summarised by AI from the homepage';
+const LABEL = 'Summarised by AI from the website';
 const ai: SiteFinding = { title: 'What Acme Dental does', text: 'Family dental care in two clinics.', quote: 'Family dental care in two clinics', icon: 'business', source: 'Homepage', by: 'ai' };
 const ai2: SiteFinding = { title: 'Bookings', text: 'Patients book by phone.', quote: 'Call us to book', icon: 'booking', source: 'Homepage', by: 'ai' };
 const rule: SiteFinding = { title: 'Online booking', text: '“Book your visit online”', icon: 'booking', source: 'Homepage', url: 'https://acme.example/' };
@@ -43,7 +43,7 @@ const editor = async () => { fireEvent.click(await screen.findByRole('button', {
 describe('onboarding: what we found', () => {
   test('AI findings carry the AI label, on the summary and next to their source in the editor', async () => {
     onboarding([ai, ai2]);
-    expect(await screen.findByText(/Read live from acme\.example · summarised by AI from the homepage/)).toBeTruthy();
+    expect(await screen.findByText(/Read live from acme\.example · summarised by AI from the website/)).toBeTruthy();
     const ed = await editor();
     expect(ed.getAllByText(`Homepage · ${LABEL} · shown`)).toHaveLength(2);
   });

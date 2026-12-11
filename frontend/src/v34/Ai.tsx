@@ -4,18 +4,18 @@ import type { DraftAi, DraftAiAnswer, DraftAiFeature } from '../api/drafts';
 import { getAiMode, projectAi, type AiAnswer, type AiFeature, type AiModeDTO, type AiPayloads } from '../api/ai';
 
 /** The task id behind each project feature (backend `ai/tasks.ts`), to read `GET /api/ai/mode`. */
-const taskOf: Record<AiFeature, string> = { ranking: 'ranking', requirements: 'requirements', configuration: 'configuration', 'scope-wording': 'scope-wording', intro: 'brief-intro', revision: 'revision-analysis' };
+const taskOf: Record<AiFeature | 'chat-intent' | 'advice', string> = { 'chat-intent': 'chat-intent', advice: 'advice', ranking: 'ranking', requirements: 'requirements', configuration: 'configuration', 'scope-wording': 'scope-wording', intro: 'brief-intro', revision: 'revision-analysis' };
 
 let modeOnce: Promise<AiModeDTO> | undefined;
 /** For tests: forget the cached mode and answers. */
 export const resetAi = () => { modeOnce = undefined; answers.clear(); };
 
 /** Whether a project AI feature is on (AI_MODE=full and a model configured). Off until the server says otherwise. */
-export function useAiFeature(feature: AiFeature | DraftAiFeature) {
+export function useAiFeature(feature: AiFeature | DraftAiFeature | 'chat-intent' | 'advice') {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;
-    (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => { if (live) setOn(m.tasks.includes(taskOf[feature as AiFeature])); });
+    (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => { if (live) setOn(m.tasks.includes(taskOf[feature as keyof typeof taskOf])); });
     return () => { live = false; };
   }, [feature]);
   return on;

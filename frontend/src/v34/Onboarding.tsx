@@ -30,8 +30,6 @@ type Props = {
   draft: Draft; agency: Agency; stage: DraftStage; setDraft: (fn: (d: Draft) => Draft) => void; go: Go; save: (details: SaveDetails) => Promise<void>;
   /** Reads the homepage on the server (onboarding or the workspace intake endpoint). */
   readSite: (website: string, signal?: AbortSignal) => Promise<SiteRead>;
-  /** Starts the labelled sample business on the server (Path B). */
-  startSample: () => Promise<Draft>;
   /** Replaces the local draft with the server's (after the sample starts). */
   replace: (d: Draft) => void;
   account?: SaveAccount;
@@ -60,7 +58,7 @@ function useElapsedTime(flush: (ms: number) => void, stage: DraftStage) {
 const capsOf = (d: Draft, t: Template) => d.caps[t.id] ?? capabilitiesFor(t, d.client);
 const findingsOf = (c: Client) => c.findings ?? findingsFor(baseFacts(c));
 
-export function Onboarding({ draft, stage, setDraft, go, save, readSite, startSample, replace, account, ai, variant = 'onboarding' }: Props) {
+export function Onboarding({ draft, stage, setDraft, go, save, readSite, replace, account, ai, variant = 'onboarding' }: Props) {
   const heading = useRef<HTMLDivElement>(null);
   const update: Update = patch => setDraft(d => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch), updatedAt: new Date().toISOString() }));
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
@@ -89,7 +87,7 @@ export function Onboarding({ draft, stage, setDraft, go, save, readSite, startSa
             <span className="dot" aria-hidden="true">{i < current ? <Check size={10}/> : null}</span>{s.label}</li>)}</ol></nav>
       </div>
     </TopbarSlot>}
-    {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant} sample={async () => { replace(await startSample()); go('reading'); }}/>}
+    {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant}/>}
     {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
     {stage === 'extra' && <UnderstandingStep draft={draft} updateClient={updateClient} next={step('opportunities')} rewrite={website => { update(d => ({ client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
     {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
@@ -99,16 +97,17 @@ export function Onboarding({ draft, stage, setDraft, go, save, readSite, startSa
 
 /* ---------- Introduction ---------- */
 
-function IntroStep({ draft, update, go, variant, sample }: { draft: Draft; update: Update; go: Go; variant: 'onboarding' | 'workspace'; sample: () => Promise<void> }) {
+function IntroStep({ draft, update, go, variant }: { draft: Draft; update: Update; go: Go; variant: 'onboarding' | 'workspace' }) {
   const [website, setWebsite] = useState(draft.client.website);
   const [settled, setSettled] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
-  function persist(w: string, sample: boolean) {
+  function persist(w: string) {
     update(d => {
-      const same = hostOf(w) === hostOf(d.client.website) && Boolean(d.client.sample) === sample;
+      // A stored draft of the removed sample business is replaced as soon as a website is typed.
+      const same = hostOf(w) === hostOf(d.client.website) && !d.client.sample;
       return same ? { client: { ...d.client, website: w } }
-        : { client: { ...blankClient(), website: w, sample, createdAt: d.client.createdAt }, templateId: '', qStep: 0, estimates: {}, caps: {}, progress: {}, problems: {}, assembled: false, firstValueMs: undefined, firstRunMs: undefined, selected: undefined, playground: undefined, economicsSeen: undefined };
+        : { client: { ...blankClient(), website: w, createdAt: d.client.createdAt }, templateId: '', qStep: 0, estimates: {}, caps: {}, progress: {}, problems: {}, assembled: false, firstValueMs: undefined, firstRunMs: undefined, selected: undefined, playground: undefined, economicsSeen: undefined };
     });
   }
   function submit(e: FormEvent) {
@@ -118,11 +117,6 @@ function IntroStep({ draft, update, go, variant, sample }: { draft: Draft; updat
     if (!hostOf(website)) return setError('That website doesn’t look right. Try something like clientname.com.');
     busy.current = true;
     go('reading');
-  }
-  function trySample() {
-    if (busy.current) return;
-    busy.current = true;
-    sample().catch(() => { busy.current = false; setError('The sample business couldn’t be opened. Try again.'); });
   }
   return <section className="st-intro">
     <div className="entry-bg" aria-hidden="true"/>
@@ -134,12 +128,11 @@ function IntroStep({ draft, update, go, variant, sample }: { draft: Draft; updat
       <form className="st-form" onSubmit={submit} onFocusCapture={() => setSettled(true)} onPointerDown={() => setSettled(true)} noValidate>
         <label className="st-input"><span className="sr-only">Enter your client’s website</span><Globe size={18} aria-hidden="true"/>
           <input value={website} maxLength={300} inputMode="url" autoComplete="off" placeholder="Enter your client’s website" aria-invalid={Boolean(error)} aria-describedby={error ? 'st-err' : undefined}
-            onChange={e => { setWebsite(e.target.value); setError(''); persist(e.target.value, false); }}/></label>
+            onChange={e => { setWebsite(e.target.value); setError(''); persist(e.target.value); }}/></label>
         {error && <p className="field-error" id="st-err" role="alert">{error}</p>}
         <button className="btn-primary st-cta">Find opportunities <ArrowRight size={19}/></button>
       </form>
       {variant === 'onboarding' && <p className="st-assure">No AI expertise or sign-up required to explore.</p>}
-      <button type="button" className="st-sample" onClick={trySample}>No client in mind? <span>Try a sample business.</span></button>
     </div>
   </section>;
 }
@@ -233,7 +226,7 @@ function UnderstandingStep({ draft, updateClient, next, rewrite }: { draft: Draf
     <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span>{note && <span className="st-stamp">{note}{added ? ' · including what you added' : ''}</span>}</div>
     <h1>{read ? <>Here’s what we learned about {c.name}.</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
     <div className="st-findings-composition">{shown.length > 0 ? <TypedFindings findings={shown} memory={'onb:' + hostOf(c.website)}/>
-      : <p className="st-empty">{read ? `The homepage didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the opportunities.</p>}
+      : <p className="st-empty">{read ? `The website didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the opportunities.</p>}
     {shown.length > 0 && <Researcher/>}</div>
     <div className="st-know-foot" style={{ ['--i' as string]: shown.length }}>
       <button type="button" className="st-edit" onClick={() => setEditing(true)}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>

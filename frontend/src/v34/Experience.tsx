@@ -18,6 +18,9 @@ import { sceneFor, storyFor, valueFor, type Story, type Value, type Visual } fro
 import { reduceMotion } from './ui';
 import { brandFor, brandStyle } from '@agentkit/domain';
 import { ConfirmInline, ConfirmModal, DoneCard } from './Widgets';
+import { demoAi } from '../api/ai';
+import { useAiFeature } from './Ai';
+import { usePaced } from './pace';
 
 /**
  * Three environments around one persistent sandbox: the context, the product itself, then the outcome and the comparison.
@@ -113,7 +116,22 @@ function ExperienceInner({ onClose, t, client, clientName, caps, saved, onSave, 
     setData(next);
     if (added.some(tr => !tr.failed)) onRun?.();
   }
-  const opts = (fail: boolean) => ({ fail });
+  // A typed message is read by the model when that's on (D32); the app's engine still writes every reply.
+  const aiChat = useAiFeature('chat-intent');
+  const [waiting, setWaiting] = useState<string>();
+  const turn = useRef(0);
+  useEffect(() => () => { turn.current++; }, []);
+  async function send(input: { action?: string; text?: string; label?: string }) {
+    const say = (understood?: string) => apply((d, fail) => ({ ...d, chat: act(ctx, d.chat, { ...input, understood }, { fail }) }));
+    if (waiting) return;
+    if (!aiChat || !input.text) { say(); return; }
+    const mine = ++turn.current;
+    setTour(null); setWaiting(input.text);
+    const understood = await demoAi<{ action: string }>('chat', { templateId: t.id, message: input.text.slice(0, 300) })
+      .then(r => r.source === 'model' ? r.action : undefined, () => undefined);
+    if (mine !== turn.current) return;
+    setWaiting(undefined); say(understood);
+  }
 
   const chatSteps = useMemo(() => guideFor(ctx), [ctx]);
   const steps: { label: string; caption: string }[] = chatSteps;
@@ -152,10 +170,10 @@ function ExperienceInner({ onClose, t, client, clientName, caps, saved, onSave, 
   }, [outcome?.key]);
 
   const begin = () => setStage('try');
-  function restart() { setTour(null); setTech(false); setFailNext(false); setData(fresh(x, assistant)); setStage('try'); }
+  function restart() { turn.current++; setWaiting(undefined); setTour(null); setTech(false); setFailNext(false); setData(fresh(x, assistant)); setStage('try'); }
   function playTour() {
     if (tour && !tour.playing) { setTour({ ...tour, playing: true }); setStage('try'); return; }
-    setFailNext(false); setData(fresh(x, assistant)); setStage('try'); setTour({ playing: true, step: 0 });
+    turn.current++; setWaiting(undefined); setFailNext(false); setData(fresh(x, assistant)); setStage('try'); setTour({ playing: true, step: 0 });
   }
   function toOutcome() {
     setTour(null); setTech(false);
@@ -191,7 +209,7 @@ function ExperienceInner({ onClose, t, client, clientName, caps, saved, onSave, 
         <div className="xp-stage">
           <div className="xp-app-slot" onPointerDownCapture={e => { if (tour && !inTools(e.target)) setTour(null); }} onKeyDownCapture={e => { if (tour && !inTools(e.target)) setTour(null); }} ref={el => { if (el) el.toggleAttribute('inert', stage !== 'try'); }} aria-hidden={stage !== 'try'}>
             <AppWindow ref={appRef} t={t} client={client} clientName={clientName} caps={caps} tools={stage === 'try' ? tools : undefined}>
-              <ChatStage ctx={ctx} d={data} run={input => apply((d, fail) => ({ ...d, chat: act(ctx, d.chat, input, { fail }) }))}/>
+              <ChatStage ctx={ctx} d={data} run={send} waiting={waiting}/>
             </AppWindow>
           </div>
           {tour && stage === 'try' && steps.length > 0 && <p className="xp-caption" role="status"><span>{Math.min(steps.length, tour.step + 1)} / {steps.length}</span>{steps[Math.max(0, Math.min(steps.length, tour.step) - 1)]?.caption ?? steps[0].caption}</p>}
@@ -222,7 +240,7 @@ function ExperienceInner({ onClose, t, client, clientName, caps, saved, onSave, 
         </div>
         {stage === 'try' && <footer className="xp-foot">
           {stage === 'try' && <>
-            <span className="xp-sandbox-note">Simulation · supported scenarios, no live AI or external actions</span>
+            <span className="xp-sandbox-note">{aiChat ? 'Simulation · AI reads what you type; replies and data are scripted samples, no external actions' : 'Simulation · supported scenarios, no live AI or external actions'}</span>
             {tour && <span className="xp-tour-status">{tour.playing ? 'Walkthrough' : 'Paused'} · {Math.min(steps.length, tour.step + 1)} / {steps.length}</span>}
             <div className={'xp-next' + (outcome ? ' ready' : '') + (cheer ? ' cheer' : '')} aria-live="polite">
               {!outcome && scenario.finish[0] && !tour && <span className="xp-scenario">Goal: {scenario.finish[0].label}</span>}
@@ -360,25 +378,27 @@ function sceneArtFor(t: Template, _caps: string[], client: DemoClient, frameName
 type ChatData = Extract<PlaygroundData, { kind: 'chat' }>;
 type Run = (input: { action?: string; text?: string; label?: string }) => void;
 
-function ChatStage({ ctx, d, run, preview }: { ctx: DemoContext; d: ChatData; run: Run; preview?: 'start' | 'end' }) {
+function ChatStage({ ctx, d, run, preview, waiting }: { ctx: DemoContext; d: ChatData; run: Run; preview?: 'start' | 'end'; waiting?: string }) {
   const msgs = d.chat.messages;
+  const { visible, typing, step } = usePaced(msgs, Boolean(preview));
+  const busy = typing || Boolean(waiting);
   const log = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
-  const count = useRef(msgs.length);
+  const count = useRef(visible.length);
   // New messages scroll into view; on opening, a conversation that hasn't started stays at its beginning.
   useEffect(() => {
     const el = log.current;
-    const grew = msgs.length > count.current;
-    count.current = msgs.length;
+    const grew = visible.length > count.current;
+    count.current = visible.length;
     if (!el || preview === 'start' || (!grew && !msgs.some(m => m.from === 'user'))) return;
     el.scrollTo({ top: el.scrollHeight, behavior: reduceMotion() || preview || !grew ? 'auto' : 'smooth' });
-  }, [msgs.length]);
+  }, [visible.length, busy]);
   const copy = deskCopy(ctx.t);
-  const started = msgs.some(m => m.from === 'user');
-  const last = msgs.at(-1);
+  const started = Boolean(waiting) || msgs.some(m => m.from === 'user');
+  const last = visible.at(-1);
   const confirm = !preview && last?.from === 'bot' && !last.spent && last.widget?.type === 'confirm' ? last.widget : undefined;
   const starters = msgs[0]?.chips ?? [];
-  function submit(e: FormEvent) { e.preventDefault(); if (!text.trim()) return; run({ text: text.trim() }); setText(''); }
+  function submit(e: FormEvent) { e.preventDefault(); if (!text.trim() || busy) return; run({ text: text.trim() }); setText(''); }
   const send = (c: Chip) => run({ action: c.action, label: c.label });
   return <div className={'cs' + (preview ? ' preview' : '')}>
     <header className="cs-head">
@@ -389,12 +409,14 @@ function ChatStage({ ctx, d, run, preview }: { ctx: DemoContext; d: ChatData; ru
     <div className="cs-main">
       <div className="cs-col">
         <div className="cs-log" ref={log} role="log" aria-live="polite" aria-label="Conversation">
-          {msgs.map((m, i) => <ChatItem key={m.id} m={m} run={run} last={m === last} showChips={!(m === msgs[0] && (!started))} chosen={msgs.slice(i + 1).find(u => u.from === 'user')?.text}/>)}
+          {visible.map((m, i) => <ChatItem key={m.id} m={m} run={run} last={m === last && !busy} showChips={!(m === msgs[0] && (!started))} chosen={visible.slice(i + 1).find(u => u.from === 'user')?.text}/>)}
+          {waiting && <div className="cs-user"><p>{waiting}</p></div>}
+          {busy && <div className="cs-bot cs-wait"><div className="typing" aria-label="Assistant is typing"><span/><span/><span/></div>{step && <small>{step}</small>}</div>}
           {!started && starters.length > 0 && <div className="cs-starters">{starters.map((c, i) => { const Icon = starterIcon(c.label); return <button key={c.action} type="button" style={{ ['--i' as string]: i }} onClick={() => send(c)}><Icon size={15} aria-hidden="true"/><span>{c.label}</span><ArrowRight size={15} aria-hidden="true"/></button>; })}</div>}
         </div>
         <form className="cs-composer" onSubmit={submit}>
           <input value={text} onChange={e => setText(e.target.value)} placeholder={copy.placeholder || 'Ask a question'} aria-label="Type a message"/>
-          <button aria-label="Send message" disabled={!text.trim()}><ArrowUp size={16}/></button>
+          <button aria-label="Send message" disabled={!text.trim() || busy}><ArrowUp size={16}/></button>
         </form>
       </div>
     </div>
@@ -403,7 +425,7 @@ function ChatStage({ ctx, d, run, preview }: { ctx: DemoContext; d: ChatData; ru
 }
 
 function ChatItem({ m, run, last, showChips, chosen }: { m: Msg; run: Run; last: boolean; showChips: boolean; chosen?: string }) {
-  if (m.from === 'user') return <div className="cs-user"><p>{m.text}</p></div>;
+  if (m.from === 'user') return <div className="cs-user"><p>{m.text}</p>{m.read === 'ai' && <small>Read by AI · reply from the demo’s rules</small>}</div>;
   return <div className="cs-bot">
     {m.text && <p>{m.text}</p>}
     {m.widget && <StageWidget w={m.widget} spent={Boolean(m.spent)} chosen={chosen} run={c => run({ action: c.action, label: c.label })}/>}

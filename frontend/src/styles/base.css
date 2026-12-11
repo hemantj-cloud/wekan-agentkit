@@ -104,3 +104,11 @@ button, input, textarea, select { font-family: inherit; }
 
 /* M50: every demo chat says its records are made up, where they are read. */
 .chat-sample { flex: none; margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; text-align: center; }
+
+/* M51: model-written text says so. */
+.ai-by { display: block; color: var(--muted); font-size: 12.5px; }
+
+/* Paced chat and AI waits. */
+.cs-wait { display: flex; align-items: center; gap: 10px; }
+.cs-wait small, .cs-user small { color: var(--muted); font-size: 12.5px; }
+.cs-user small { display: block; text-align: right; }

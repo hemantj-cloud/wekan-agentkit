@@ -18,3 +18,7 @@ export type AiPayloads = {
 /** Runs one project AI feature on the server (inputs come from the stored project). Nothing is saved. */
 export const projectAi = <F extends AiFeature>(projectId: string, feature: F, body: unknown = {}, signal?: AbortSignal) =>
   api<AiAnswer<AiPayloads[F]>>('/projects/' + projectId + '/ai/' + feature, { method: 'POST', body, signal });
+
+/** AI inside the product experience. A slow or failed answer falls back to the app's rules after 8 seconds. */
+export const demoAi = <T>(feature: 'chat' | 'ask', body: unknown) =>
+  api<{ source: 'model' | 'fallback' } & T>('/demo/ai/' + feature, { method: 'POST', body, signal: AbortSignal.timeout(8000) });

@@ -117,37 +117,13 @@ describe('save', () => {
   });
 });
 
-describe('sample business (Path B)', () => {
-  test('the server sets the labelled sample; it can’t be forged and is never saved', async () => {
-    const { cookie, user } = await signedInCookie(ctx.db, 'sample@test.dev');
-    await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } });
-    // A client can't mark its own draft as the sample.
+describe('no sample business', () => {
+  test('there is no way to start one, and a draft can’t mark itself as one', async () => {
+    const { cookie } = await signedInCookie(ctx.db, 'sample@test.dev');
     const blank = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/onboarding/sample', headers: { ...H, cookie } })).statusCode).toBe(404);
     const forged = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...blank, client: { ...blank.client, website: 'acme.com', sample: true } } } });
     expect(forged.json().draft.client.sample).toBeUndefined();
-
-    const started = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/sample', headers: { ...H, cookie } })).json().draft;
-    expect(started.client).toMatchObject({ name: 'Sample business', website: 'sample-business.example', sample: true });
-    expect(started.client.site.prepared).toMatch(/Illustrative sample business/);
-    // A site read can't replace the prepared summary.
-    await ctx.app.inject({ method: 'POST', url: '/api/onboarding/site-read', headers: { ...H, cookie }, payload: { url: 'sample-business.example' } });
-    const d = (await ctx.app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie } })).json().draft;
-    expect(d.client.site.prepared).toBeTruthy();
-    expect((await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...d, templateId: 'operations-desk', stage: 'save' } } })).statusCode).toBe(200);
-
-    const saved = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/save', headers: { ...H, cookie }, payload: { agencyName: 'Sample Studio' } })).json();
-    expect(saved.redirect).toBe('/projects/new?first');
-    expect(saved.clientId).toBeNull();
-    const [ws] = await ctx.db.select().from(workspaces).where(eq(workspaces.ownerUserId, user.id));
-    expect(ws.name).toBe('Sample Studio');
-    expect(await ctx.db.select().from(clients).where(eq(clients.workspaceId, ws.id))).toHaveLength(0);
-    expect(await ctx.db.select().from(work).where(eq(work.workspaceId, ws.id))).toHaveLength(0);
-    expect(await ctx.db.select().from(projects).where(eq(projects.workspaceId, ws.id))).toHaveLength(0);
-    // Changing the website leaves the sample.
-    const again = (await ctx.app.inject({ method: 'POST', url: '/api/onboarding/sample', headers: { ...H, cookie } })).json().draft;
-    const real = await ctx.app.inject({ method: 'PUT', url: '/api/onboarding', headers: { ...H, cookie }, payload: { draft: { ...again, stage: 'client', client: { ...again.client, website: 'acme.com' } } } });
-    expect(real.json().draft.client.sample).toBeUndefined();
-    expect(real.json().draft.client.site).toBeUndefined();
   });
 
   test('an old tab on a v18 stage is mapped forward', async () => {

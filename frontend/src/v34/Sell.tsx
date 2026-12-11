@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, CircleAlert, Clapperboard, Copy, Download, ExternalLink, FileText, Link2, MonitorPlay, PauseCircle, PenLine, PlayCircle, Plus, Table2, Trash2, XCircle,
 } from 'lucide-react';
-import { enabledCapabilities, templateById } from '@agentkit/domain';
+import { AI_WRITTEN, enabledCapabilities, templateById } from '@agentkit/domain';
 import { downloadBlob, fileSlug, pdfFromMarkdown } from '@agentkit/domain';
 import { shareLink } from './Demo';
 import { Earnings } from './Earnings';
@@ -81,7 +81,7 @@ function Economics({ state, p, client, works, edit, editP, changeWork, go }: P) 
       <div><small>Your running cost</small><strong>{usd(cost.monthly)}<em>/mo</em></strong><span className="tag variable">Variable · estimate on usage</span></div>
       <div><small>You keep monthly</small><strong className={totals.monthly - cost.monthly < 0 ? 'neg' : ''}>{usd(totals.monthly - cost.monthly)}</strong><span className="tag estimate">Estimate</span></div>
     </div>}
-    {custom.length > 0 && <p className="notice"><CircleAlert size={15}/> {custom.length} custom requirement{custom.length === 1 ? '' : 's'} not priced: {custom.map(r => '“' + r.text + '”').join(', ')}. <span className="tag pending">Quote pending</span> Add the figure under one-time extras once a developer has quoted it.</p>}
+    {custom.length > 0 && <p className="notice"><CircleAlert size={15}/> {custom.length} custom requirement{custom.length === 1 ? '' : 's'} not priced: {custom.map(r => '“' + r.text + '”' + (r.by === 'ai' ? ' (' + AI_WRITTEN.replace('W', 'w') + ')' : '')).join(', ')}. <span className="tag pending">Quote pending</span> Add the figure under one-time extras once a developer has quoted it.</p>}
     {flash && <p className="change-flash" role="status"><Check size={15}/> {flash}</p>}
     {works.length > 1 && <Segmented label="Solution" value={w.id} onChange={setFocus} options={works.map(y => ({ value: y.id, label: nameOf(y) }))}/>}
     <Earnings key={w.id} t={t} caps={w.config.capabilities} estimate={w.estimate} clientName={client.name} recommended={builderFor(state.agency)} full
@@ -215,7 +215,7 @@ function ProposalStep(x: P) {
           <a className="btn-ghost sm" href={l.url} target="_blank" rel="noreferrer" aria-label={'Open ' + (links.length > 1 ? l.name : 'the interactive experience')}><ExternalLink size={14}/> Open{links.length > 1 ? ' ' + l.name : ''}</a>
           <button type="button" className="btn-ghost sm" aria-label={'Copy link' + (links.length > 1 ? ' to ' + l.name : '')} onClick={() => copy(l.url, 'Link')}><Link2 size={14}/> Copy link</button></span>)}</div></li>
       <li><span className="res28-ico" aria-hidden="true"><FileText size={18}/></span><div className="grow"><strong>{resourceLabel.brief}</strong>{tag('brief')}
-        <small>Scope, requirements, limitations and investment · PDF, or copy as Markdown</small></div>
+        <small>Scope, requirements, limitations and investment · PDF, or copy as Markdown{shown.brief.includes(AI_WRITTEN) ? ' · includes text written by AI' : ''}</small></div>
         <div className="res28-acts">
           <button type="button" className="btn-ghost sm" onClick={() => { if (!openBlob(pdfFromMarkdown(shown.brief))) setFlash('The new tab was blocked. Use Download PDF instead.'); }}><ExternalLink size={14}/> Read PDF</button>
           <button type="button" className="btn-ghost sm" onClick={() => downloadBlob(file + '.pdf', pdfFromMarkdown(shown.brief))}><Download size={14}/> Download PDF</button>
@@ -395,7 +395,7 @@ function IntroSuggestion({ x, current, version, scope }: { x: P; current: string
   if (!text || text === current.trim() || dismissed.has(text)) return null;
   return <AiSuggestions title="An opening paragraph for the brief" note="No prices or numbers: the brief adds those itself. The client sees it only after you accept and share.">
     <AiItem label="the suggested opening paragraph" acceptLabel="Use in the brief" detail={<>Now: {current}</>}
-      onAccept={() => edit(s => { const pr = s.projects?.find(y => y.id === p.id); if (!pr || latestProposal(pr)?.sharedAt) return; pr.intro = text; generateProposal(s, pr); })}
+      onAccept={() => edit(s => { const pr = s.projects?.find(y => y.id === p.id); if (!pr || latestProposal(pr)?.sharedAt) return; pr.intro = text; pr.aiIntro = text; generateProposal(s, pr); })}
       onDismiss={() => dismissed.add(text)}>{text}</AiItem>
   </AiSuggestions>;
 }

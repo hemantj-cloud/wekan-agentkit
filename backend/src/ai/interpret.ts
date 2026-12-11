@@ -9,5 +9,5 @@ import { findingsTask } from './tasks';
 export async function interpret(ai: Ai | undefined, site: SiteRead, name: string, ctx: AiContext): Promise<SiteRead> {
   if (!ai || site.status !== 'read') return site;
   const r = await ai.run(findingsTask, { name, site }, ctx);
-  return r.source === 'model' && r.output.length ? { ...site, findings: r.output.map(f => ({ ...f, url: site.url })) } : site;
+  return r.source === 'model' && r.output.length ? { ...site, findings: r.output.map(f => ({ ...f, url: f.url ?? site.url })) } : site;
 }

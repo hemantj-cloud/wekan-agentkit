@@ -85,6 +85,9 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M47 | [Existing records on retired template ids](M47-template-data-mapping.md) | Legacy id map, backfill (`--dry-run`, `--prod`), shared proposals untouched; closes TD-T6 | Done (PR #7; production backfill 2026-12-09) |
 | M48 | [Walkthroughs, verification, docs and release](M48-kit-verification-and-release.md) | Re-recorded walkthroughs, tests, e2e, axe, keyboard, docs, release | Done (PR #7 merged as `017bcd7`, deployed 2026-12-09; docs PR #8) |
 | M50 | [Sample data that can't be mistaken for real data](M50-sample-data-cleanup.md) | Placeholder names in the demo desks and walkthroughs, sample notices in chat, production data check (billing and proposals out of scope) | In progress: on branch `m50-sample-data`, not deployed |
+| M51 | [Text written by the model says so](M51-ai-labels.md) | AI labels on accepted requirements, wording and the proposal opening | Done |
+| M52 | [AI in the product experience](M52-ai-demo-chat.md) | Typed demo messages read by the model, questions answered, paced chat | Done (AI parts need `AI_MODE=full`) |
+| M53 | [Better findings from the website](M53-website-pages.md) | A few more pages read for the AI findings; sample business removed (see M50) | Done |
 
 **Void (history only, do not use):** the seven v18/v34 templates, `docs/phase3/Agency_Templates.pdf`, [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) and M27–M30 ([M27](M27-template-foundations.md), [M28](M28-collections-and-self-service.md), [M29](M29-template-extensions.md), [M30](M30-documents-and-sales.md)). M31 was superseded by M32 and M37.
 

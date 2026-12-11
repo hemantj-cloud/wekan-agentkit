@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { demoAi } from '../api/ai';
+import { useAiFeature } from './Ai';
 import { ArrowRight, ArrowUp, Bot, Check, ChevronDown, Database, Eye, Info, Pencil, Server, User } from 'lucide-react';
-import { buildHours, defaultCapabilities, defaultValue, enabledCapabilities, framingFor, requiredIntegrations, templateById, templates, type Template } from '@agentkit/domain';
+import { buildHours, defaultCapabilities, defaultValue, enabledCapabilities, framingFor, requiredIntegrations, templateById, templates, type Template, AI_WRITTEN } from '@agentkit/domain';
 import { advise, type AdvisorReply } from '@agentkit/domain';
 import { startersFor } from '@agentkit/domain';
 import { SolutionDiagram, type View } from './Diagram';
@@ -163,7 +165,8 @@ export function Understand({ client, t, caps, toggleCap, opened, onOpen, only }:
 }
 
 export function Ask({ client, t, caps, toggleCap, alternatives, value, onAsked, onAlternative, onEconomics }: { client: Client; t: Template; caps: string[]; toggleCap: (id: string, on: boolean) => void; alternatives: Match[]; value: string; onAsked: () => void; onAlternative?: (id: string) => void; onEconomics?: () => void }) {
-  const [log, setLog] = useState<{ q: string; r: AdvisorReply }[]>([]);
+  const [log, setLog] = useState<{ q: string; r: AdvisorReply; ai?: boolean; wait?: boolean }[]>([]);
+  const aiOn = useAiFeature('advice');
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const questions = suggestedQuestionsFor(enabledCapabilities(t, caps).map(c => c.id));
@@ -172,16 +175,23 @@ export function Ask({ client, t, caps, toggleCap, alternatives, value, onAsked, 
     const question = q.trim();
     if (!question) return;
     const r = advise({ t, caps, clientName: client.name, alternatives, value }, question);
-    setLog(l => [...l, { q: question, r }]);
+    const entry = { q: question, r, wait: aiOn };
+    setLog(l => [...l, entry]);
     setText('');
     onAsked();
+    if (!aiOn) return;
+    // The model words the answer from the specification; changes, figures and links stay the rules' (D19).
+    const done = (answer?: string) => setLog(l => l.map(x => x === entry ? { q: question, r: answer ? { ...r, text: answer } : r, ai: Boolean(answer) } : x));
+    demoAi<{ answer: string }>('ask', { templateId: t.id, caps, question, answer: r.text, points: r.points ?? [] })
+      .then(a => done(a.source === 'model' ? a.answer : undefined), () => done());
   }
   const submit = (e: FormEvent) => { e.preventDefault(); ask(text); };
   return <div className="ask">
     {log.length > 0 && <div className="ask-log" aria-live="polite">
       {log.map((x, i) => <div key={i} className="ask-turn">
         <p className="ask-q">{x.q}</p>
-        <div className="ask-a"><p>{x.r.text}</p>
+        {x.wait ? <div className="typing" aria-label="Writing an answer"><span/><span/><span/></div> : <div className="ask-a"><p>{x.r.text}</p>
+          {x.ai && <small className="ai-by">{AI_WRITTEN}</small>}
           {x.r.points && <ul className="plain">{x.r.points.map(p => <li key={p}>{p}</li>)}</ul>}
           {x.r.apply && (() => { const a = x.r.apply!; const applied = enabledCapabilities(t, caps).some(c => c.id === a.capability) === a.on; return <div className="chip-row">
             {applied ? <><span className="applied"><Check size={13}/> Applied</span><button type="button" className="chip" onClick={() => toggleCap(a.capability, !a.on)}>Undo</button></>
@@ -190,7 +200,7 @@ export function Ask({ client, t, caps, toggleCap, alternatives, value, onAsked, 
           {x.r.actions && x.r.actions.length > 0 && <div className="chip-row">{x.r.actions.map(a => { const on = enabledCapabilities(t, caps).some(c => c.id === a.capability); const applied = a.on === on; return <button key={a.capability} type="button" className="chip" disabled={applied} onClick={() => toggleCap(a.capability, a.on)}>{applied ? <><Check size={13}/> Applied</> : a.label}</button>; })}</div>}
           {x.r.link === 'alternative' && x.r.alternative && onAlternative && <button type="button" className="btn-link" onClick={() => onAlternative(x.r.alternative!)}>Look at {templateById(x.r.alternative)?.name} <ArrowRight size={14}/></button>}
           {x.r.link === 'economics' && onEconomics && <button type="button" className="btn-link" onClick={onEconomics}>Open the economics <ArrowRight size={14}/></button>}
-        </div>
+        </div>}
       </div>)}
       <div ref={end}/>
     </div>}
@@ -199,7 +209,7 @@ export function Ask({ client, t, caps, toggleCap, alternatives, value, onAsked, 
       <input value={text} onChange={e => setText(e.target.value)} placeholder="Ask or suggest a change" aria-label="Ask about this solution" maxLength={300}/>
       <button className="send" aria-label="Ask" disabled={!text.trim()}><ArrowUp size={16}/></button>
     </form>
-    <p className="fine">Scripted helper: it answers from this template’s specification and what we found. It isn’t a live AI model.</p>
+    <p className="fine">{aiOn ? 'AI answers from this template’s specification. Changes and figures come from the app’s rules.' : 'Scripted helper: it answers from this template’s specification and what we found. It isn’t a live AI model.'}</p>
   </div>;
 }
 

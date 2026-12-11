@@ -2804,9 +2804,6 @@ dialog.xo.why .xo-inner.with-assistant .xo-body { grid-template-columns: minmax(
 .st-form .field-error { margin: 0; text-align: left; }
 .st-cta { min-height: 56px; width: 100%; font-size: 16px; border-radius: 16px; justify-content: center; gap: 8px; }
 .st-assure { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
-.st-sample { margin-top: 2px; background: none; border: 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
-.st-sample span { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(40,20,10,.3); transition: text-decoration-color var(--m-micro); }
-.st-sample:hover span { text-decoration-color: currentColor; }
 
 /* Signature: a client website → a thin path with one orange beam → an application with a business result. One pass, then still. */
 .tv { display: flex; align-items: center; justify-content: center; gap: 0; height: 84px; margin: 0 0 24px; }

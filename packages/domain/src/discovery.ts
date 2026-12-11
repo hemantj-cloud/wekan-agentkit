@@ -6,6 +6,8 @@ export type SiteRead = {
   status: 'read' | 'failed' | 'unavailable';
   url?: string; title?: string; description?: string; siteName?: string; headings?: string[]; links?: string[]; excerpt?: string;
   tech?: Tech[]; products?: Product[]; productSource?: string; error?: string; at: string;
+  /** Other public pages of the same website (about, services, pricing, contact), read for the AI findings only. */
+  pages?: { url: string; title?: string; text: string }[];
   /** The homepage's declared `theme-color` (a hex colour), the only source of client branding (clientBrand.ts). */
   themeColor?: string;
   /** Set when the page text was prepared for the demo instead of read live. Shown wherever the read is cited. */
@@ -113,6 +115,9 @@ export function siteText(site?: SiteRead) {
   return [site.title, site.description, ...(site.headings ?? []), ...(site.links ?? []), site.excerpt].filter(Boolean).join(' · ');
 }
 
+/** Everything read from the website. The AI findings may quote any of it; the keyword rules (`siteText`) stay on the homepage. */
+export const readText = (site?: SiteRead) => [siteText(site), ...(site?.status === 'read' ? (site.pages ?? []).map(p => p.text) : [])].filter(Boolean).join(' · ');
+
 export function evidenceFor(facts: ClientFacts): Evidence[] {
   const found: Evidence[] = [];
   const text = siteText(facts.site);
@@ -196,7 +201,7 @@ export const sourceLabel = (e: Evidence, site?: SiteRead) =>
   : siteSource(site);
 
 /** Where a read came from, for the label beside it. A prepared summary (the labelled sample client, M35) says so; there are no fictional reads in production. */
-export const siteSource = (site?: SiteRead) => site?.prepared ? 'Illustrative sample, prepared for this demo' : 'Read from their homepage';
+export const siteSource = (site?: SiteRead) => site?.prepared ? 'Illustrative sample, prepared for this demo' : 'Read from their website';
 
 export const isObserved = (e: Evidence) => e.source === 'site';
 

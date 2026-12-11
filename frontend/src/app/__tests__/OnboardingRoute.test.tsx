@@ -6,7 +6,7 @@ import { blankDraft, type Draft } from '@agentkit/domain';
 import { ApiError } from '../../api/client';
 
 /* The onboarding API is mocked: each test decides what getDraft/putDraft return. */
-const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), startSample: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
+const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
 vi.mock('../../api/onboarding', () => ({ onboardingApi: api, ...api }));
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ me: { user: null, workspace: null, openDraft: null }, loading: false, refresh: vi.fn(), signIn: vi.fn(), logout: vi.fn() }) }));
 

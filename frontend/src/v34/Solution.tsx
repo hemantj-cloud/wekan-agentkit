@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, ChevronRight, CircleAlert, CircleDashed, ExternalLink, Link2, Loader2, Plug, RotateCcw, ShieldCheck, Trash2, Wrench } from 'lucide-react';
-import { enabledCapabilities, requiredIntegrations, ruleText, ruleValues, rulesFor, type Template } from '@agentkit/domain';
+import { AI_WRITTEN, enabledCapabilities, requiredIntegrations, ruleText, ruleValues, rulesFor, type Template } from '@agentkit/domain';
 import type { Trace } from '@agentkit/domain';
 import { shareLink } from './Demo';
 import { Playground } from './Playground';
@@ -72,7 +72,7 @@ export function Build({ w, t, client, change, go, focus, onDesign, requirements 
               {caps.some(x => x.consequential) && <li><Check size={14} aria-hidden="true"/><div><strong>{c.approval ? 'A person confirms consequential actions' : 'Actions run without confirmation'}</strong><small>{c.approval ? 'Bookings, sends, record changes and executed actions wait for confirmation.' : 'Tests will block deployment until this is turned back on.'}</small></div></li>}
             </ul>
             {requirements.length > 0 && <><h3>Requirements</h3>
-              <ul className="scope-list">{requirements.map(q => <li key={q.id}>{q.confirmed ? <Check size={14} aria-hidden="true"/> : <CircleAlert size={14} aria-hidden="true"/>}<div><strong>{q.text}</strong><small>{q.kind === 'constraint' ? 'Constraint' : 'Requirement'} · {q.confirmed ? 'confirmed by ' + client.name : 'to confirm with ' + client.name}</small></div></li>)}</ul></>}
+              <ul className="scope-list">{requirements.map(q => <li key={q.id}>{q.confirmed ? <Check size={14} aria-hidden="true"/> : <CircleAlert size={14} aria-hidden="true"/>}<div><strong>{q.text}</strong><small>{q.kind === 'constraint' ? 'Constraint' : 'Requirement'} · {q.confirmed ? 'confirmed by ' + client.name : 'to confirm with ' + client.name}{q.by === 'ai' ? ' · ' + AI_WRITTEN : ''}</small></div></li>)}</ul></>}
             {onDesign && <p className="muted">Build runs the configuration confirmed in Discovery. <button type="button" className="btn-link sm" onClick={onDesign}>Change it in Discovery</button></p>}
           </div>}
           {tab === 'integrations' && <div id="connections">

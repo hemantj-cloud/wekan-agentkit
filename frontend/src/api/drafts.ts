@@ -21,8 +21,6 @@ export function draftApi(base: string) {
       return loading;
     },
     restartDraft: () => api<{ draft: Draft }>(base + '/restart', { method: 'POST' }).then(r => r.draft),
-    /** Starts the labelled sample business (Path B); the server sets its prepared read. */
-    startSample: () => whenSaved().then(() => api<{ draft: Draft }>(base + '/sample', { method: 'POST' })).then(r => r.draft),
     whenSaved,
     putDraft(draft: Draft, activeMsDelta: number) {
       const run = chain.catch(() => undefined).then(() => api<{ draft: Draft }>(base, { method: 'PUT', body: { draft, activeMsDelta: Math.min(60_000, Math.max(0, Math.round(activeMsDelta))) } }).then(r => r.draft));

@@ -88,7 +88,7 @@ async function fetchPublic(start: string, limit: number, accept: string, opts: R
     await assertPublic(url.hostname, opts.timeoutMs ?? 6000);
     const response = await ufetch(url, {
       redirect: 'manual', signal: AbortSignal.timeout(opts.timeoutMs ?? 6000), dispatcher: opts.dispatcher ?? agent,
-      headers: { 'User-Agent': 'WeKanAIStudios/1.0 (reads one public homepage on request)', Accept: accept },
+      headers: { 'User-Agent': 'WeKanAIStudios/1.0 (reads a few public pages of one website on request)', Accept: accept },
     });
     const location = response.headers.get('location');
     if (response.status >= 300 && response.status < 400 && location) {
@@ -157,10 +157,63 @@ export function themeColorOf(value?: string) {
   return ('#' + (m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1])).toLowerCase();
 }
 
+const visible = (html: string) => html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template|head)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+/** Menus and footers repeat on every page and say little about the business. */
+const withoutMenus = (body: string) => body.replace(/<(nav|footer|aside)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+
+/* The other pages worth reading, in this order. A page counts by its path or its link text. */
+const pageKinds = [
+  /\b(about([- ]us)?|who[- ]we[- ]are|our[- ](story|company|team)|company)\b/i,
+  /\b(services?|products?|solutions?|what[- ]we[- ]do)\b/i,
+  /\b(pricing|prices|plans|quote)\b/i,
+  /\b(contact([- ]us)?|book(ing)?|appointments?)\b/i,
+];
+const bare = (host: string) => host.replace(/^www\./, '');
+/** Up to four pages of the same website, one per kind, the shortest address first. */
+export function pickPages(html: string, base: string) {
+  const home = new URL(base);
+  const links = [...visible(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].flatMap(m => {
+    const href = attributes(m[1]).href;
+    if (!href || /^(mailto|tel|javascript):|^#/i.test(href)) return [];
+    let url: URL;
+    try { url = new URL(href, home); } catch { return []; }
+    if (!/^https?:$/.test(url.protocol) || bare(url.hostname) !== bare(home.hostname) || url.pathname === home.pathname || /\.(pdf|jpe?g|png|zip|docx?)$/i.test(url.pathname)) return [];
+    url.hash = ''; url.search = ''; url.protocol = 'https:';
+    return [{ url: url.href, path: url.pathname, label: clean(m[2]) }];
+  }).sort((a, b) => a.path.length - b.path.length);
+  const picked: string[] = [];
+  for (const kind of pageKinds) {
+    const hit = links.find(l => !picked.includes(l.url) && (kind.test(l.path) || (l.label.length < 40 && kind.test(l.label))));
+    if (hit) picked.push(hit.url);
+  }
+  return picked;
+}
+
+/** One further page: its title and its text without menus and footers. */
+export function parsePage(html: string) {
+  return {
+    title: clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').slice(0, 300) || undefined,
+    text: clean(withoutMenus(visible(html))).slice(0, 4000),
+  };
+}
+
+/** Reads the picked pages side by side. A page that fails, leaves the website or says nothing is left out. */
+async function readPages(urls: string[], home: string, opts: ReadOptions) {
+  const read = await Promise.all(urls.map(async url => {
+    try {
+      const page = await fetchPublic(url, MAX_PAGE, 'text/html,application/xhtml+xml', { ...opts, timeoutMs: opts.timeoutMs ?? 4000 });
+      if (!/html/i.test(page.headers.get('content-type') ?? '') || bare(new URL(page.url).hostname) !== bare(new URL(home).hostname)) return undefined;
+      const parsed = parsePage(page.text);
+      return parsed.text.length >= 100 ? { url: page.url, ...parsed } : undefined;
+    } catch { return undefined; }
+  }));
+  return read.filter((p, i): p is NonNullable<typeof p> => Boolean(p) && read.findIndex(q => q?.text === p!.text) === i);
+}
+
 export function parseHomepage(html: string, headers?: { get(name: string): string | null }) {
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(m => attributes(m[0]));
   const meta = (key: string) => metas.find(m => (m.name ?? m.property ?? '').toLowerCase() === key)?.content?.trim();
-  const body = html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template|head)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  const body = visible(html);
   const unique = (list: string[]) => [...new Set(list.filter(s => s && s.length > 1 && s.length < 140))];
   const headings = unique([...body.matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi)].map(m => clean(m[1]))).slice(0, 12);
   const links = unique([...body.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map(m => clean(m[1])).filter(s => s.length < 40)).slice(0, 40);
@@ -175,7 +228,7 @@ export function parseHomepage(html: string, headers?: { get(name: string): strin
     siteName: meta('og:site_name')?.slice(0, 300),
     themeColor: themeColorOf(meta('theme-color')),
     headings, links, tech, currency,
-    excerpt: clean(body).slice(0, 2500),
+    excerpt: clean(withoutMenus(body)).slice(0, 2500),
   };
 }
 
@@ -194,7 +247,7 @@ export function parseProducts(json: unknown, currency?: string) {
   }).filter(p => p.title);
 }
 
-/** Reads a homepage. Never throws: failures come back as a `failed` SiteRead with a plain-language reason. */
+/** Reads a homepage and a few more pages of the same website. Never throws: failures come back as a `failed` SiteRead with a plain-language reason. */
 export async function readSite(raw: string, opts: ReadOptions = {}): Promise<SiteRead> {
   const at = new Date().toISOString();
   const host = normalizeHost(raw);
@@ -213,6 +266,8 @@ export async function readSite(raw: string, opts: ReadOptions = {}): Promise<Sit
       } catch { /* The product feed is optional; stores may disable it. */ }
     }
     if (!result.title && !result.description && (result.excerpt ?? '').length < 40) return { status: 'failed', error: 'The homepage had no readable text. It may rely on JavaScript to render.', at };
+    const pages = await readPages(pickPages(page.text, page.url), page.url, opts);
+    if (pages.length) result.pages = pages;
     return result;
   } catch (error) {
     const e = error as NodeJS.ErrnoException & { cause?: NodeJS.ErrnoException };
