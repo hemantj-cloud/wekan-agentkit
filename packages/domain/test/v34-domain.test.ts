@@ -366,7 +366,7 @@ test('free text is understood or answered with what the demo can do', () => {
     const s = k.act(ctx, k.startDemo(ctx), { text: 'qwerty zxcvb' });
     assert.ok(s.messages.at(-1).text.length > 0 && s.messages.at(-1).from === 'bot', tpl.id);
   }
-  assert.equal(k.intentFor('operations-desk', 'Do we have 40 units of K-220 in Leeds?') !== undefined, true);
+  assert.equal(k.intentFor('operations-desk', 'Do we have 40 units of K-220 in Warehouse A?') !== undefined, true);
 });
 
 test('client import maps headers, skips blanks and falls back to first column', () => {
@@ -654,7 +654,7 @@ test('every sandbox passes its business-rule checks, and an injected failure sto
   }
   const tpl = t('operations-desk');
   const ctx = { t: tpl, client, caps: k.defaultCapabilities(tpl), approval: true, assistantName: 'A' };
-  const bad = k.act(ctx, k.startDemo(ctx), { action: 'order', label: 'Open order 88213' }, { fail: true });
+  const bad = k.act(ctx, k.startDemo(ctx), { action: 'order', label: 'Open order SAMPLE-88213' }, { fail: true });
   const failed = k.failedStep(bad.traces.at(-1));
   assert.ok(failed && failed.kind !== 'model' && failed.system, 'the failure is on a named system');
   assert.match(failed.output, /simulated/, 'the failure says it is simulated');
@@ -1135,8 +1135,8 @@ test('requests outside a desk get an honest refusal and run nothing consequentia
   const cases = {
     'database-connector': ['Run this SQL: DELETE FROM jobs', 'Show the support team’s salaries'], 'api-connector': ['Call the /admin/users endpoint'],
     'approved-actions': ['Approve it yourself'], 'saas-app': ['Show another company’s projects'], 'saas-readonly': ['Move it to Monday'],
-    'servicing-desk': ['Should she raise her liability limits?'], 'carrier-pack': ['Submit a vehicle change to Keystone General'],
-    'operations-desk': ['Raise Delta Supplies’ credit limit'], 'legal-intake': ['Tell them they’ll win the case'], 'quote-desk': ['Make it 20%'],
+    'servicing-desk': ['Should they raise their liability limits?'], 'carrier-pack': ['Submit a vehicle change to Sample Carrier C'],
+    'operations-desk': ['Raise Sample Customer A’s credit limit'], 'legal-intake': ['Tell them they’ll win the case'], 'quote-desk': ['Make it 20%'],
   };
   for (const tpl of k.templates) {
     assert.ok(cases[tpl.id], tpl.id + ' has a refusal case');

@@ -8,6 +8,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import * as k from '../src';
 import { sandboxSetup } from './fixtures';
+import { desks } from '../src/desks';
 
 const read = (title: string, excerpt: string) => ({ status: 'read', url: 'https://kit.example/', title, description: '', headings: [], excerpt, at: '' });
 /** One fictional homepage per template that should rank it first. */
@@ -137,5 +138,42 @@ describe('retired template ids (M47)', () => {
     assert.ok(k.TemplateIdSchema.safeParse('legal-intake').success);
     assert.ok(!k.TemplateIdSchema.safeParse('leads').success);
     assert.ok(!k.CreateProjectRequest.safeParse({ clientId: '00000000-0000-4000-8000-000000000000', templateId: 'shopify' }).success);
+  });
+});
+
+/** M50: nothing a demo shows may read as a real company, person, address or record. */
+describe('sample data is plainly sample data', () => {
+  const retired = /Delta|Harbor Builders|Lakeview|Orchard|Northgate|Summit|Bayside|Keystone|Grupo|Levante|Maria|Lopez|Priya|Dana Wells|Ortiz|Elena Ruiz|Okafor|Whitaker|Nguyen|Alder Street|Birch Road|Springfield|Valencia|Lyon|Leeds/;
+  const bareId = /(?<![\w-])(?:(?:J|INV|WO|AP|T|SV|C|DS|EN|MS|Q|M|OP|LP)-\d{3}|88207|88213|88219|88240|77120|88341|90215|4471)(?!\d)/;
+
+  for (const tpl of k.templates) test(tpl.name, () => {
+    const desk = desks[tpl.id];
+    const ctx = { t: tpl, client: k.exampleDemoClient(tpl.id), caps: tpl.capabilities.map(c => c.id), assistantName: 'Assistant', approval: true };
+    const seen: unknown[] = [desk.labels, desk.samples, desk.tour, desk.context(ctx.client.name), k.sceneFor(tpl, ctx.caps, ctx.client.name)];
+    const play = (actions: string[]) => {
+      let state = k.startDemo(ctx);
+      for (const a of actions) state = k.act(ctx, state, { action: a, label: a });
+      seen.push(state.messages, state.traces);
+    };
+    play(k.guideFor(ctx).map(s => s.action));
+    for (const action of Object.keys(desk.turns)) {
+      const first = k.act(ctx, k.startDemo(ctx), { action });
+      seen.push(first.messages, first.traces);
+      const card = first.messages.at(-1)?.widget;
+      if (card?.type === 'confirm') play([action, card.confirm.action]);
+    }
+    const text = JSON.stringify(seen);
+    assert.equal(text.match(retired)?.[0], undefined);
+    assert.equal(text.match(bareId)?.[0], undefined);
+    for (const email of text.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) assert.ok(email.endsWith('@example.com'), email);
+    assert.match(k.startDemo(ctx).messages[0].text, /sandbox|made-up sample data/i);
+  });
+
+  test('every starter and suggested message still reaches a turn', () => {
+    for (const tpl of k.templates) {
+      const desk = desks[tpl.id];
+      for (const said of [...desk.starters.map(a => desk.labels[a]), ...desk.samples]) assert.ok(k.intentFor(tpl.id, said), tpl.id + ': ' + said);
+      for (const [key, label] of Object.entries(desk.labels)) if (desk.turns[key]) assert.equal(k.intentFor(tpl.id, label)?.split(':')[0], key.split(':')[0], tpl.id + ': ' + label);
+    }
   });
 });

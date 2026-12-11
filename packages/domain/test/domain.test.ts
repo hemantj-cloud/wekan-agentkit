@@ -324,7 +324,7 @@ test('free text is understood or answered with what the demo can do', () => {
     const s = k.act(ctx, k.startDemo(ctx), { text: 'qwerty zxcvb' });
     assert.ok(s.messages.at(-1).text.length > 0 && s.messages.at(-1).from === 'bot', tpl.id);
   }
-  assert.equal(k.intentFor('operations-desk', 'Do we have 40 units of K-220 in Leeds?') !== undefined, true);
+  assert.equal(k.intentFor('operations-desk', 'Do we have 40 units of K-220 in Warehouse A?') !== undefined, true);
 });
 
 test('client import maps headers, skips blanks and falls back to first column', () => {

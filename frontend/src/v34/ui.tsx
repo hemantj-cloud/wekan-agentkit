@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Check, ChevronDown, ClipboardPaste, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 export function Field({ label, hint, children, error }: { label: string; hint?: string; error?: string; children: (id: string) => ReactNode }) {
@@ -94,15 +94,6 @@ export function NumberInput({ value, onChange, id, min = 0, max = 1e9, step = 'a
   </span>;
 }
 
-/** Fills the nearby inputs with fictional sample data. Never submits. Repeated clicks cycle through scenarios. */
-export function FillDemo({ onFill, count = 1, label = 'Fill demo data', className = '' }: { onFill: (i: number) => void; count?: number; label?: string; className?: string }) {
-  const n = useRef(0);
-  const [shown, setShown] = useState(0);
-  return <button type="button" className={'fill-demo ' + className} onClick={() => { onFill(n.current % count); n.current++; setShown(n.current); }}>
-    <ClipboardPaste size={14} aria-hidden="true"/>{label}{count > 1 && shown > 0 && <small>{(shown - 1) % count + 1}/{count}</small>}
-  </button>;
-}
-
 /** A layout preference kept in this browser, apart from the workspace records. `undefined` until the person chooses. */
 export function useUiPref<T extends string>(name: string): [T | undefined, (v: T) => void] {
   const key = 'wekan-ui:' + name;
@@ -155,11 +146,4 @@ export function TopbarSlot({ children }: { children: ReactNode }) {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => setEl(document.getElementById('topbar-slot')), []);
   return el ? createPortal(children, el) : null;
-}
-
-/** The Fill demo data utility, placed small in the top bar beside the prototype controls. Never submits. */
-export function TopbarFill(props: { onFill: (i: number) => void; count?: number }) {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => setEl(document.getElementById('topbar-fill')), []);
-  return el ? createPortal(<FillDemo {...props} className="topbar-fill-btn"/>, el) : null;
 }

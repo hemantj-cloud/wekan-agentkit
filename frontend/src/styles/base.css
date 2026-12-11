@@ -101,3 +101,6 @@ button, input, textarea, select { font-family: inherit; }
 .gpt-context small { font-size: inherit; font-weight: 600; }
 .af-desk { display: grid; gap: var(--s-3); }
 .af-desk .af-a { margin: 0; }
+
+/* M50: every demo chat says its records are made up, where they are read. */
+.chat-sample { flex: none; margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; text-align: center; }

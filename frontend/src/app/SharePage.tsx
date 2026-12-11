@@ -20,7 +20,7 @@ export function SharePage() {
   const caps = query.get('c') !== null ? t.capabilities.filter(c => c.core || requested.includes(c.id)).map(c => c.id) : defaultCapabilities(t);
   return <main className="share-page" id="main" tabIndex={-1} style={{ ['--hue' as string]: t.hue }}>
     <div className="share-head"><p className="eyebrow">Interactive demo for {name}{by ? ' · from ' + by : ''}</p><h1>{t.name}</h1><p className="lede">{t.outcome}</p></div>
-    <Demo t={t} client={{ name, host, kind }} caps={caps} assistantName={name + ' assistant'} approval={query.get('a') !== '0'}/>
     <p className="fine">A demonstration with fictional sample data. Records, approvals and messages are simulated; nothing reaches a real system.</p>
+    <Demo t={t} client={{ name, host, kind }} caps={caps} assistantName={name + ' assistant'} approval={query.get('a') !== '0'}/>
   </main>;
 }

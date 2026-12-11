@@ -7,10 +7,6 @@ svg.mark { width: auto; height: auto; background: none; box-shadow: none; border
 .topbar { background: rgba(255, 250, 246, .82); }
 .proto-btn { font-size: 12.5px; opacity: .8; }
 .proto-btn:hover, .proto-btn[aria-expanded="true"] { opacity: 1; }
-.fill-demo { display: inline-flex; align-items: center; gap: 7px; border: 1px dashed #e2b8a6; background: rgba(255, 255, 255, .7); color: #a2482c; border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s; white-space: nowrap; }
-.fill-demo:hover { background: #fff3ec; border-color: var(--coral); }
-.fill-demo small { font-size: 12.5px; color: var(--faint); background: #ffeadf; border-radius: 999px; padding: 0 6px; }
-.fill-demo.inline { padding: 5px 10px; font-size: 12.5px; }
 .next-btn { display: inline-flex; align-items: center; gap: 8px; margin: 28px auto 0; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; padding: 11px 20px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s; }
 .next-btn:hover { border-color: var(--ink); }
 .next-btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -1193,7 +1189,7 @@ html { scroll-padding-bottom: calc(var(--dock-h) + var(--s-4)); }
 .field input:focus-visible, .field select:focus-visible, .input-field input:focus-visible { outline: none; border-color: var(--cta); box-shadow: 0 0 0 4px var(--cta-ring); }
 .g-form .actions { flex-direction: column; align-items: stretch; gap: 12px; }
 .g-form .actions .btn-primary { width: 100%; min-height: var(--h-control); font-size: 16px; }
-.g-form .actions .fill-demo, .g-form .actions .btn-link { align-self: center; }
+.g-form .actions .btn-link { align-self: center; }
 
 /* v18 · workflow canvas. Light hatched board, pastel group notes, white tiles with ports, thin grey connectors. */
 :root {
@@ -2665,11 +2661,7 @@ dialog.pgfs[open] { animation: fade .2s var(--ease) both; }
 
 /* ===================== v25 · WeKan AI Studios onboarding ===================== */
 .wordmark .mark { flex: none; }
-.topbar-fill:empty { display: none; }
-.topbar-fill-btn.fill-demo { border: 0; background: transparent; color: var(--muted); padding: 5px 8px; font-size: 12.5px; opacity: .8; }
-.topbar-fill-btn.fill-demo:hover { background: rgba(255,255,255,.7); opacity: 1; }
 .proto-btn.compact { padding: 6px 8px; gap: 0; }
-.fill-demo.quiet { border: 0; background: transparent; padding: 4px 8px; font-size: 12.5px; color: var(--muted); }
 .onboarding.stage-client { padding-bottom: 20px; padding-top: 0; }
 .onboarding.stage-save { padding-top: 14px; }
 
@@ -2768,7 +2760,6 @@ dialog.xo.why .xo-inner.with-assistant .xo-body { grid-template-columns: minmax(
 }
 .wordmark span { white-space: nowrap; }
 @media (max-width: 600px) {
-  .topbar-fill-btn.fill-demo { font-size: 0; gap: 0; padding: 8px; }
   .pg-tool { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .pg-tools { justify-content: flex-end; flex-wrap: wrap; }
   .wordmark { font-size: 15px; }

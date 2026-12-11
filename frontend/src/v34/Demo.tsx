@@ -101,6 +101,7 @@ export function Chat({ ctx, state, shown, run, placeholder, compact, immersive, 
   const hello = immersive && visible.length === 1 && !typing;
   return <div className={'chat' + (compact ? ' compact' : '') + (immersive ? ' immersive' : '')}>
     {!immersive && <div className="chat-head"><span className="avatar" aria-hidden="true">{ctx.assistantName.trim().charAt(0).toUpperCase() || 'A'}</span><div><strong>{ctx.assistantName || 'Assistant'}</strong><small>{ctx.client.name}</small></div></div>}
+    <p className="chat-sample">Sample data, not {ctx.client.name}’s records</p>
     {hello ? <div className="imm-hello">
       <span className="avatar lg" aria-hidden="true">{ctx.assistantName.trim().charAt(0).toUpperCase() || 'A'}</span>
       <h2>{visible[0].text}</h2>

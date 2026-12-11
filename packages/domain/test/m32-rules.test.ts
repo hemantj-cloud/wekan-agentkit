@@ -17,9 +17,9 @@ describe('outcomeOf and artifactRan', () => {
     const tpl = t('servicing-desk');
     const x = { t: tpl, client: general, caps: k.defaultCapabilities(tpl), approval: true };
     const ctx = { ...x, assistantName: 'A' };
-    let d = step(ctx, k.fresh(x, 'A'), { action: 'moved', label: 'Maria Lopez moved' });
+    let d = step(ctx, k.fresh(x, 'A'), { action: 'moved', label: 'Pat Sample moved' });
     assert.equal(k.outcomeOf(tpl, x.caps, d, x.client), undefined, 'a question about which customer is not a finish line');
-    d = step(ctx, d, { action: 'pick:1', label: 'Maria Lopez' });
+    d = step(ctx, d, { action: 'pick:1', label: 'Pat Sample' });
     assert.equal(k.outcomeOf(tpl, x.caps, d, x.client), undefined, 'an endorsement waiting for the licensed agent is not an outcome');
     d = step(ctx, d, { action: 'confirm:endorse', label: 'Approve' });
     const o = k.outcomeOf(tpl, x.caps, d, x.client);

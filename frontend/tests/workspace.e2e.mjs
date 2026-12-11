@@ -126,7 +126,7 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   check(await ctaCount() === 1, `${label}: template detail has one primary action`);
   const ask = async () => {
     const before = await page.locator('.demo').first().innerText();
-    await page.getByLabel('Type a message').first().fill('What is the status of order 88213?');
+    await page.getByLabel('Type a message').first().fill('What is the status of order SAMPLE-88213?');
     await page.getByLabel('Type a message').first().press('Enter');
     return page.waitForFunction(prev => document.querySelector('.demo')?.innerText.length > prev.length + 20, before, { timeout: 20_000 }).then(() => true).catch(() => false);
   };
