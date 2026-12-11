@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, FileText, Globe, HeartPulse, Link2, Lock, Paperclip, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
 import { framingFor, templateById, brandFor, findingsFor, hostOf, inferName, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
-  type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type ClientFile, type Draft, type DraftStage } from '@agentkit/domain';
+  type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type ClientFile, type Draft, type DraftStage , AI_READS } from '@agentkit/domain';
 import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
 import { useTypedFindings } from './Craft';
 import { Brand } from '../screens/Brand';
@@ -10,7 +10,7 @@ import { Explore } from './Explore';
 import { hasRun, savedTraces } from './Playground';
 import { Dialog, TopbarSlot } from './ui';
 import { AI_LABEL, AI_LABEL_INLINE, byAI, editedBy } from './aiLabel';
-import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useDraftAi } from './Ai';
+import { AI_ORDERED, AiItem, AiSuggestions, useAiFeature, useDismissed, useDraftAi } from './Ai';
 import type { DraftAi } from '../api/drafts';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
@@ -297,6 +297,7 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
   const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((x, j) => j === i ? editedBy(x, { ...patch, source: x.source.startsWith('Edited') ? x.source : 'Edited by you · ' + x.source }) : x));
   const tabs: { id: EdTab; label: string }[] = [{ id: 'client', label: 'Client' }, { id: 'found', label: 'What we found' }, { id: 'add', label: 'Add information' }];
   const warn = credential.test(note);
+  const readByAi = useAiFeature('ranking');
   return <dialog ref={ref} className="ed2" aria-labelledby="ed2-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
     {open && <div className="ed2-inner">
       <header className="ed2-head"><h2 id="ed2-title">Edit or add information</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={18}/></button></header>
@@ -336,6 +337,7 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
             {files.map(f => <li key={f.name}><FileText size={14} aria-hidden="true"/><span>{f.name}</span><button type="button" className="icon-btn" aria-label={'Remove ' + f.name} onClick={() => setFiles(cur => cur.filter(x => x.name !== f.name))}><X size={14}/></button></li>)}
             {links.map(l => <li key={l}><Link2 size={14} aria-hidden="true"/><span>{l.replace(/^https?:\/\//, '')}</span><button type="button" className="icon-btn" aria-label={'Remove ' + l} onClick={() => setLinks(cur => cur.filter(x => x !== l))}><X size={14}/></button></li>)}
           </ul>}
+          {readByAi && <p className="ai-by">{AI_READS}: notes and attached text help order the opportunities and suggest capabilities.</p>}
           <p className={'ed-warn' + (warn ? ' alert' : '')} role={warn ? 'alert' : undefined}><Lock size={13} aria-hidden="true"/>{warn ? 'This looks like a credential. Remove it: don’t share passwords, keys or confidential client information here.' : 'Don’t include passwords, keys or confidential client information. Files are read in this browser and links aren’t opened.'}</p>
         </div>}
         {error && <p className="field-error" role="alert">{error}</p>}
@@ -415,7 +417,7 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
           <button type="button" className={btn('experience')} onClick={() => setFull(true)}><Play size={15} aria-hidden="true"/> Experience the product</button>
           <button type="button" className={btn('why')} onClick={() => setExplore(true)}>Why this solution?</button>
         </div>
-        <CapabilitySuggestions ai={ai} t={t} caps={caps} clientName={c.name} evidenceKey={evidenceKey} onAdd={id => update(d => ({ caps: { ...d.caps, [t.id]: [...new Set([...capsOf(d, t), id])] } }))}/>
+        <CapabilitySuggestions ai={ai} t={t} caps={caps} clientName={c.name} evidenceKey={evidenceKey} onAdd={id => update(d => ({ caps: { ...d.caps, [t.id]: [...new Set([...capsOf(d, t), id])] }, aiCaps: { ...d.aiCaps, [t.id]: [...new Set([...(d.aiCaps?.[t.id] ?? []), id])] } }))}/>
       </div>
       <div className="st-preview">
         <AppPreview t={t} client={demo} clientName={c.name} caps={caps} windowRef={win}/>
@@ -426,7 +428,7 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
     <Experience open={full} onClose={() => setFull(false)} t={t} client={demo} clientName={c.name} caps={caps} saved={saved} origin={() => win.current?.getBoundingClientRect()}
       onSave={s => update(d => ({ playground: { ...d.playground, [t.id]: s } }))}
       onRun={() => { if (draft.firstRunMs === undefined) update(d => d.firstRunMs === undefined ? { firstRunMs: (d.activeMs || 0) + pending() } : {}); }}/>
-    <Explore open={explore} onClose={() => setExplore(false)} onExplored={markWhy} client={c} t={t} caps={caps} onCaps={next => update(d => ({ caps: { ...d.caps, [t.id]: next } }))}
+    <Explore open={explore} onClose={() => setExplore(false)} onExplored={markWhy} client={c} t={t} caps={caps} aiCaps={draft.aiCaps?.[t.id]} onCaps={next => update(d => ({ caps: { ...d.caps, [t.id]: next }, aiCaps: { ...d.aiCaps, [t.id]: (d.aiCaps?.[t.id] ?? []).filter(id => next.includes(id)) } }))}
       problem={draft.problems?.[t.id] || undefined} onAlternative={id => show(id)}/>
   </section>;
 }

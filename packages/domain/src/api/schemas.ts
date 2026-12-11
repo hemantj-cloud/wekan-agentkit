@@ -58,6 +58,7 @@ export const DraftSchema = z.object({
   qStep: z.number().int().min(0).max(10),
   estimates: z.record(str(40), JsonObject),
   caps: z.record(str(40), z.array(str(60)).max(40)),
+  aiCaps: z.record(str(40), z.array(str(60)).max(40)).optional(),
   progress: z.record(str(40), ProgressSchema),
   activeMs: z.number().nonnegative(),
   firstValueMs: z.number().nonnegative().optional(),
@@ -244,7 +245,7 @@ export const RevisionAreaSchema = z.enum(['capabilities', 'rules', 'systems', 'a
 export const RevisionDraftSchema = z.object({
   startedAt: iso, fromVersion: z.number().int().min(1), stage: z.enum(['capture', 'clarify', 'review']),
   request: str(10_000), links: z.array(str(300)).max(10), files: z.array(z.object({ name: str(260), size: z.number().nonnegative(), type: str(120) })).max(10), extra: str(10_000),
-  answers: z.record(str(120), RevisionAnswerSchema), areas: z.array(RevisionAreaSchema).max(10).optional(),
+  answers: z.record(str(120), RevisionAnswerSchema), areas: z.array(RevisionAreaSchema).max(10).optional(), aiAreas: z.array(RevisionAreaSchema).max(10).optional(),
 });
 /** A revision applied in one write, kept as history. */
 export const RevisionRecordSchema = z.object({
@@ -260,7 +261,7 @@ export const ProjectSchema = z.object({
   componentIds: z.array(str(64)).max(10), phase: PhaseSchema, step: str(40).optional(), component: str(64).optional(),
   clientConfirmed: iso.optional(), skipped: z.array(str(120)).max(50).optional(),
   problem: str(2000).optional(), problemConfirmed: iso.optional(), solutionsConfirmed: iso.optional(),
-  proposals: z.array(ProposalVersionSchema).max(100).optional(), intro: str(4000).optional(), aiIntro: str(4000).optional(), validDays: z.number().int().min(1).max(365).optional(),
+  proposals: z.array(ProposalVersionSchema).max(100).optional(), intro: str(4000).optional(), aiIntro: str(4000).optional(), aiCaps: z.array(str(60)).max(40).optional(), validDays: z.number().int().min(1).max(365).optional(),
   archived: iso.optional(), handover: z.object({ to: str(200), at: iso, note: str(2000).optional() }).optional(),
   process: str(4000).optional(), requirements: z.array(RequirementSchema).max(100).optional(), answers: z.record(str(120), str(2000)).optional(),
   designed: ScopeConfirmationSchema.optional(), agreement: AgreementSchema.optional(),

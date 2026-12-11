@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AiItem, AiSuggestions, useDismissed, useProjectAi } from './Ai';
+import { AiItem, AiSuggestions, useAiFeature, useDismissed, useProjectAi } from './Ai';
+import { AI_READS, AI_SUGGESTED } from '@agentkit/domain';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, CircleAlert, FileText, Link2, Paperclip, Plus, RotateCcw, X } from 'lucide-react';
 import { framingFor, templateById } from '@agentkit/domain';
 import { decisionOf, latestProposal, reviewLabel, type ReviewStep } from '@agentkit/domain';
@@ -76,9 +77,10 @@ export function Revision(x: P) {
 
 function Capture({ d, set, client, version }: { d: RevisionDraft; set: (p: Partial<RevisionDraft>) => void; client: string; version: number }) {
   const [link, setLink] = useState('');
+  const readByAi = useAiFeature('revision');
   const addLink = () => { const v = link.trim(); if (!v) return; set({ links: [...new Set([...d.links, /^https?:\/\//i.test(v) ? v : 'https://' + v])] }); setLink(''); };
   return <div className="rv30-capture">
-    <label className="ed2-field rv30-main"><span>What did {client} ask for? <small>About proposal v{version}</small></span>
+    <label className="ed2-field rv30-main"><span>What did {client} ask for? <small>About proposal v{version}{readByAi ? ' · ' + AI_READS : ''}</small></span>
       <textarea rows={5} maxLength={4000} value={d.request} onChange={e => set({ request: e.target.value })} autoFocus
         placeholder="For example: they want advisor consultations instead of plain bookings, no CRM updates for now, and a lower setup fee."/></label>
     <label className="ed2-field"><span>Additional requirements <small>Optional · one per line</small></span>
@@ -122,8 +124,9 @@ function Clarify({ d, plan, set, answer, solution, projectId }: { d: RevisionDra
     </section>
     {a.questions.length > 0 && <section className="rv30-qs" aria-label="Questions">{a.questions.map(q => <Ask key={q.id} q={q} d={d} set={set} answer={answer}/>)}</section>}
     {suggested.length > 0 && <AiSuggestions title="The request may also affect" note="Read from the client's request. Adding an area only opens its questions; nothing changes until you review.">
-      {suggested.map(x => <AiItem key={x} label={areaLabel[x]} acceptLabel="Add" onAccept={() => set({ areas: [...new Set([...(d.areas ?? []), x])] })} onDismiss={() => dismissed.add(x)}>{areaLabel[x]}</AiItem>)}
+      {suggested.map(x => <AiItem key={x} label={areaLabel[x]} acceptLabel="Add" onAccept={() => set({ areas: [...new Set([...(d.areas ?? []), x])], aiAreas: [...new Set([...(d.aiAreas ?? []), x])] })} onDismiss={() => dismissed.add(x)}>{areaLabel[x]}</AiItem>)}
     </AiSuggestions>}
+    {(d.aiAreas ?? []).some(x => (d.areas ?? []).includes(x)) && <p className="ai-by">{AI_SUGGESTED}: {(d.aiAreas ?? []).filter(x => (d.areas ?? []).includes(x)).map(x => areaLabel[x]).join(', ')}</p>}
     {missing.length > 0 && <div className="rv30-more"><span>Anything else this affects?</span>
       <div>{missing.map(x => <button key={x} type="button" className="btn-ghost sm" onClick={() => set({ areas: [...new Set([...(d.areas ?? []), x])] })}><Plus size={13}/> {areaLabel[x]}</button>)}</div></div>}
   </div>;

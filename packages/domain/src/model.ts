@@ -79,6 +79,8 @@ export type Draft = {
   /** Index of the intake question on screen. */
   qStep: number;
   estimates: Record<string, Estimate>; caps: Record<string, string[]>; progress: Record<string, Progress>;
+  /** Capabilities switched on by accepting an AI suggestion, per template (shown as such while on). */
+  aiCaps?: Record<string, string[]>;
   /** Time measured while the tab was visible and in use. */
   activeMs: number; firstValueMs?: number; economicsSeen?: boolean;
   /** The agency’s refined problem statement per template. */
@@ -135,6 +137,8 @@ export type Project = {
   intro?: string;
   /** The opening paragraph the model wrote, as accepted. `intro` is labelled while it still equals this. */
   aiIntro?: string;
+  /** Capabilities switched on by accepting an AI suggestion (shown as such while on). */
+  aiCaps?: string[];
   validDays?: number;
   archived?: string;
   handover?: { to: string; at: string; note?: string };
@@ -291,6 +295,9 @@ export function saveDraft(state: Workspace, d: Draft, origin: Project['origin'] 
   const made = groups.map(ids => {
     const p = createProject(state, client.id, ids, origin, id => ({ caps: d.caps[id], estimate: d.estimates[id], problem: d.problems?.[id], progress: d.progress[id] }));
     for (const id of ids) if (d.playground?.[id]) p.playground = { ...p.playground, [id]: d.playground[id] };
+    // Capabilities the agency added from an AI suggestion stay marked in the project while they are on.
+    const aiCaps = ids.flatMap(id => (d.aiCaps?.[id] ?? []).filter(c => d.caps[id]?.includes(c)));
+    if (aiCaps.length) p.aiCaps = [...new Set([...(p.aiCaps ?? []), ...aiCaps])];
     const lead = ids.find(id => d.problems?.[id]);
     if (lead && !p.problem) p.problem = d.problems![lead];
     if (!existed.has(p.id)) p.step = 'client';

@@ -4,6 +4,10 @@ import { economics, published, usd } from './pricing';
 
 /** The label on any sentence the model wrote, on screen and in the brief. */
 export const AI_WRITTEN = 'Written by AI';
+/** A choice the agency made by accepting an AI suggestion. */
+export const AI_SUGGESTED = 'Added from an AI suggestion';
+/** Text that is sent to the model when AI is on. */
+export const AI_READS = 'Read by AI';
 
 /** The solution brief as Markdown, built only from the project's recorded scope, requirements and prices. */
 export function briefMarkdown(state: Workspace, p: Project, opts: { intro?: string; version?: number; validDays?: number } = {}) {

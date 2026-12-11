@@ -7,7 +7,7 @@ import {
 } from '@agentkit/domain';
 import { ContextInput } from './Context';
 import { SolutionDiagram, type View } from './Diagram';
-import { AI_WRITTEN, findingsFor, hostOf, nameOf, siteSource, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
+import { AI_WRITTEN, AI_SUGGESTED, AI_READS, findingsFor, hostOf, nameOf, siteSource, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
 import { Experience, AppPreview } from './Experience';
 import { Explore } from './Explore';
 import { answerLabel, joinAnswer, splitAnswer, type Asked, type Question } from '@agentkit/domain';
@@ -25,7 +25,7 @@ import { Dialog, Disclosure, Dock, reduceMotion, Toggle, useFlash } from './ui';
 import { Headline, fmtDate, now, type P, type PW } from '../screens/project/Project';
 import { SuccessMark, useReadToEnd, useTypedFindings } from './Craft';
 import { AI_LABEL, byAI, editedBy } from './aiLabel';
-import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useProjectAi } from './Ai';
+import { AI_ORDERED, AiItem, AiSuggestions, useAiFeature, useDismissed, useProjectAi } from './Ai';
 
 export function Discover(x: P & { questions: Asked[] }) {
   if (x.step === 'questions') return <Questions {...x}/>;
@@ -180,6 +180,9 @@ function useSiteRead(client: Client, _editClient: P['editClient']) {
 
 function Understanding({ p, client, works, editP, editClient, go, questions }: P & { questions: Asked[] }) {
   const reading = useSiteRead(client, editClient);
+  // The problem is sent to the model for requirements, the solution order and the proposal opening when those are on.
+  const readsReq = useAiFeature('requirements'), readsRank = useAiFeature('ranking');
+  const readByAi = readsReq || readsRank;
   const facts = baseFacts(client);
   const all = useMemo(() => client.findings ?? findingsFor(facts), [client.site, client.findings, client.name]);
   const shown = all.slice(0, 3);
@@ -226,7 +229,7 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
       {open.length > 0 && <div className="p27-group open"><h2><CircleAlert size={15} aria-hidden="true"/> Still to confirm</h2><ul>{open.slice(0, 4).map(o => <li key={o}>{o}</li>)}</ul>
         <p className="fine">These carry forward into the scope. They don’t block you.</p></div>}
     </div>
-    <label className="p27-problem"><span>What should change for {client.name}? <small>Optional · it sharpens the recommendation</small></span>
+    <label className="p27-problem"><span>What should change for {client.name}? <small>Optional · it sharpens the recommendation{readByAi ? ' · ' + AI_READS : ''}</small></span>
       <textarea rows={2} maxLength={400} defaultValue={p.problem ?? ''} placeholder={`For example, ${client.name}’s enquiries wait until the next morning`}
         onBlur={e => { const v = e.target.value.trim(); if (v !== (p.problem ?? '')) editP((x, s) => { x.problem = v || undefined; for (const w of components(s, x)) w.problem = v || undefined; }); }}/></label>
     <Dock note={p.problemConfirmed && <span className="muted">Confirmed {fmtDate(p.problemConfirmed)}</span>}><button className="btn-primary lg" disabled={reading} onClick={confirm}>Find solutions <ArrowRight size={18}/></button></Dock>
@@ -346,7 +349,7 @@ function Solutions({ state, p, client, works, edit, editP, go, link, changeScope
     </Dock>
     <Experience open={full} onClose={() => setFull(false)} t={t} client={demoClientFor(client)} clientName={client.name} caps={c} saved={saved} origin={() => win.current?.getBoundingClientRect()}
       onSave={sb => editP(x => { x.playground = { ...x.playground, [t.id]: sb }; })} onRun={() => setSeen(s => ({ ...s, [t.id]: { ...s[t.id], ran: true } }))}/>
-    <Explore open={why} onClose={() => setWhy(false)} client={client} t={t} caps={c} problem={p.problem}
+    <Explore open={why} onClose={() => setWhy(false)} client={client} t={t} caps={c} problem={p.problem} aiCaps={w ? p.aiCaps : undefined}
       onCaps={next => { if (w) changeScope(w.id, () => 'Changed in “Why this solution?”', x => { x.config.capabilities = next; }); else setCaps(s => ({ ...s, [t.id]: next })); }}
       onAlternative={id => { setWhy(false); setAdded(a => [...new Set([...a, id])]); setFocus(id); }}/>
     <Dialog open={picking} onClose={() => setPicking(false)} title="Choose any template" closable className="tpl28">
@@ -386,7 +389,10 @@ function Scope(x: PW) {
     const cap = t.capabilities.find(y => y.id === id);
     if (!cap || cap.core) return;
     apply(() => (on ? 'Added ' : 'Removed ') + cap.name, wk => { wk.config.capabilities = on ? [...new Set([...wk.config.capabilities, id])] : wk.config.capabilities.filter(y => y !== id); });
+    if (!on && p.aiCaps?.includes(id)) editP(x => { x.aiCaps = (x.aiCaps ?? []).filter(y => y !== id); });
   };
+  /** An accepted AI suggestion: switched on like any change, and remembered as the model's suggestion. */
+  const acceptCap = (id: string) => { toggleCap(id, true); editP(x => { x.aiCaps = [...new Set([...(x.aiCaps ?? []), id])]; }); };
   const last = [...(p.changes ?? [])].reverse().find(y => !y.undone && y.workId === w.id);
   const undo = () => { if (!last) return; edit(s => {
     const entry = s.projects?.find(y => y.id === p.id)?.changes?.find(y => y.id === last.id);
@@ -418,9 +424,9 @@ function Scope(x: PW) {
     {flash && <div className="change-flash" role="status" aria-live="polite"><Check size={15} aria-hidden="true"/><span>{flash}</span><small>Requirements, tests and estimate updated</small>
       {last && <button type="button" className="btn-link sm" onClick={undo}><Undo2 size={13}/> Undo</button>}</div>}
     <h2 className="p27-sub">What it does</h2>
-    <CapabilitySuggestions p={p} w={w} t={t} client={client} toggleCap={toggleCap}/>
+    <CapabilitySuggestions p={p} w={w} t={t} client={client} toggleCap={(id) => acceptCap(id)}/>
     {t.capabilities.filter(y => y.core).map(cap => <Toggle key={cap.id} checked label={cap.name} detail={cap.detail} onChange={() => {}} locked="Always included"/>)}
-    {t.capabilities.filter(y => !y.core).map(cap => <Toggle key={cap.id} checked={c.capabilities.includes(cap.id)} label={cap.name} detail={<>{cap.detail} <span className="muted">+{cap.hours} h{cap.needs ? ' · needs ' + t.integrations.find(i => i.id === cap.needs)?.name.toLowerCase() : ''}</span></>} onChange={on => toggleCap(cap.id, on)}/>)}
+    {t.capabilities.filter(y => !y.core).map(cap => <Toggle key={cap.id} checked={c.capabilities.includes(cap.id)} label={cap.name} detail={<>{cap.detail} <span className="muted">+{cap.hours} h{cap.needs ? ' · needs ' + t.integrations.find(i => i.id === cap.needs)?.name.toLowerCase() : ''}{c.capabilities.includes(cap.id) && p.aiCaps?.includes(cap.id) ? ' · ' + AI_SUGGESTED : ''}</span></>} onChange={on => toggleCap(cap.id, on)}/>)}
     {rules.length > 0 && <><h2 className="p27-sub">Business rules</h2>
       <div className="rule-list">{rules.map(r => <RuleField key={r.id + v[r.id]} rule={r} value={v[r.id]} onCommit={n => apply(() => `${r.label} ${ruleText(r, n)} (was ${ruleText(r, v[r.id])})`, wk => { wk.config.rules = { ...wk.config.rules, [r.id]: n }; })}/>)}</div></>}
     <h2 className="p27-sub">What it needs from {client.name}</h2>

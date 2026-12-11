@@ -23,6 +23,8 @@ export type RevisionDraft = {
   stage: 'capture' | 'clarify' | 'review';
   request: string; links: string[]; files: RevisionFile[]; extra: string;
   answers: Record<string, RevisionAnswer>;
+  /** Areas added by accepting an AI suggestion. */
+  aiAreas?: Area[];
   /** Areas the agency added by hand because the request didn't mention them. */
   areas?: Area[];
 };

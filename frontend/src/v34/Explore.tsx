@@ -10,8 +10,11 @@ import { Ask, Understand } from './Opportunity';
 import { signalFor, storyFor, valueFor } from '@agentkit/domain';
 import { Disclosure, reduceMotion } from './ui';
 import { AI_LABEL, byAI } from './aiLabel';
+import { AI_SUGGESTED } from '@agentkit/domain';
 
 type Props = {
+  /** Capabilities on because the agency accepted an AI suggestion. */
+  aiCaps?: string[];
   open: boolean; onClose: () => void; onExplored?: () => void; client: Client; t: Template; caps: string[]; onCaps: (ids: string[]) => void;
   problem?: string; rules?: Record<string, number>; onAlternative?: (id: string) => void;
 };
@@ -35,7 +38,7 @@ function useReveal(root: React.RefObject<HTMLElement>, open: boolean) {
  * evidence it rests on, the difference it makes (played), how it works, then requirements and questions. The assistant
  * answers only from this solution’s configuration, and any change it suggests is a button the agency presses.
  */
-export function Explore({ open, onClose, onExplored, client, t, caps, onCaps, problem, onAlternative }: Props) {
+export function Explore({ open, onClose, onExplored, client, t, caps, onCaps, problem, onAlternative, aiCaps = [] }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const article = useRef<HTMLElement>(null);
   const [assistant, setAssistant] = useState(false);
@@ -132,14 +135,14 @@ export function Explore({ open, onClose, onExplored, client, t, caps, onCaps, pr
               <ul className="plain why-checks">{t.prerequisites.map(x => <li key={x}><Check size={14} aria-hidden="true"/>{x}</li>)}</ul>
             </Disclosure>
             <Disclosure title="Customization">
-              <ul className="cap-toggles">{t.capabilities.filter(c => !c.core).map(c => { const on = enabled.some(e => e.id === c.id); return <li key={c.id}><button type="button" role="switch" aria-checked={on} className={'cap-switch' + (on ? ' on' : '')} onClick={() => toggleCap(c.id, !on)}><span className="knob" aria-hidden="true"/>{c.name}</button><small>{c.detail}</small></li>; })}</ul>
+              <ul className="cap-toggles">{t.capabilities.filter(c => !c.core).map(c => { const on = enabled.some(e => e.id === c.id); return <li key={c.id}><button type="button" role="switch" aria-checked={on} className={'cap-switch' + (on ? ' on' : '')} onClick={() => toggleCap(c.id, !on)}><span className="knob" aria-hidden="true"/>{c.name}</button><small>{c.detail}{on && aiCaps.includes(c.id) ? ' · ' + AI_SUGGESTED : ''}</small></li>; })}</ul>
             </Disclosure>
             <Disclosure title="Limitations"><ul className="plain">{t.limitations.map(x => <li key={x}>{x}</li>)}</ul><p className="muted">{story.human}</p></Disclosure>
           </section>
 
           <section className="xo-sec why-more" id="why-faq" aria-labelledby="why-faq-h">
             <h3 id="why-faq-h">Frequently asked questions</h3>
-            <Understand client={client} t={t} caps={caps} toggleCap={toggleCap} opened={opened} onOpen={id => setOpened(o => [...new Set([...o, id])])} only={['does', 'mcp', 'effort']}/>
+            <Understand aiCaps={aiCaps} client={client} t={t} caps={caps} toggleCap={toggleCap} opened={opened} onOpen={id => setOpened(o => [...new Set([...o, id])])} only={['does', 'mcp', 'effort']}/>
           </section>
           <footer className="why-foot"><button type="button" className="btn-ghost" onClick={() => { markRead(); onClose(); }}><ArrowLeft size={16} aria-hidden="true"/> Back to opportunities</button></footer>
         </article>

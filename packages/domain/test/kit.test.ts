@@ -179,6 +179,23 @@ describe('sample data is plainly sample data', () => {
 });
 
 /** M51: a sentence the model wrote says so in the brief, and survives the save schema. */
+describe('AI origin is kept on accepted choices', () => {
+  test('projects, drafts and revisions accept the AI marks', () => {
+    assert.ok(k.ProjectSchema.shape.aiCaps.safeParse(['quote-doc']).success);
+    assert.ok(k.DraftSchema.shape.aiCaps.safeParse({ 'quote-desk': ['quote-doc'] }).success);
+    assert.ok(k.RevisionDraftSchema.shape.aiAreas.safeParse(['pricing']).success);
+  });
+  test('an AI-suggested capability stays marked when the draft becomes a project, only while it is on', () => {
+    const t = k.templateById('quote-desk')!;
+    const opt = t.capabilities.filter(c => !c.core).map(c => c.id);
+    const s = k.emptyWorkspace();
+    const d = { ...k.blankDraft(), templateId: t.id, selected: [t.id], client: { ...k.blankClient(), name: 'Acme', website: 'acme.example' },
+      caps: { [t.id]: [...t.capabilities.filter(c => c.core).map(c => c.id), opt[0]] }, aiCaps: { [t.id]: [opt[0], opt[1]] } };
+    k.saveDraft(s, d as never);
+    assert.deepEqual(s.projects!.at(-1)!.aiCaps, [opt[0]]);
+  });
+});
+
 describe('AI-written text is labelled', () => {
   test('requirements and the opening paragraph carry the label; typed ones don’t', () => {
     const { s, p } = workspaceWith('quote-desk');

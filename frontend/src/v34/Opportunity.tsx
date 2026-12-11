@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { demoAi } from '../api/ai';
 import { useAiFeature } from './Ai';
 import { ArrowRight, ArrowUp, Bot, Check, ChevronDown, Database, Eye, Info, Pencil, Server, User } from 'lucide-react';
-import { buildHours, defaultCapabilities, defaultValue, enabledCapabilities, framingFor, requiredIntegrations, templateById, templates, type Template, AI_WRITTEN } from '@agentkit/domain';
+import { buildHours, defaultCapabilities, defaultValue, enabledCapabilities, framingFor, requiredIntegrations, templateById, templates, type Template, AI_WRITTEN, AI_SUGGESTED } from '@agentkit/domain';
 import { advise, type AdvisorReply } from '@agentkit/domain';
 import { startersFor } from '@agentkit/domain';
 import { SolutionDiagram, type View } from './Diagram';
@@ -143,7 +143,7 @@ export function ProblemSection({ client, t, caps, match, fits, problem, onProble
 
 type QA = { id: string; q: string; a: ReactNode };
 
-export function Understand({ client, t, caps, toggleCap, opened, onOpen, only }: { client: Client; t: Template; caps: string[]; toggleCap: (id: string, on: boolean) => void; opened: string[]; onOpen: (id: string) => void; only?: string[] }) {
+export function Understand({ client, t, caps, toggleCap, opened, onOpen, only, aiCaps = [] }: { client: Client; t: Template; caps: string[]; toggleCap: (id: string, on: boolean) => void; opened: string[]; onOpen: (id: string) => void; only?: string[]; aiCaps?: string[] }) {
   const enabled = enabledCapabilities(t, caps);
   const frame = framingFor(t, caps);
   const needed = requiredIntegrations(t, caps);
@@ -154,7 +154,7 @@ export function Understand({ client, t, caps, toggleCap, opened, onOpen, only }:
     { id: 'does', q: 'What does it do?', a: <><p>{frame.outcome}</p><div className="use-flow"><span className="uf"><User size={15}/>{t.users}</span><ArrowRight size={14}/><span className="uf"><Bot size={15}/>{t.surfaceLabel.split(' · ')[0]}</span>{starter && <><ArrowRight size={14}/><span className="uf quote">“{starter}”</span></>}</div><ul className="pill-list">{enabled.map(c => <li key={c.id}>{c.name}</li>)}</ul></> },
     { id: 'systems', q: `What does ${client.name} need to provide?`, a: <><ul className="sys-grid">{needed.map(i => <li key={i.id} className="on"><Database size={15}/><div><strong>{i.name}</strong><small>{i.examples}</small><small className="scope">Access: {i.scope}</small></div></li>)}</ul><ul className="plain">{t.prerequisites.map(x => <li key={x}>{x}</li>)}</ul></> },
     { id: 'mcp', q: 'What does it depend on?', a: <><div className="mcp-mini"><span><Bot size={15}/>AI assistant</span><i/><span className="mid"><Server size={15}/>MCP server<small>lists the allowed tools</small></span><i/><span><Database size={15}/>{client.name}’s systems</span></div><p>The assistant reaches {client.name}’s systems only through the tools listed on an MCP server hosted by WeKan AI Studios, with the inputs and permissions defined there. It also depends on a model provider and on each connected system being available.</p></> },
-    { id: 'custom', q: 'What can be customised?', a: <><ul className="cap-toggles">{t.capabilities.filter(c => !c.core).map(c => { const on = enabled.some(e => e.id === c.id); return <li key={c.id}><button type="button" role="switch" aria-checked={on} className={'cap-switch' + (on ? ' on' : '')} onClick={() => toggleCap(c.id, !on)}><span className="knob" aria-hidden="true"/>{c.name}</button><small>{c.detail}</small></li>; })}</ul><p className="muted">Name, tone and approved answers are set during the build. Changes here update the demo, diagram and economics.</p></> },
+    { id: 'custom', q: 'What can be customised?', a: <><ul className="cap-toggles">{t.capabilities.filter(c => !c.core).map(c => { const on = enabled.some(e => e.id === c.id); return <li key={c.id}><button type="button" role="switch" aria-checked={on} className={'cap-switch' + (on ? ' on' : '')} onClick={() => toggleCap(c.id, !on)}><span className="knob" aria-hidden="true"/>{c.name}</button><small>{c.detail}{on && aiCaps.includes(c.id) ? ' · ' + AI_SUGGESTED : ''}</small></li>; })}</ul><p className="muted">Name, tone and approved answers are set during the build. Changes here update the demo, diagram and economics.</p></> },
     { id: 'limits', q: 'What are the limitations?', a: <ul className="plain">{t.limitations.map(x => <li key={x}>{x}</li>)}</ul> },
     { id: 'effort', q: 'How much work is it to build?', a: <><div className="difficulty" aria-label={['', 'Light', 'Moderate', 'Substantial'][level] + ' effort'}>{[1, 2, 3].map(n => <i key={n} className={n <= level ? 'on' : ''}/>)}<strong>{['', 'Light', 'Moderate', 'Substantial'][level]}</strong><span>about {hours} hours · {needed.length} connection{needed.length === 1 ? '' : 's'}</span></div><ol className="steps-list">{t.build.map(x => <li key={x}>{x}</li>)}</ol></> },
   ];
