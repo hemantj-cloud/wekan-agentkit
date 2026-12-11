@@ -22,7 +22,7 @@ Owner: the data read from a client's website should give the "Here's what we lea
 | Readable sites with no finding | 1 | 0 |
 | Average model time | 4.6 s | 7.5 s (longest 44 s; the app stops at 20 s and uses the rules) |
 
-Raw numbers: `backend/eval/results/2026-12-11-nemotron-3-ultra_free-*.json`. Usefulness was judged by reading a sample, not scored.
+Raw numbers: `backend/eval/results/2026-12-11-nemotron-3-ultra_free-*.json` (local only; that folder is git-ignored). Usefulness was judged by reading a sample, not scored.
 
 ## Still weak
 
@@ -31,3 +31,5 @@ Raw numbers: `backend/eval/results/2026-12-11-nemotron-3-ultra_free-*.json`. Use
 - Pages that need JavaScript to show text give nothing.
 - `robots.txt` is not checked.
 - The keyword rules can still mislead (a menu's "product catalogue" reads as distribution).
+
+Live demo after deploying, with screenshots: [docs/demo/2026-12-11-stripe](../demo/2026-12-11-stripe/README.md).

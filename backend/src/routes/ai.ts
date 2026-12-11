@@ -5,16 +5,22 @@ import { aiAlerts, aiCalls } from '../db/schema';
 import { requireWorkspace } from '../services/workspace';
 import { isPreview } from '../ai/service';
 import { enabledTasks } from '../ai/modes';
+import { readSession, userFor } from '../auth/session';
+import { workspaces } from '../db/schema';
 
 /**
  * Read-only AI usage for the signed-in workspace (D27): token totals this month per day, per project and per feature, the
  * provider's cost as a reference, the cap and the alerts logged. No price is built on it.
  */
 export function aiRoutes(app: FastifyInstance, { db, env, ai }: Deps) {
-  /** The AI mode (D32) and the tasks that can call the model right now, so screens only offer what's on. Public: no data. */
-  app.get('/api/ai/mode', async () => {
+  /** The AI mode (D32) and the tasks that can call the model right now for this visitor, so screens only offer what's on. */
+  app.get('/api/ai/mode', async req => {
     const model = Boolean(ai?.provider && ai?.model);
-    return { mode: env.AI_MODE, model, tasks: model ? enabledTasks(env.AI_MODE) : [] };
+    // Without a workspace the model runs only when anonymous calls are on, so screens don't claim AI that won't run.
+    const user = env.AI_ANON_ENABLED === '1' ? undefined : await userFor(db, await readSession(db, req).catch(() => undefined)).catch(() => undefined);
+    const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
+    const allowed = env.AI_ANON_ENABLED === '1' || Boolean(ws);
+    return { mode: env.AI_MODE, model, tasks: model && allowed ? enabledTasks(env.AI_MODE) : [] };
   });
 
   app.get('/api/ai/usage', async req => {

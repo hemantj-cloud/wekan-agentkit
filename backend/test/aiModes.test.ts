@@ -56,12 +56,20 @@ describe('AI modes (D32)', () => {
 
   test('GET /api/ai/mode: the mode and the tasks that can call the model (none without a model)', async () => {
     for (const [mode, provider, tasks] of [['full', fakeProvider({}), allTasks.map(t => t.id)], ['partial', fakeProvider({}), ['findings']], ['rules', fakeProvider({}), []], ['full', undefined, []]] as const) {
-      const app = buildServer({ db: ctx.db, env: { ...testEnv(), AI_MODE: mode }, readSite: async () => fakeSite(), aiProvider: provider });
+      const app = buildServer({ db: ctx.db, env: { ...testEnv(), AI_MODE: mode, AI_ANON_ENABLED: '1' }, readSite: async () => fakeSite(), aiProvider: provider });
       await app.ready();
       try {
         const r = await app.inject({ method: 'GET', url: '/api/ai/mode', headers: H });
         expect(r.json()).toEqual({ mode, model: Boolean(provider), tasks });
       } finally { await app.close(); }
     }
+  });
+
+  test('GET /api/ai/mode: a visitor without a workspace gets no tasks while anonymous calls are off', async () => {
+    const app = buildServer({ db: ctx.db, env: { ...testEnv(), AI_MODE: 'full', AI_ANON_ENABLED: '0' }, readSite: async () => fakeSite(), aiProvider: fakeProvider({}) });
+    await app.ready();
+    try {
+      expect((await app.inject({ method: 'GET', url: '/api/ai/mode', headers: H })).json()).toEqual({ mode: 'full', model: true, tasks: [] });
+    } finally { await app.close(); }
   });
 });
