@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
+import { useWorkspace } from '../app/WorkspaceContext';
 import type { DraftAi, DraftAiAnswer, DraftAiFeature } from '../api/drafts';
 import { getAiMode, projectAi, type AiAnswer, type AiFeature, type AiModeDTO, type AiPayloads } from '../api/ai';
 
@@ -28,6 +29,9 @@ const answers = new Map<string, Promise<AiAnswer<unknown>>>();
  */
 export function useProjectAi<F extends AiFeature>(projectId: string, feature: F, key: string, opts: { body?: unknown; when?: boolean } = {}) {
   const on = useAiFeature(feature);
+  const { flush } = useWorkspace();
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
   const [answer, setAnswer] = useState<AiAnswer<AiPayloads[F]> | undefined>();
   const [loading, setLoading] = useState(false);
   const want = on && opts.when !== false;
@@ -35,7 +39,15 @@ export function useProjectAi<F extends AiFeature>(projectId: string, feature: F,
     if (!want) { setAnswer(undefined); return; }
     let live = true;
     const id = [projectId, feature, key].join('|');
-    if (!answers.has(id)) answers.set(id, projectAi(projectId, feature, opts.body).catch(e => { answers.delete(id); throw e; }) as Promise<AiAnswer<unknown>>);
+    if (!answers.has(id)) {
+      const p = (async () => {
+        await flushRef.current().catch(() => {});
+        const res = await projectAi(projectId, feature, opts.body);
+        if (res.source !== 'model' && (res.reason === 'nothing-to-word' || res.reason === 'error')) answers.delete(id);
+        return res;
+      })().catch(e => { answers.delete(id); throw e; });
+      answers.set(id, p as Promise<AiAnswer<unknown>>);
+    }
     setLoading(true);
     answers.get(id)!.then(a => { if (live) setAnswer(a as AiAnswer<AiPayloads[F]>); }, () => { if (live) setAnswer(undefined); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };

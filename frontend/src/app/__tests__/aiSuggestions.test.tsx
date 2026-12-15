@@ -5,9 +5,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { blankClient, createProject, emptyWorkspace, templateById, upsertClient, type Project, type Workspace } from '@agentkit/domain';
 
 /* M42 (D32): AI suggestions on Discovery → scope. Only in AI_MODE=full with a model; accepted one at a time; a fallback shows nothing. */
+const ws = vi.hoisted(() => ({ flush: vi.fn(async () => {}) }));
 const ai = vi.hoisted(() => ({ getAiMode: vi.fn(), projectAi: vi.fn() }));
 vi.mock('../../api/ai', () => ai);
-vi.mock('../WorkspaceContext', () => ({ useWorkspace: () => ({ accept: vi.fn(), flush: vi.fn(async () => {}) }) }));
+vi.mock('../WorkspaceContext', () => ({ useWorkspace: () => ({ accept: vi.fn(), flush: ws.flush }) }));
 vi.mock('../../api/clients', () => ({ readClientSite: vi.fn(() => new Promise(() => {})) }));
 
 const { Discover } = await import('../../v34/Discover');
@@ -56,8 +57,22 @@ afterEach(cleanup);
 
 describe('AI suggestions on the scope (AI_MODE=full)', () => {
   beforeEach(() => {
+    ws.flush.mockImplementation(async () => {});
     ai.getAiMode.mockResolvedValue({ mode: 'full', model: true, tasks: ALL });
     ai.projectAi.mockImplementation(async (_id: string, feature: string) => feature === 'configuration' ? model.configuration(currentWork) : (model as Record<string, unknown>)[feature] ?? { source: 'fallback', reason: 'mode' });
+  });
+
+  test('waits for pending workspace sync flush before calling projectAi', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    ws.flush.mockImplementation(() => gate);
+    scope();
+    await waitFor(() => expect(ws.flush).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 15));
+    expect(ai.projectAi).not.toHaveBeenCalled();
+    release();
+    await screen.findByRole('region', { name: 'From your notes' });
+    expect(ai.projectAi).toHaveBeenCalled();
   });
 
   test('requirements from the notes: labelled with their quote; Accept adds one from the notes, Dismiss hides it', async () => {
