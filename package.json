@@ -10,7 +10,8 @@
     "test": "npm test -w packages/domain && npm test -w backend && npm test -w frontend",
     "test:e2e": "npm run test:e2e -w frontend",
     "db:generate": "npm run db:generate -w backend",
-    "db:migrate": "npm run db:migrate -w backend"
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:wipe-user": "tsx --env-file=backend/.env backend/scripts/wipe-user.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

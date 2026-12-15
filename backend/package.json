@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:create": "tsx --env-file=.env scripts/create-databases.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file=.env scripts/migrate.ts"
+    "db:migrate": "tsx --env-file=.env scripts/migrate.ts",
+    "db:wipe-user": "tsx --env-file=.env scripts/wipe-user.ts"
   },
   "dependencies": {
     "@agentkit/domain": "*",

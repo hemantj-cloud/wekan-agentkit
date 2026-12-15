@@ -36,6 +36,7 @@ npm run db:generate              # drizzle-kit: new SQL migration from backend/s
 npm run db:migrate               # apply migrations to agentkit_dev (local)
 cd backend && npx tsx --env-file=.env scripts/migrate.ts --prod   # apply migrations to the live agentkit DB (before deploying a schema change; `npm run db:migrate -- --prod` from the root drops the flag and migrates agentkit_dev)
 cd backend && npx tsx --env-file=.env scripts/migrate.ts --test   # apply migrations to agentkit_test
+npm run db:wipe-user -- <email> [--prod|--test] [--dry-run]        # wipe a user, owned workspace, cascaded data, and ai_calls (default: agentkit_dev)
 cd frontend && node tests/e2e.mjs                                  # Playwright + Chrome e2e: onboarding, workspace (E2E_SIGNIN=1, local only), share (BASE=… to target prod)
 cd frontend && SID=… node tests/shots.mjs /home /clients            # screenshots of signed-in routes at both viewports (SID printed by E2E_SIGNIN=1 E2E_KEEP=1)
 cd frontend && SID=… node tests/shots.mjs --all                    # every route at both viewports + axe-core WCAG 2.2 AA scan (report in OUT/axe.json); exits 1 on overflow or any violation
