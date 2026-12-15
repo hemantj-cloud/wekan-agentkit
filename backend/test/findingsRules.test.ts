@@ -29,8 +29,10 @@ describe('findings rules', () => {
     expect(parse([{ ...good, quote: 'We run 40 salons across the country' }]).why).toBeTruthy();
   });
 
-  test('numbers: allowed when the page says them, refused when invented', () => {
-    expect(parse([{ ...good, text: 'The salon is open 7 days a week.', quote: 'Haircuts · Colour' }]).why).toBeUndefined();
+  test('numbers must be supported by the cited passage, not just somewhere on the page', () => {
+    const hours = { ...good, title: 'Opening days', text: 'The salon is open 7 days a week.', quote: 'Open 7 days' };
+    expect(parse([hours]).why).toBeUndefined();
+    expect(parse([{ ...hours, quote: 'Haircuts · Colour' }]).why).toBeTruthy();
     expect(parse([{ ...good, text: 'Calls go to voicemail 30 times a day.' }]).why).toBeTruthy();
   });
 

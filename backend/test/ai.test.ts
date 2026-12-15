@@ -86,7 +86,7 @@ describe('AI service (M34): the model proposes, the rules decide', () => {
   test('workspace monthly cap with alerts at 50/80/100%; a preview account gets the higher cap', async () => {
     await clear();
     const { workspaceId, user } = await savedWorkspace(ctx, 'cap@test.dev');
-    const fake = fakeProvider({ 'brief-intro': '{"intro":"We would like to help your front desk answer every enquiry and book visits without the back and forth."}' }, { costUsd: 6 });
+    const fake = fakeProvider({ 'brief-intro': '{"intro":"We propose a booking desk for the salon. It would help staff answer enquiries and book visits."}' }, { costUsd: 6 });
     const env = { ...testEnv(), AI_WORKSPACE_MONTHLY_USD: 20 };
     const ai = aiService(ctx.db, env, fake);
     const input = { client: 'Salon', agency: 'North', solution: 'Desk', outcome: 'More bookings', fallback: 'Fallback intro.' };
@@ -105,11 +105,11 @@ describe('AI service (M34): the model proposes, the rules decide', () => {
     expect(rankingTask.check([...ids, 'not-a-template'], { facts })).toMatch(/reordering/);
     expect(introTask.check('Save 30% on calls.', { client: '', agency: '', solution: '', outcome: '', fallback: '' })).toMatch(/number/);
     expect(scopeWordingTask.check(['Replies within 5 minutes.'], { lines: ['Answers in 2 minutes.'] })).toMatch(/number/);
-    expect(scopeWordingTask.check(['Replies within two minutes, 2 max.'], { lines: ['Answers in 2 minutes.'] })).toBeUndefined();
+    expect(scopeWordingTask.check(['Reply within 2 minutes.'], { lines: ['Reply within 2 minutes'] })).toBeUndefined();
     const t = templateById('operations-desk')!;
     expect(configurationTask.check(['made-up'], { t, facts, kindCaps: [] })).toMatch(/not in this template/);
-    expect(requirementsTask.check([{ text: 'No Sunday bookings', kind: 'constraint', quote: 'never book on Sundays' }], { notes: 'We never book on Sundays.' })).toBeUndefined();
-    expect(requirementsTask.check([{ text: 'No Sunday bookings', kind: 'constraint', quote: 'closed all weekend long' }], { notes: 'We never book on Sundays.' })).toMatch(/not in the notes/);
+    expect(requirementsTask.check([{ text: 'We never book on Sundays.', kind: 'constraint', quote: 'We never book on Sundays' }], { notes: 'We never book on Sundays.' })).toBeUndefined();
+    expect(requirementsTask.check([{ text: 'Never book on Sundays.', kind: 'constraint', quote: 'closed all weekend long' }], { notes: 'We never book on Sundays.' })).toMatch(/not in the notes/);
     expect(revisionTask.schema.safeParse({ areas: ['pricing', 'nonsense'] }).success).toBe(false);
   });
 

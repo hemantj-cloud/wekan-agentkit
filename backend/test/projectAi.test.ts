@@ -15,12 +15,12 @@ const candidates = (user: string) => (JSON.parse(user.slice(0, user.indexOf('\nS
 const answers = {
   ranking: (user: string) => JSON.stringify({ order: candidates(user).reverse() }),
   requirements: JSON.stringify({ requirements: [
-    { text: 'Book only during opening hours.', kind: 'constraint', quote: 'Bookings must only be made during opening hours' },
-    { text: 'Send a reminder by text the day before.', kind: 'requirement', quote: 'reminders sent by text the day before' },
+    { text: 'Bookings must only be made in opening hours.', kind: 'constraint', quote: 'Bookings must only be made during opening hours' },
+    { text: 'The owner wants reminders sent by text the day before.', kind: 'requirement', quote: 'The owner wants reminders sent by text the day before' },
   ] }),
   configuration: JSON.stringify({ capabilities: ['tasks'] }),
-  'scope-wording': JSON.stringify({ lines: ['Appointments can be booked only while the salon is open.', 'Reply within 2 minutes.'] }),
-  'brief-intro': JSON.stringify({ intro: 'We would love to help your team answer every booking request quickly, so stylists can stay with their clients.' }),
+  'scope-wording': JSON.stringify({ lines: ['Bookings only during opening hours.', 'Reply within 2 minutes.'] }),
+  'brief-intro': JSON.stringify({ intro: 'We propose a desk to help your team handle booking requests. It would organise requests for the team to review.' }),
   'revision-analysis': JSON.stringify({ areas: ['pricing', 'capabilities'] }),
 };
 
@@ -67,7 +67,7 @@ describe('project AI features (M42 A2)', () => {
       const wording = (await A.call('scope-wording')).body;
       expect(wording.source).toBe('model');
       // Only lines whose wording changed come back; the unchanged one ("Reply within 2 minutes") is left out.
-      expect(wording.lines).toEqual([{ id: 'r1', text: 'Bookings only in opening hours', suggested: 'Appointments can be booked only while the salon is open.' }]);
+      expect(wording.lines).toEqual([{ id: 'r1', text: 'Bookings only in opening hours', suggested: 'Bookings only during opening hours.' }]);
 
       const intro = (await A.call('intro')).body;
       expect(intro).toMatchObject({ source: 'model' });

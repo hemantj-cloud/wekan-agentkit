@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { H, setup, testEnv } from './helpers';
+import { unknownAdvice } from '../src/ai/voice';
 import { fakeProvider } from '../src/ai/provider';
 import { buildServer } from '../src/server';
 
@@ -30,8 +31,13 @@ describe('demo AI (M52)', () => {
   });
 
   test('an answer with a price or a new number is not shown', async () => {
-    const good = await ask('ask', question, { advice: JSON.stringify({ answer: 'It is not decided yet, so confirm it with the client.' }) });
+    const good = await ask('ask', question, { advice: JSON.stringify({ answer: unknownAdvice }) });
     expect(good.body.source).toBe('model');
+    expect(good.calls[0].user).not.toContain(question.answer);
+    const known = JSON.parse(good.calls[0].user.split('\nShape')[0]).statements as string[];
+    const estimate = known.find(line => line.startsWith('The estimated build effort'))!;
+    const supported = await ask('ask', { ...question, question: 'How long to build?' }, { advice: JSON.stringify({ answer: estimate }) });
+    expect(supported.body).toMatchObject({ source: 'model', answer: estimate });
     for (const answer of ['It costs $500 to run offline.', 'It keeps working offline for 987 days.', 'The specification does not say.']) {
       const bad = await ask('ask', question, { advice: JSON.stringify({ answer }) });
       expect(bad.body).toMatchObject({ source: 'fallback', answer: '' });

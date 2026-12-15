@@ -175,14 +175,15 @@ export function Ask({ client, t, caps, toggleCap, alternatives, value, onAsked, 
     const question = q.trim();
     if (!question) return;
     const r = advise({ t, caps, clientName: client.name, alternatives, value }, question);
-    const entry = { q: question, r, wait: aiOn };
+    // Preserve the domain explanation when it accompanies an action or a navigation link.
+    const wait = aiOn && !r.apply && !r.actions?.length && !r.link;
+    const entry = { q: question, r, wait };
     setLog(l => [...l, entry]);
     setText('');
     onAsked();
-    if (!aiOn) return;
-    // The model words the answer from the specification; changes, figures and links stay the rules' (D19).
+    if (!wait) return;
     const done = (answer?: string) => setLog(l => l.map(x => x === entry ? { q: question, r: answer ? { ...r, text: answer } : r, ai: Boolean(answer) } : x));
-    demoAi<{ answer: string }>('ask', { templateId: t.id, caps, question, answer: r.text, points: r.points ?? [] })
+    demoAi<{ answer: string }>('ask', { templateId: t.id, caps, question })
       .then(a => done(a.source === 'model' ? a.answer : undefined), () => done());
   }
   const submit = (e: FormEvent) => { e.preventDefault(); ask(text); };
