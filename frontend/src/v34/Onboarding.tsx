@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, FileText, Globe, HeartPulse, Link2, Lock, Paperclip, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
+import { ContextInput, contextKey } from './Context';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, Globe, HeartPulse, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
 import { framingFor, templateById, brandFor, findingsFor, hostOf, inferName, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
-  type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type ClientFile, type Draft, type DraftStage , AI_READS } from '@agentkit/domain';
+  type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
 import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
 import { useTypedFindings } from './Craft';
 import { Brand } from '../screens/Brand';
@@ -10,7 +11,7 @@ import { Explore } from './Explore';
 import { hasRun, savedTraces } from './Playground';
 import { Dialog, TopbarSlot } from './ui';
 import { AI_LABEL, AI_LABEL_INLINE, byAI, editedBy } from './aiLabel';
-import { AI_ORDERED, AiItem, AiSuggestions, useAiFeature, useDismissed, useDraftAi } from './Ai';
+import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useDraftAi } from './Ai';
 import type { DraftAi } from '../api/drafts';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
@@ -239,9 +240,6 @@ function UnderstandingStep({ draft, updateClient, next, rewrite }: { draft: Draf
   </section>;
 }
 
-const readable = /^(text\/|application\/(json|csv))/;
-const normalLink = (s: string) => { const v = s.trim(); return /^https?:\/\//i.test(v) ? v : 'https://' + v; };
-const credential = /\b(password|passwd|api[ _-]?key|secret|token|bearer|private key|ssn)\b|sk-[a-z0-9]{8,}/i;
 type EdTab = 'client' | 'found' | 'add';
 
 /** One place to correct the client, see and correct each finding with its source, and add notes, files or links. Nothing changes until Save changes. */
@@ -252,56 +250,31 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
   const [website, setWebsite] = useState(c.website);
   const [items, setItems] = useState(findings);
   const [editAt, setEditAt] = useState(-1);
-  const [note, setNote] = useState(c.note);
-  const [files, setFiles] = useState<ClientFile[]>(c.files ?? []);
-  const [links, setLinks] = useState<string[]>(c.links ?? []);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [link, setLink] = useState('');
+  const [context, setContext] = useState<Partial<Client>>({});
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const fileInput = useRef<HTMLInputElement>(null);
   // Layout effect: the editor's fresh state is in place before it is first painted.
   useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) { setTab(findings.length ? 'found' : 'add'); setName(c.name); setWebsite(c.website); setItems(findings); setEditAt(-1); setNote(c.note); setFiles(c.files ?? []); setLinks(c.links ?? []); setError(''); setLink(''); setLinkOpen(false); d.showModal(); }
+    if (open && !d.open) { setTab(findings.length ? 'found' : 'add'); setName(c.name); setWebsite(c.website); setItems(findings); setEditAt(-1); setContext({}); setBusy(false); setError(''); d.showModal(); }
     if (!open && d.open) d.close();
   }, [open]);
-  async function add(list: FileList | null) {
-    if (!list) return;
-    setError('');
-    const out: ClientFile[] = [];
-    for (const f of [...list].slice(0, 5)) {
-      if (f.size > 5_000_000) { setError(f.name + ' is larger than 5 MB.'); continue; }
-      const text = readable.test(f.type) || /\.(txt|md|csv)$/i.test(f.name) ? (await f.text()).slice(0, 8000) : undefined;
-      out.push({ name: f.name, size: f.size, type: f.type || 'file', text });
-    }
-    setFiles(cur => [...cur.filter(x => !out.some(o => o.name === x.name)), ...out]);
-  }
-  function addLink(e?: FormEvent) {
-    e?.preventDefault();
-    if (!link.trim()) return;
-    if (!hostOf(link)) return setError('That link doesn’t look right. Try something like docs.example.com/pricing.');
-    const url = normalLink(link);
-    setLinks(cur => [...cur.filter(l => l !== url), url].slice(0, 5));
-    setLink(''); setError(''); setLinkOpen(false);
-  }
   function submit() {
     if (!name.trim()) { setTab('client'); return setError('Add the client’s name.'); }
     if (!hostOf(website)) { setTab('client'); return setError('That website doesn’t look right. Try something like clientname.com.'); }
     const kept = items.map(f => ({ ...f, title: f.title?.trim() || undefined, text: f.text.trim() })).filter(f => f.text);
     const changed = JSON.stringify(kept) !== JSON.stringify(findings);
-    save({ name: name.trim(), nameEdited: c.nameEdited || name.trim() !== c.name, ...(changed ? { findings: kept } : {}), note, files, links });
+    save({ name: name.trim(), nameEdited: c.nameEdited || name.trim() !== c.name, ...(changed ? { findings: kept } : {}), ...context });
     onClose();
     if (hostOf(website) !== hostOf(c.website)) rewrite(website.trim());
   }
   const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((x, j) => j === i ? editedBy(x, { ...patch, source: x.source.startsWith('Edited') ? x.source : 'Edited by you · ' + x.source }) : x));
   const tabs: { id: EdTab; label: string }[] = [{ id: 'client', label: 'Client' }, { id: 'found', label: 'What we found' }, { id: 'add', label: 'Add information' }];
-  const warn = credential.test(note);
-  const readByAi = useAiFeature('ranking');
   return <dialog ref={ref} className="ed2" aria-labelledby="ed2-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
     {open && <div className="ed2-inner">
       <header className="ed2-head"><h2 id="ed2-title">Edit or add information</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={18}/></button></header>
-      <div className="ed2-tabs" role="tablist" aria-label="Sections">{tabs.map(x => <button key={x.id} type="button" role="tab" id={'ed2-tab-' + x.id} aria-selected={tab === x.id} aria-controls={'ed2-panel-' + x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>{x.label}{x.id === 'found' && <small>{items.length}</small>}</button>)}</div>
+      <div className="ed2-tabs" role="tablist" aria-label="Sections">{tabs.map(x => <button key={x.id} type="button" role="tab" disabled={busy} id={'ed2-tab-' + x.id} aria-selected={tab === x.id} aria-controls={'ed2-panel-' + x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>{x.label}{x.id === 'found' && <small>{items.length}</small>}</button>)}</div>
       <div className="ed2-panel" role="tabpanel" id={'ed2-panel-' + tab} aria-labelledby={'ed2-tab-' + tab}>
         {tab === 'client' && <div className="ed2-client">
           <label className="ed2-field"><span>Client name</span><input value={name} maxLength={100} onChange={e => { setName(e.target.value); setError(''); }}/></label>
@@ -323,26 +296,11 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
           </li>; })}</ol> : <p className="muted">No findings from the website. Add what you know under Add information.</p>}
           <p className="ed2-note">The first three appear on the summary. Sources open in a new tab.</p>
         </>}
-        {tab === 'add' && <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); add(e.dataTransfer.files); }}>
-          <div className="ed2-composer">
-            <textarea rows={6} maxLength={2000} value={note} aria-label={'Notes about ' + (name || 'the client')} onChange={e => setNote(e.target.value)} placeholder={`What else should we know about ${name || 'this client'}? For example, how enquiries are handled today.`}/>
-            {linkOpen && <form className="ed-link" onSubmit={addLink} noValidate><input autoFocus value={link} maxLength={300} inputMode="url" placeholder="docs.example.com/pricing" aria-label="Link" onChange={e => { setLink(e.target.value); setError(''); }}/><button type="submit" className="btn-ghost sm" disabled={!link.trim()}>Add link</button></form>}
-            <div className="ed-tools">
-              <button type="button" className="tool-text" onClick={() => fileInput.current?.click()} aria-label="Attach a document"><Paperclip size={15} aria-hidden="true"/> Attach</button>
-              <button type="button" className={'tool-text' + (linkOpen ? ' on' : '')} aria-label="Include a link" aria-expanded={linkOpen} onClick={() => setLinkOpen(!linkOpen)}><Link2 size={15} aria-hidden="true"/> Link</button>
-              <input ref={fileInput} type="file" multiple hidden aria-label="Choose files" onChange={(e: ChangeEvent<HTMLInputElement>) => { add(e.target.files); e.target.value = ''; }}/>
-            </div>
-          </div>
-          {(files.length > 0 || links.length > 0) && <ul className="attached">
-            {files.map(f => <li key={f.name}><FileText size={14} aria-hidden="true"/><span>{f.name}</span><button type="button" className="icon-btn" aria-label={'Remove ' + f.name} onClick={() => setFiles(cur => cur.filter(x => x.name !== f.name))}><X size={14}/></button></li>)}
-            {links.map(l => <li key={l}><Link2 size={14} aria-hidden="true"/><span>{l.replace(/^https?:\/\//, '')}</span><button type="button" className="icon-btn" aria-label={'Remove ' + l} onClick={() => setLinks(cur => cur.filter(x => x !== l))}><X size={14}/></button></li>)}
-          </ul>}
-          {readByAi && <p className="ai-by">{AI_READS}: notes and attached text help order the opportunities and suggest capabilities.</p>}
-          <p className={'ed-warn' + (warn ? ' alert' : '')} role={warn ? 'alert' : undefined}><Lock size={13} aria-hidden="true"/>{warn ? 'This looks like a credential. Remove it: don’t share passwords, keys or confidential client information here.' : 'Don’t include passwords, keys or confidential client information. Files are read in this browser and links aren’t opened.'}</p>
-        </div>}
+        {tab === 'add' && <ContextInput editor client={{ ...c, ...context, name }} onBusy={setBusy}
+          update={patch => setContext(current => ({ ...current, ...patch }))}/>}
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
-      <footer className="ed2-foot"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button><button type="button" className="btn-primary" onClick={submit}>Save changes</button></footer>
+      <footer className="ed2-foot"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button><button type="button" className="btn-primary" disabled={busy} onClick={submit}>Save changes</button></footer>
     </div>}
   </dialog>;
 }
@@ -361,7 +319,7 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
   const { options, strong } = useMemo(() => optionsFor(c), [c]);
   const thin = useMemo(() => evidenceStrength(c) === 'thin', [c]);
   // D32: the model may reorder the evidence-backed options (display only); it can't add one (no evidence, no recommendation).
-  const evidenceKey = [c.site?.at ?? '', c.note, (c.files ?? []).map(f => f.name).join(','), (c.links ?? []).join(','), JSON.stringify(c.answers ?? {})].join('|');
+  const evidenceKey = contextKey(c);
   const rank = useDraftAi(ai, 'ranking', evidenceKey, { when: strong && options.length > 1 });
   const order = rank?.order ?? [];
   const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };

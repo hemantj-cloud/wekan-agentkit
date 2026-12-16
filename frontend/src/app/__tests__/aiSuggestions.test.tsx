@@ -86,6 +86,22 @@ describe('AI suggestions on the scope (AI_MODE=full)', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'From your notes' })).toBeNull());
   });
 
+  test('a failed first section can be retried and accepted with its document source', async () => {
+    let tries = 0;
+    ai.projectAi.mockImplementation(async (_id: string, feature: string) => {
+      if (feature === 'configuration') return model.configuration(currentWork);
+      if (feature !== 'requirements') return model['scope-wording'];
+      if (!tries++) throw new Error('offline');
+      return { source: 'model', requirements: [{ ...model.requirements.requirements[0], source: 'file', sourceName: 'Hours.pdf' }] };
+    });
+    const { p, editP } = scope();
+    fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/Hours.pdf/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept: Book only during opening hours.' }));
+    expect(applied(editP, p).requirements?.at(-1)).toMatchObject({ source: 'file', sourceName: 'Hours.pdf' });
+    expect(tries).toBe(2);
+  });
+
   test('clearer wording: Accept replaces that requirement’s text only', async () => {
     const { p, editP } = scope();
     const block = await screen.findByRole('region', { name: 'Clearer wording for the client' });

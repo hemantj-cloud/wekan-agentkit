@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { intakeLimits } from '../model';
 import { templateIds } from '../catalogue';
 
 /** Request/response shapes shared by the backend (validation) and the frontend (types). */
@@ -33,15 +34,20 @@ export const SiteReadSchema = z.object({
   sources: z.array(z.object({ label: str(200), url: str(2000) })).max(6).optional(),
 });
 
-const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative(), type: str(120), text: str(200_000).optional() });
+const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative().max(intakeLimits.fileBytes), type: str(120), text: str(intakeLimits.characters).optional() });
 export const ClientSchema = z.object({
   id: str(64), name: str(120), website: str(300), told: z.array(str(500)).max(20), note: str(5000),
   site: SiteReadSchema.optional(), createdAt: iso, origin: z.literal('imported').optional(), findings: z.array(SiteFindingSchema).max(6).optional(),
   answers: z.record(str(60), str(60)).optional(),
-  files: z.array(ClientFileSchema).max(10).optional(),
+  files: z.array(ClientFileSchema).max(intakeLimits.files).optional(),
   links: z.array(str(300)).max(10).optional(),
+  linkPages: z.array(z.object({ url: str(300), text: str(intakeLimits.characters) })).max(intakeLimits.links).optional(),
   nameEdited: z.boolean().optional(), sample: z.boolean().optional(),
 });
+
+const withinContextLimit = (c: z.infer<typeof ClientSchema>) =>
+  [...(c.files ?? []), ...(c.linkPages ?? [])].reduce((n, item) => n + (item.text?.length ?? 0), 0) <= intakeLimits.characters;
+const contextLimitMessage = 'Keep files and pages under 200,000 characters in total.';
 
 const ProgressSchema = z.object({
   viewed: z.array(str(20)).max(10), done: z.array(str(20)).max(10), opened: z.array(str(60)).max(50).optional(), interactions: z.number().int().nonnegative().optional(),
@@ -52,7 +58,7 @@ const JsonObject = z.record(z.string().max(60), z.unknown());
 
 export const DraftSchema = z.object({
   stage: DraftStageSchema,
-  client: ClientSchema,
+  client: ClientSchema.refine(withinContextLimit, contextLimitMessage),
   templateId: str(40),
   startedAt: iso, updatedAt: iso,
   qStep: z.number().int().min(0).max(10),
@@ -206,7 +212,7 @@ const money = num(1e9);
 
 /** A requirement or constraint in the scope of work. */
 export const RequirementSchema = z.object({
-  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), confirmed: z.boolean(), by: z.literal('ai').optional(),
+  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), sourceName: str(300).optional(), confirmed: z.boolean(), by: z.literal('ai').optional(),
 });
 /** The confirmed scope: when it was confirmed, and the scope fingerprint (`scopeFingerprint`) it was confirmed for. */
 export const ScopeConfirmationSchema = z.object({ at: iso, scope: str(20_000) });
@@ -287,7 +293,7 @@ export const CreateProjectRequest = z.object({
  */
 export const SyncProjectRequest = z.object({
   projects: z.array(ProjectSchema).max(10).default([]),
-  client: ClientSchema.passthrough().optional(),
+  client: ClientSchema.passthrough().refine(withinContextLimit, contextLimitMessage).optional(),
   work: z.array(WorkSchema).max(20).default([]),
 });
 export type SyncProjectBody = z.infer<typeof SyncProjectRequest>;

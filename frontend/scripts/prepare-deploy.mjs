@@ -6,7 +6,7 @@ import { templates } from '@agentkit/domain';
 const API = process.env.API_ORIGIN ?? 'https://wekan-agentkit-api.vercel.app';
 /** No inline scripts and no third-party code. Inline style attributes are used for computed widths and hues; Google profile pictures are the only external images. */
 const CSP = [
-  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://*.googleusercontent.com",
+  "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://*.googleusercontent.com",
   "media-src 'self'", "font-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 if (!existsSync('dist/index.html')) throw new Error('run vite build first');

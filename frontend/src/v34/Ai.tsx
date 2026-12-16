@@ -34,11 +34,19 @@ export function useProjectAi<F extends AiFeature>(projectId: string, feature: F,
   flushRef.current = flush;
   const [answer, setAnswer] = useState<AiAnswer<AiPayloads[F]> | undefined>();
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const id = [projectId, feature, key].join('|');
+  function retry() {
+    answers.delete(id);
+    setAttempt(n => n + 1);
+  }
   const want = on && opts.when !== false;
   useEffect(() => {
-    if (!want) { setAnswer(undefined); return; }
+    setAnswer(undefined);
+    setFailed(false);
+    if (!want) { setLoading(false); return; }
     let live = true;
-    const id = [projectId, feature, key].join('|');
     if (!answers.has(id)) {
       const p = (async () => {
         await flushRef.current().catch(() => {});
@@ -49,10 +57,12 @@ export function useProjectAi<F extends AiFeature>(projectId: string, feature: F,
       answers.set(id, p as Promise<AiAnswer<unknown>>);
     }
     setLoading(true);
-    answers.get(id)!.then(a => { if (live) setAnswer(a as AiAnswer<AiPayloads[F]>); }, () => { if (live) setAnswer(undefined); }).finally(() => { if (live) setLoading(false); });
+    answers.get(id)!.then(a => {
+      if (live) setAnswer(a as AiAnswer<AiPayloads[F]>);
+    }, () => { if (live) setFailed(true); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [want, projectId, feature, key]);
-  return { on, loading, answer: answer?.source === 'model' ? answer : undefined };
+  }, [want, id, attempt]);
+  return { on, loading, retry, incomplete: feature === 'requirements' && (failed || (answer?.source === 'fallback' && answer.reason !== 'no-notes')), answer: answer?.source === 'model' ? answer : undefined };
 }
 
 /**
@@ -64,7 +74,8 @@ export function useDraftAi<F extends DraftAiFeature>(ai: DraftAi | undefined, fe
   const [answer, setAnswer] = useState<DraftAiAnswer<F> | undefined>();
   const want = on && opts.when !== false;
   useEffect(() => {
-    if (!want || !ai) { setAnswer(undefined); return; }
+    setAnswer(undefined);
+    if (!want || !ai) return;
     let live = true;
     const id = ['draft', feature, key].join('|');
     if (!answers.has(id)) answers.set(id, ai(feature, opts.body).catch(e => { answers.delete(id); throw e; }) as Promise<AiAnswer<unknown>>);

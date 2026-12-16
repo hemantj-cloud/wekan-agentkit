@@ -81,6 +81,33 @@ describe('project AI features (M42 A2)', () => {
     } finally { await app.close(); }
   });
 
+  test('requirements reach the last file and linked page with verified source names', async () => {
+    const quotes = ['Managers approve discounts.', 'Customer service reviews all returns.'];
+    const provider = fakeProvider({ requirements: (body: string) => {
+      const notes = JSON.parse(body.split('\nShape')[0]).notes as string;
+      return JSON.stringify({ requirements: quotes.filter(q => notes.includes(q)).map(quote =>
+        ({ kind: 'requirement', text: quote, quote, sourceName: 'invented.docx' })) });
+    } });
+    const { app } = await server('full', provider);
+    try {
+      const A = await project(app, 'intake@test.dev');
+      await mutate(ctx.db, A.workspaceId, s => {
+        const c = s.clients[0];
+        c.files = [
+          { name: 'history.txt', text: 'Past orders. '.repeat(1050), type: 'text/plain', size: 13650 },
+          { name: 'terms.txt', text: quotes[0], type: 'text/plain', size: 27 },
+        ];
+        c.links = ['https://store.example/terms'];
+        c.linkPages = [{ url: c.links[0], text: quotes[1] }];
+      });
+      const first = (await A.call('requirements')).body;
+      expect(first.sections).toBeGreaterThan(1);
+      const last = (await A.call('requirements', { section: first.sections - 1 })).body;
+      expect(last.requirements.map((r: { sourceName: string }) => r.sourceName)).toEqual(['terms.txt', 'https://store.example/terms']);
+      expect(provider.calls.filter(c => c.task === 'requirements').every(c => JSON.parse(c.user.split('\nShape')[0]).notes.length <= 8000)).toBe(true);
+    } finally { await app.close(); }
+  });
+
   test('a model answer that breaks a rule is refused: requirements not in the notes fall back to none', async () => {
     const bad = fakeProvider({ ...answers, requirements: JSON.stringify({ requirements: [{ text: 'Integrate with their CRM.', kind: 'requirement', quote: 'they use HubSpot for every lead' }] }) });
     const { app } = await server('full', bad);

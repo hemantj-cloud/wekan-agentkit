@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockAgent } from 'undici';
-import { guardedLookup, readSite, MAX_PAGE } from '../src/services/siteReader';
+import { guardedLookup, readContextPage, readSite, MAX_PAGE } from '../src/services/siteReader';
 
 /* Network behaviour of the homepage reader: undici's MockAgent stands in for the sites, a stub stands in for DNS. */
 const records: Record<string, string> = { 'salon-site.com': '93.184.216.34', 'internal-site.com': '10.0.0.5', 'meta-site.com': '169.254.169.254', 'mixed-site.com': '93.184.216.34,127.0.0.1' };
@@ -21,6 +21,18 @@ beforeEach(() => {
 afterEach(async () => { vi.restoreAllMocks(); await mock.close(); });
 
 describe('site reader over the network (stubbed)', () => {
+  it('reads the specified context page and retains text beyond the website summary', async () => {
+    mock.get('https://salon-site.com').intercept({ path: '/services?area=west' }).reply(200,
+      html('Appointments. '.repeat(500) + 'Staff approve exceptions.'), { headers: { 'content-type': 'text/html' } });
+    const text = await readContextPage('https://salon-site.com/services?area=west', { dispatcher: mock });
+    expect(text).toContain('Staff approve exceptions.');
+  });
+
+  it('rejects a non-page response instead of adding an empty reference', async () => {
+    mock.get('https://salon-site.com').intercept({ path: '/image' }).reply(200, 'picture', { headers: { 'content-type': 'image/png' } });
+    await expect(readContextPage('https://salon-site.com/image', { dispatcher: mock })).rejects.toThrow();
+  });
+
   it('reads a public homepage', async () => {
     mock.get('https://salon-site.com').intercept({ path: '/' }).reply(200, html('Walk-ins welcome.'), { headers: { 'content-type': 'text/html' } });
     const site = await readSite('salon-site.com', { dispatcher: mock });

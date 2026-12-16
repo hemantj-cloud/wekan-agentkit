@@ -134,7 +134,7 @@ export function ProblemSection({ client, t, caps, match, fits, problem, onProble
       <span className="ev-title">Why we think so</span>
       {evidence.length ? evidence.map((e, i) => <details key={i} className="ev-chip">
         <summary>{isObserved(e) ? <Eye size={13} aria-hidden="true"/> : <User size={13} aria-hidden="true"/>}{e.label}</summary>
-        <div className="ev-pop">{(e.source === 'site' || e.source === 'note' || e.source === 'file') && e.quote && <q>{e.quote.replace(/^“|”$/g, '')}</q>}<small>{isObserved(e) ? sourceLabel(e, site) : 'What you told us'}</small></div>
+        <div className="ev-pop">{(e.source === 'site' || e.source === 'note' || e.source === 'file') && e.quote && <q>{e.quote.replace(/^“|”$/g, '')}</q>}<small>{isObserved(e) || e.source === 'file' ? sourceLabel(e, site) : 'What you told us'}</small></div>
       </details>) : <span className="muted">{site?.status === 'read' ? 'Nothing on the homepage points to this directly.' : 'We couldn’t read the website, so nothing here is observed.'}</span>}
     </div>
     {!fits && <p className="caution">We haven’t found strong evidence that {client.name} needs this. Confirm the need with them first.</p>}

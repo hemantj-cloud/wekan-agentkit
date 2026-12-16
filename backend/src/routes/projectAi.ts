@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { capabilitiesFor, clientFacts, components, defaultIntro, framingFor, templateById, type Workspace } from '@agentkit/domain';
+import { capabilitiesFor, clientFacts, components, defaultIntro, framingFor, templateById } from '@agentkit/domain';
 import type { Deps } from '../server';
 import { badRequest } from '../errors';
 import { loadWorkspace, requireWorkspace } from '../services/workspace';
 import { projectIn } from './projects';
 import { configurationTask, introTask, rankingTask, requirementsTask, revisionTask, scopeWordingTask, withCore } from '../ai/tasks';
+import { requirementSections, sourceFor } from '../ai/sections';
 import type { AiContext, AiResult } from '../ai/service';
 import type { Task } from '../ai/tasks';
 
@@ -21,12 +22,7 @@ export type AiFeature = typeof AI_FEATURES[number];
 const same = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!;:,]+$/, '').trim();
 const RevisionBody = z.object({ request: z.string().trim().min(1).max(6000) });
 
-/** Everything the agency wrote about the client and this project: the only input requirement discovery may quote. */
-export const notesOf = (s: Workspace, projectId: string) => {
-  const p = projectIn(s, projectId);
-  const c = s.clients.find(x => x.id === p.clientId);
-  return [c?.note, p.problem, p.process, ...(c?.files ?? []).map(f => f.text)].map(x => x?.trim()).filter(Boolean).join('\n\n');
-};
+const SectionBody = z.object({ section: z.number().int().nonnegative().default(0) });
 
 export function projectAiRoutes(app: FastifyInstance, { db, ai }: Deps) {
   app.post('/api/projects/:id/ai/:feature', async (req: FastifyRequest) => {
@@ -49,10 +45,19 @@ export function projectAiRoutes(app: FastifyInstance, { db, ai }: Deps) {
         return { feature, source: r.source, reason: r.reason, order: r.output };
       }
       case 'requirements': {
-        const notes = notesOf(s, p.id);
-        const r = notes ? await run(requirementsTask, { notes }) : { output: [] as never[], source: 'fallback' as const, reason: 'no-notes' };
+        const { section } = SectionBody.parse(req.body ?? {});
+        const sections = requirementSections(client, p);
+        const part = sections[section];
+        if (!part) return { feature, source: 'fallback', reason: 'no-notes', requirements: [], sections: sections.length };
+        const r = await run(requirementsTask, { notes: part.notes });
         const have = new Set((p.requirements ?? []).map(x => x.text.trim().toLowerCase()));
-        return { feature, source: r.source, reason: r.reason, requirements: r.output.filter(x => !have.has(x.text.trim().toLowerCase())) };
+        const requirements = r.output.flatMap(item => {
+          const source = sourceFor(part, item.quote);
+          if (!source || have.has(item.text.trim().toLowerCase())) return [];
+          have.add(item.text.trim().toLowerCase());
+          return [{ ...item, sourceName: source.name, source: source.file ? 'file' : 'note' }];
+        });
+        return { feature, source: r.source, reason: r.reason, requirements, sections: sections.length };
       }
       case 'configuration': {
         if (!w || !t) throw badRequest('Choose a solution first.');

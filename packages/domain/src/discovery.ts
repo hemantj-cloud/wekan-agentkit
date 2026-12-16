@@ -21,7 +21,7 @@ export type FindingIcon = 'business' | 'service' | 'quote' | 'catalogue' | 'book
 /** One thing learned about the client. `title` is the short bold line; `text` the supporting sentence. */
 /** `quote` is verbatim homepage text; `by: 'ai'` marks a finding an AI wrote, whose quote was checked against the page (M34). */
 export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon; quote?: string; by?: 'ai' };
-export type Evidence = { templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
+export type Evidence = { sourceName?: string; templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
 export type Kind = 'insurance' | 'legal' | 'saas' | 'supplier' | 'professional' | 'organization' | 'general';
 
 export type ClientFacts = { name: string; website: string; site?: SiteRead; told: string[]; note: string; files?: { name: string; text?: string }[]; extra?: Evidence[] };
@@ -136,7 +136,7 @@ export function evidenceFor(facts: ClientFacts): Evidence[] {
     if (need) found.push({ templateId: need.template, label: need.label, quote: 'You told us', source: 'told', weight: 5 });
   }
   found.push(...textEvidence(facts.note, 'note'));
-  for (const f of facts.files ?? []) if (f.text) found.push(...textEvidence(f.text, 'file').map(e => ({ ...e, quote: e.quote + ' · ' + f.name })));
+  for (const f of facts.files ?? []) if (f.text) found.push(...textEvidence(f.text, 'file').map(e => ({ ...e, sourceName: f.name, quote: e.quote + ' · ' + f.name })));
   found.push(...(facts.extra ?? []));
   return found;
 }
@@ -197,7 +197,7 @@ export function hostOf(raw: string) {
 }
 
 export const sourceLabel = (e: Evidence, site?: SiteRead) =>
-  e.source === 'told' ? 'You told us' : e.source === 'answer' ? 'Your answer' : e.source === 'note' ? 'From your note' : e.source === 'file' ? 'From your file'
+  e.source === 'told' ? 'You told us' : e.source === 'answer' ? 'Your answer' : e.source === 'note' ? 'From your note' : e.source === 'file' ? (e.sourceName ?? 'From your file')
   : siteSource(site);
 
 /** Where a read came from, for the label beside it. A prepared summary (the labelled sample client, M35) says so; there are no fictional reads in production. */

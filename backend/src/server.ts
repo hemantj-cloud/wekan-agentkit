@@ -17,7 +17,7 @@ import { projectRoutes } from './routes/projects';
 import { billingRoutes } from './routes/billing';
 import { attachSite, findOpenDraft, getOrCreateDraft, putDraft, restartDraft, saveOnboarding } from './services/onboarding';
 import { limit } from './services/rateLimit';
-import { readSite } from './services/siteReader';
+import { readContextPage, readSite } from './services/siteReader';
 import { cachedRead } from './services/siteCache';
 import type { Env } from './config/env';
 import type { SiteRead } from '@agentkit/domain';
@@ -178,6 +178,18 @@ export function buildServer(deps: Deps) {
   app.post('/api/onboarding/restart', async (req, reply) => {
     const session = await sessionOf(req, reply);
     return { draft: await restartDraft(db, session) };
+  });
+
+  app.post('/api/context/page', async (req, reply) => {
+    const { url } = SiteReadRequest.parse(req.body);
+    if (!/^https?:\/\//i.test(url) || url.length > 300) throw badRequest('Enter a public web page address.');
+    const session = await sessionOf(req, reply);
+    await limit(db, 'context:' + session.idHash, 10, 60_000);
+    try {
+      return { text: await readContextPage(url) };
+    } catch {
+      throw badRequest('Could not read this public page. Paste the relevant text or attach a document instead.');
+    }
   });
 
   app.post('/api/onboarding/site-read', async (req, reply) => {

@@ -5,14 +5,14 @@ import {
   buildHours, compatible, customConnectorHours, defaultValue, enabledCapabilities, framingFor, knownSystems, requiredIntegrations, ruleText, ruleValues, rulesFor, templateById, templates,
   type Rule, type Template,
 } from '@agentkit/domain';
-import { ContextInput } from './Context';
+import { ContextInput, contextKey } from './Context';
 import { SolutionDiagram, type View } from './Diagram';
 import { AI_WRITTEN, AI_SUGGESTED, AI_READS, findingsFor, hostOf, nameOf, siteSource, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
 import { Experience, AppPreview } from './Experience';
 import { Explore } from './Explore';
 import { answerLabel, joinAnswer, splitAnswer, type Asked, type Question } from '@agentkit/domain';
 import {
-  addComponent, applySystemAnswer, baseFacts, capabilitiesFor, components, createProject, customConnectors, demoClientFor, isCustomSystem, layersFor,
+  clientDocuments, addComponent, applySystemAnswer, baseFacts, capabilitiesFor, components, createProject, customConnectors, demoClientFor, isCustomSystem, layersFor,
   rankedFor, reviewBlocks, reviewOf, scopeFingerprint, syncEffort, type Client, type Config, type Requirement, type Work,
 } from '@agentkit/domain';
 import { Ask } from './Opportunity';
@@ -49,6 +49,7 @@ const contextGain: Record<string, (name: string) => string> = {
 /* ---------- A1 · Client details ---------- */
 
 function ClientDetails({ p, client, works, query, editP, editClient, go, questions, state }: P & { questions: Asked[] }) {
+  const [intakeBusy, setIntakeBusy] = useState(false);
   const welcome = query.has('welcome');
   const [name, setName] = useState(client.name);
   const [website, setWebsite] = useState(client.website);
@@ -78,8 +79,8 @@ function ClientDetails({ p, client, works, query, editP, editClient, go, questio
     <h2 className="p27-sub">Anything else worth knowing? <small>Optional</small></h2>
     <p className="muted p27-help">How they work today, what they’ve tried, what matters to them. The more you share, the more the suggestions sound like {client.name}. Shared with every project for {client.name}.</p>
     {gains.length > 0 && <ul className="gains">{gains.map(g => <li key={g}><Plus size={15} aria-hidden="true"/>{g}</li>)}</ul>}
-    <ContextInput client={client} update={editClient}/>
-    <Dock note={p.clientConfirmed && <span className="muted">Confirmed {fmtDate(p.clientConfirmed)}</span>}><button className="btn-primary lg" onClick={confirm}>Looks right, continue <ArrowRight size={18}/></button></Dock>
+    <ContextInput onBusy={setIntakeBusy} client={client} update={editClient}/>
+    <Dock note={p.clientConfirmed && <span className="muted">Confirmed {fmtDate(p.clientConfirmed)}</span>}><button className="btn-primary lg" disabled={intakeBusy} onClick={confirm}>Looks right, continue <ArrowRight size={18}/></button></Dock>
   </section>;
 }
 
@@ -179,10 +180,12 @@ function useSiteRead(client: Client, _editClient: P['editClient']) {
 }
 
 function Understanding({ p, client, works, editP, editClient, go, questions }: P & { questions: Asked[] }) {
+  const [intakeBusy, setIntakeBusy] = useState(false);
   const reading = useSiteRead(client, editClient);
   // The problem is sent to the model for requirements, the solution order and the proposal opening when those are on.
   const readsReq = useAiFeature('requirements'), readsRank = useAiFeature('ranking');
   const readByAi = readsReq || readsRank;
+  const documents = clientDocuments(client);
   const facts = baseFacts(client);
   const all = useMemo(() => client.findings ?? findingsFor(facts), [client.site, client.findings, client.name]);
   const shown = all.slice(0, 3);
@@ -215,16 +218,17 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
       </li>; })}</ul>
       : <p className="st-empty">{read ? `The website didn’t say much about how ${client.name} works.` : 'Nothing was read from a website.'} Add what you know below.</p>}
     <div className="st-know-foot">
-      <button type="button" className="st-edit" onClick={() => setAdding(!adding)} aria-expanded={adding}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
+      <button type="button" className="st-edit" disabled={intakeBusy} onClick={() => setAdding(!adding)} aria-expanded={adding}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
     </div>
-    {adding && <div className="p27-add"><ContextInput client={client} update={editClient} initial="note"/></div>}
+    {adding && <div className="p27-add"><ContextInput onBusy={setIntakeBusy} client={client} update={editClient} initial="note"/></div>}
     <div className="p27-groups">
-      {(told.length > 0 || client.note.trim()) && <div className="p27-group"><h2><Check size={15} aria-hidden="true"/> From you</h2><ul>
+      {(told.length > 0 || client.note.trim() || documents.length > 0) && <div className="p27-group"><h2><Check size={15} aria-hidden="true"/> From you</h2><ul>
         {told.map(x => <li key={x.q}><small>{x.q}</small>{x.a}</li>)}
+        {documents.map((doc, i) => <li key={i}><small>{doc.text ? 'Source' : 'No text available'}</small>{doc.name}</li>)}
         {client.note.trim() && <li><small>Your notes</small>{client.note.length > 200 ? client.note.slice(0, 200) + '…' : client.note}</li>}
       </ul></div>}
       {lead && <div className="p27-group inferred"><h2><Layers size={15} aria-hidden="true"/> What it points to <small>Inferred</small></h2>
-        <p><strong>{framingFor(lead.template, capabilitiesFor(lead.template, client)).name}</strong>{strongest(lead) ? <> · {strongest(lead).label}</> : null}</p>
+        <p><strong>{framingFor(lead.template, capabilitiesFor(lead.template, client)).name}</strong>{strongest(lead) ? <> · {strongest(lead).label}{strongest(lead).sourceName && <small> · {strongest(lead).sourceName}</small>}</> : null}</p>
         <p className="fine">An inference until {client.name} confirms it.</p></div>}
       {open.length > 0 && <div className="p27-group open"><h2><CircleAlert size={15} aria-hidden="true"/> Still to confirm</h2><ul>{open.slice(0, 4).map(o => <li key={o}>{o}</li>)}</ul>
         <p className="fine">These carry forward into the scope. They don’t block you.</p></div>}
@@ -232,7 +236,7 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
     <label className="p27-problem"><span>What should change for {client.name}? <small>Optional · it sharpens the recommendation{readByAi ? ' · ' + AI_READS : ''}</small></span>
       <textarea rows={2} maxLength={400} defaultValue={p.problem ?? ''} placeholder={`For example, ${client.name}’s enquiries wait until the next morning`}
         onBlur={e => { const v = e.target.value.trim(); if (v !== (p.problem ?? '')) editP((x, s) => { x.problem = v || undefined; for (const w of components(s, x)) w.problem = v || undefined; }); }}/></label>
-    <Dock note={p.problemConfirmed && <span className="muted">Confirmed {fmtDate(p.problemConfirmed)}</span>}><button className="btn-primary lg" disabled={reading} onClick={confirm}>Find solutions <ArrowRight size={18}/></button></Dock>
+    <Dock note={p.problemConfirmed && <span className="muted">Confirmed {fmtDate(p.problemConfirmed)}</span>}><button className="btn-primary lg" disabled={reading || intakeBusy} onClick={confirm}>Find solutions <ArrowRight size={18}/></button></Dock>
   </section>;
 }
 
@@ -253,7 +257,7 @@ function Solutions({ state, p, client, works, edit, editP, go, link, changeScope
   const ranked = useMemo(() => rankedFor({ ...client, note: [client.note, p.problem].filter(Boolean).join('\n') }), [client, p.problem]);
   const strong = ranked.recommended.length > 0;
   // M42 A3 (D32): the model may reorder the evidence-backed options; it can't add one (no evidence, no recommendation).
-  const aiRank = useProjectAi(p.id, 'ranking', [client.site?.at ?? '', client.note, p.problem ?? ''].join('|'), { when: ranked.recommended.length > 1 });
+  const aiRank = useProjectAi(p.id, 'ranking', [contextKey(client), p.problem ?? ''].join('|'), { when: ranked.recommended.length > 1 });
   const order = aiRank.answer?.order ?? [];
   const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
   const base = strong ? (order.length ? [...ranked.recommended].sort((a, b) => at(a.template.id) - at(b.template.id)) : ranked.recommended) : ranked.all.slice(0, 3);
@@ -536,17 +540,20 @@ function Requirements({ p, client, works, w, editP, go, toggleCap }: PW & { togg
     setText('');
   }
   // M42 A4, A6 (D32): requirements suggested from the agency's own notes, and clearer wording for the ones listed.
-  const notesKey = [client.note, p.problem, p.process, ...(client.files ?? []).map(f => f.name + ':' + (f.text?.length ?? 0))].join('|');
-  const fromNotes = useProjectAi(p.id, 'requirements', notesKey, { when: Boolean(notesKey.replace(/\|/g, '').trim()) });
+  const notes = [client.note, p.problem, p.process, ...clientDocuments(client).map(f => f.text)];
+  const notesKey = JSON.stringify([contextKey(client), p.problem, p.process]);
+  const fromNotes = useProjectAi(p.id, 'requirements', notesKey, { when: notes.some(n => n?.trim()) });
   const wording = useProjectAi(p.id, 'scope-wording', list.map(r => r.id + ':' + r.text).join('|'), { when: list.length > 0 });
   const dismissed = useDismissed();
   const have = new Set(list.map(r => r.text.trim().toLowerCase()));
   const proposed = (fromNotes.answer?.requirements ?? []).filter(r => !have.has(r.text.trim().toLowerCase()) && !dismissed.has('req:' + r.text));
   const reworded = (wording.answer?.lines ?? []).filter(l => list.some(r => r.id === l.id && r.text === l.text) && !dismissed.has('word:' + l.id + l.suggested));
   return <div className="reqs">
-    {proposed.length > 0 && <AiSuggestions title="From your notes" note="Each one quotes your notes. Accepted requirements are yours to edit; nothing is added until you accept.">
-      {proposed.map(r => <AiItem key={r.text} label={r.text} detail={<>{r.kind === 'constraint' ? 'Constraint' : 'Requirement'} · “{r.quote}”</>}
-        onAccept={() => editP(x => { x.requirements = [...(x.requirements ?? []), { id: crypto.randomUUID(), text: r.text, kind: r.kind, source: 'note', confirmed: false, by: 'ai' }]; })}
+    {fromNotes.loading && <p className="fine" role="status">Checking notes and documents for requirements…</p>}
+    {(fromNotes.incomplete || fromNotes.answer?.incomplete) && <p role="status" className="fine">Some sections could not be checked. Review the original sources for missing requirements. <button type="button" className="btn-link" onClick={fromNotes.retry}>Check again</button></p>}
+    {proposed.length > 0 && <AiSuggestions title="From your notes" note="Check each quote against its source before accepting.">
+      {proposed.map(r => <AiItem key={r.text} label={r.text} detail={<>{r.sourceName && r.sourceName + ' · '}{r.kind === 'constraint' ? 'Constraint' : 'Requirement'} · “{r.quote}”</>}
+        onAccept={() => editP(x => { x.requirements = [...(x.requirements ?? []), { id: crypto.randomUUID(), text: r.text, kind: r.kind, source: r.source ?? 'note', sourceName: r.sourceName, confirmed: false, by: 'ai' }]; })}
         onDismiss={() => dismissed.add('req:' + r.text)}>{r.text}</AiItem>)}
     </AiSuggestions>}
     {reworded.length > 0 && <AiSuggestions title="Clearer wording for the client" note="Same meaning and numbers; the proposal uses the wording you accept.">
@@ -556,7 +563,7 @@ function Requirements({ p, client, works, w, editP, go, toggleCap }: PW & { togg
     </AiSuggestions>}
     {list.length ? <ul className="req-list">{list.map(r => { const f = assessRequirement(r.text, works); return <li key={r.id} className={r.confirmed ? 'confirmed' : ''}>
       <button type="button" role="checkbox" aria-checked={r.confirmed} aria-label={'Confirmed by ' + client.name} className="req-check" onClick={() => editP(x => { const y = x.requirements?.find(z => z.id === r.id); if (y) y.confirmed = !y.confirmed; })}>{r.confirmed && <Check size={12}/>}</button>
-      <span className="grow">{r.text}<small className={'feas feas-' + f.status}>{f.label}</small>{r.by === 'ai' && <small className="ai-by">{AI_WRITTEN}</small>}
+      <span className="grow">{r.text}{r.sourceName && <small className="fine">{r.sourceName}</small>}<small className={'feas feas-' + f.status}>{f.label}</small>{r.by === 'ai' && <small className="ai-by">{AI_WRITTEN}</small>}
         {f.status === 'extension' && f.capability?.workId === w.id && <button type="button" className="btn-link sm" onClick={() => toggleCap(f.capability!.id, true)}><Plus size={13}/> Add {f.capability.name}</button>}
         {f.status === 'other' && <button type="button" className="btn-link sm" onClick={() => go('discover', 'solutions')}>Look at solutions</button>}
       </span>
@@ -573,7 +580,7 @@ function Requirements({ p, client, works, w, editP, go, toggleCap }: PW & { togg
 
 /** M42 A5 (D32): optional capabilities the model suggests from the client evidence; each is turned on only when accepted. */
 function CapabilitySuggestions({ p, w, t, client, toggleCap }: { p: PW['p']; w: PW['w']; t: PW['t']; client: PW['client']; toggleCap: (id: string, on: boolean) => void }) {
-  const ai = useProjectAi(p.id, 'configuration', [w.id, client.site?.at ?? '', client.note.length, p.problem ?? ''].join('|'));
+  const ai = useProjectAi(p.id, 'configuration', [w.id, contextKey(client), p.problem ?? ''].join('|'));
   const dismissed = useDismissed();
   const off = t.capabilities.filter(cap => !cap.core && !w.config.capabilities.includes(cap.id) && ai.answer?.workId === w.id && ai.answer.capabilities.includes(cap.id) && !dismissed.has(cap.id));
   if (!off.length) return null;

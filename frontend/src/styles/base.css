@@ -112,3 +112,14 @@ button, input, textarea, select { font-family: inherit; }
 .cs-wait { display: flex; align-items: center; gap: 10px; }
 .cs-wait small, .cs-user small { color: var(--muted); font-size: 12.5px; }
 .cs-user small { display: block; text-align: right; }
+
+/* Intake previews use the same controls in onboarding and project discovery. */
+.context-input { min-width: 0; overflow-wrap: anywhere; }
+.context-input .intake-hint { margin: 10px 0; line-height: 1.45; }
+.intake-source { display: flex; align-items: flex-start; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; }
+.intake-source details { min-width: 0; flex: 1; }
+.intake-source summary { cursor: pointer; padding-block: 6px; font-size: var(--fs-sm); }
+.intake-source pre { max-height: 180px; overflow: auto; white-space: pre-wrap; font: inherit; margin: 8px 0; }
+.context-input form input { min-width: 0; }
+
+.p27-group li, .p27-group small, .req-list small, .why-src, .why-reasons small, .ai-sugg small { overflow-wrap: anywhere; }

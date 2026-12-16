@@ -11,12 +11,14 @@ export type AgencyFocus = 'web' | 'marketing' | 'ecommerce' | 'software' | 'auto
 export type Developers = 'yes' | 'some' | 'no';
 export type Agency = { focus?: AgencyFocus; developers?: Developers };
 
+export const intakeLimits = { files: 10, links: 5, fileBytes: 5_000_000, characters: 200_000, section: 8000 } as const;
 export type ClientFile = { name: string; size: number; type: string; text?: string };
 export type Client = { id: string; name: string; website: string; told: string[]; note: string; site?: SiteRead; createdAt: string; origin?: 'imported'; answers?: Answers; files?: ClientFile[];
   /** The fixed, fictional, labelled sample business (Path B, Q-V4). Defined on the server, never saved as a client. */
   sample?: boolean;
-  /** Extra context links the agency added. Stored as given; never fetched. */
+  /** Extra context links the agency added. Older links may have no saved page text. */
   links?: string[];
+  linkPages?: { url: string; text: string }[];
   /** Findings as the agency corrected them. When set, they replace what the read found. */
   findings?: SiteFinding[];
   /** The agency changed the name inferred from the website. */
@@ -96,7 +98,7 @@ export type Draft = {
 };
 
 export type Phase = 'discover' | 'sell' | 'deliver' | 'live';
-export type Requirement = { id: string; text: string; kind: 'requirement' | 'constraint'; source: 'agency' | 'answer' | 'note' | 'file'; confirmed: boolean;
+export type Requirement = { id: string; text: string; kind: 'requirement' | 'constraint'; source: 'agency' | 'answer' | 'note' | 'file'; sourceName?: string; confirmed: boolean;
   /** The model wrote this sentence (an accepted suggestion). Shown wherever the sentence is. */
   by?: 'ai' };
 export type Agreement = { at: string; scope: string; components: { templateId: string; name: string; capabilities: string[] }[]; setup: number; monthly: number; carried?: boolean;
@@ -213,8 +215,12 @@ export function defaultConfig(t: Template, client?: Client): Config {
   };
 }
 
+export function clientDocuments(c: Client) {
+  return [...(c.files ?? []), ...(c.linkPages ?? []).filter(p => c.links?.includes(p.url)).map(p => ({ name: p.url, text: p.text }))];
+}
+
 export function clientFacts(c: Client) {
-  return { name: c.name, website: c.website, site: c.site, told: c.told, note: c.note, files: c.files, extra: answerEvidence(c, c.answers) };
+  return { name: c.name, website: c.website, site: c.site, told: c.told, note: c.note, files: clientDocuments(c), extra: answerEvidence(c, c.answers) };
 }
 export const baseFacts = (c: Client) => ({ ...clientFacts(c), extra: [] });
 

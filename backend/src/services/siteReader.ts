@@ -108,7 +108,7 @@ async function fetchPublic(start: string, limit: number, accept: string, opts: R
         size += part.value.length;
       }
     } finally { reader.cancel().catch(() => {}); }
-    return { url: url.href, headers: response.headers, text: new TextDecoder().decode(Buffer.concat(chunks).subarray(0, limit)) };
+    return { url: url.href, headers: response.headers, atLimit: size >= limit, text: new TextDecoder().decode(Buffer.concat(chunks).subarray(0, limit)) };
   }
   throw new Error('redirects');
 }
@@ -282,4 +282,15 @@ export async function readSite(raw: string, opts: ReadOptions = {}): Promise<Sit
         : 'The website couldn’t be read.',
     };
   }
+}
+
+
+/** Read only the public page explicitly requested by the agency. Keep the path and query. */
+export async function readContextPage(url: string, opts: ReadOptions = {}) {
+  const page = await fetchPublic(url, MAX_PAGE, 'text/html,application/xhtml+xml,text/plain', opts);
+  const type = page.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (page.atLimit || !type || !['text/html', 'application/xhtml+xml', 'text/plain'].includes(type)) throw new Error('Unreadable page');
+  const text = type === 'text/plain' ? page.text.trim() : clean(withoutMenus(visible(page.text)));
+  if (!text || text.length > 200_000 || text.includes('\0')) throw new Error('No usable page text');
+  return text;
 }
