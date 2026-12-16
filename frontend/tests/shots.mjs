@@ -80,7 +80,7 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
     await p.waitForTimeout(500);
     await scan(p, label, '/start/extra (editor)');
     await p.keyboard.press('Escape');
-    await p.locator('.st-nudge button.btn-primary').click();
+    await p.locator('.st-know-foot button.btn-primary').click();
     await p.waitForURL(/opportunities/);
     await p.waitForTimeout(1500);
     await scan(p, label, '/start/opportunities');

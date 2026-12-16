@@ -98,7 +98,7 @@ for (const [label, viewport] of VIEWPORTS) {
   await page.getByRole('button', { name: /^Continue/ }).click();
   await page.waitForURL(/\/start\/extra/, { timeout: 30_000 });
   check(/We couldn’t read unread-clinic-e2e\.invalid/.test(await page.locator('main h1').innerText()), label + ': understanding asks what to know instead of inventing findings');
-  await page.locator('.st-nudge button.btn-primary').click();
+  await page.locator('.st-know-foot button.btn-primary').click();
   await page.waitForURL(/\/start\/opportunities/);
   await page.waitForTimeout(1000);
   const heading = await page.locator('main h1').innerText();

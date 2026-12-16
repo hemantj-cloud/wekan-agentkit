@@ -2885,9 +2885,8 @@ dialog.xo.why .xo-inner.with-assistant .xo-body { grid-template-columns: minmax(
 .st-edit { display: inline-flex; align-items: center; gap: 7px; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; text-decoration: underline; text-decoration-color: rgba(40,20,10,.25); text-underline-offset: 4px; transition: color var(--m-micro), text-decoration-color var(--m-micro); }
 .st-edit:hover { color: var(--cta); text-decoration-color: currentColor; }
 .st-source { margin-left: auto; font-size: 12.5px; color: var(--muted); }
-.st-nudge { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 40px; animation: rise var(--m-reveal) var(--ease-out) both; animation-delay: calc(220ms + var(--i) * var(--m-stagger)); }
-.st-nudge p { margin: 0; font-size: 18px; font-weight: 680; letter-spacing: -.015em; }
-.st-nudge .st-cta { width: auto; padding: 0 26px; flex: none; }
+.st-know .st-findings li > div { overflow-wrap: anywhere; }
+.st-know-foot .st-cta { margin-left: auto; width: auto; padding: 0 26px; flex: none; }
 
 /* ---------- Edit or add information ---------- */
 dialog.ed2 { width: min(760px, calc(100vw - 32px)); height: min(680px, calc(100dvh - 48px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 20px; background: #fff; color: var(--text); box-shadow: 0 50px 120px -40px rgba(30,10,0,.5); overflow: hidden; }
@@ -3305,8 +3304,7 @@ dialog.xp-dialog, dialog.xo, dialog.ed2 { text-align: left; }
   .rd-scene { grid-template-columns: minmax(0, 300px); height: auto; gap: 16px; justify-content: center; }
   .rd-site { height: 150px; }
   .rd-flow { display: none; }
-  .st-nudge { flex-direction: column; align-items: stretch; text-align: left; }
-  .st-nudge .st-cta { width: 100%; }
+  .st-know-foot .st-cta { width: 100%; }
   .st-preview { --pz: .62; height: 340px; }
   .xp-bar { grid-template-columns: minmax(0, 1fr) auto; }
   .xp-acts { display: none; }
@@ -3335,7 +3333,6 @@ dialog.xp-dialog, dialog.xo, dialog.ed2 { text-align: left; }
   .st-know { padding-top: 0; }
   .st-know h1 { margin-bottom: 16px; }
   .st-findings li { padding: 14px 0; }
-  .st-nudge { margin-top: 24px; }
   .st-hero h1 { font-size: 32px; }
   .st-sub { font-size: 16px; margin-bottom: 18px; }
   .st-brand { --bh: 36px; margin-bottom: 18px; }
@@ -3365,7 +3362,7 @@ dialog.xp-dialog, dialog.xo, dialog.ed2 { text-align: left; }
   .tf-steps small { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .st-hero > *, .st-proof, .tv-beam, .tv-core, .tv-result, .rd-caption, .rd-text, .rd-frag, .rd-found li .rd-txt, .st-know-id, .st-findings li, .st-know-foot, .st-nudge,
+  .st-hero > *, .st-proof, .tv-beam, .tv-core, .tv-result, .rd-caption, .rd-text, .rd-frag, .rd-found li .rd-txt, .st-know-id, .st-findings li, .st-know-foot,
   dialog.ed2[open], .ed2-panel, .st-opp h1, .st-pick, .st-what, .st-preview, .st-actions, .cs-bot, .cs-user, .cs-starters button, .sw-enquiry,
   dialog.xp-dialog[open], .xp-narration, .sc-card, .xp-run, .xp-artifact, .xp-cta, .xp-done, .tf-steps li, .tf-steps.after li + li::after, .tf-human,
   .st-reveal h1, .rv-app, .rv-art, .rv-copy { animation: none !important; }

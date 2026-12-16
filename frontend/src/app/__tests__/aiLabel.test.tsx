@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { blankDraft, blankClient, type Client, type Draft, type SiteFinding, type SiteRead } from '@agentkit/domain';
 
 /* M41 A1: a finding the model wrote (`by: 'ai'`) says so next to its source; a rule-based one doesn't; an edit drops the label. API mocked. */
-const api = vi.hoisted(() => ({ getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
+const api = vi.hoisted(() => ({ ai: vi.fn(), getDraft: vi.fn(), putDraft: vi.fn(), restartDraft: vi.fn(), whenSaved: vi.fn(), readSite: vi.fn(), saveOnboarding: vi.fn() }));
 vi.mock('../../api/onboarding', () => ({ onboardingApi: api, ...api }));
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ me: { user: null, workspace: null, openDraft: null }, loading: false, refresh: vi.fn(), signIn: vi.fn(), logout: vi.fn() }) }));
 vi.mock('../WorkspaceContext', () => ({ useWorkspace: () => ({ accept: vi.fn(), flush: vi.fn(async () => {}) }) }));
@@ -24,6 +24,7 @@ const client = (findings: SiteFinding[]): Client => ({ ...blankClient(), id: 'c1
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.ai.mockReset().mockRejectedValue(new Error('unavailable'));
   api.whenSaved.mockResolvedValue(undefined);
   api.putDraft.mockImplementation(async (d: Draft) => d);
   window.scrollTo = vi.fn() as never;
@@ -41,6 +42,57 @@ function onboarding(findings: SiteFinding[]) {
 const editor = async () => { fireEvent.click(await screen.findByRole('button', { name: /Edit or add information/ })); return within(await screen.findByRole('dialog')); };
 
 describe('onboarding: what we found', () => {
+  test('save requires a real change, resets on reopen and falls back to a note excerpt', async () => {
+    onboarding([ai]);
+    const ed = await editor();
+    const save = ed.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(ed.getByRole('button', { name: 'Edit finding 1' }));
+    const title = ed.getByLabelText('Finding 1 title');
+    fireEvent.change(title, { target: { value: 'Revised' } });
+    expect(save.disabled).toBe(false);
+    fireEvent.change(title, { target: { value: ai.title } });
+    expect(save.disabled).toBe(true);
+    fireEvent.click(ed.getByRole('tab', { name: 'Add information' }));
+    fireEvent.change(ed.getByRole('textbox', { name: 'Notes about Acme Dental' }), { target: { value: 'We manage inventory.' } });
+    fireEvent.click(ed.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Your notes · Excerpt')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/Updating the business/)).toBeNull());
+    expect(screen.queryByText(/including what you added|interesting opportunity here/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'See what you can sell' })).toBeTruthy();
+    const again = await editor();
+    const saveAgain = again.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+    expect(saveAgain.disabled).toBe(true);
+    fireEvent.click(again.getByRole('tab', { name: 'Add information' }));
+    const notes = again.getByLabelText(/Notes about/);
+    fireEvent.change(notes, { target: { value: 'New' } });
+    expect(saveAgain.disabled).toBe(false);
+    fireEvent.change(notes, { target: { value: 'We manage inventory.' } });
+    expect(saveAgain.disabled).toBe(true);
+    fireEvent.change(notes, { target: { value: '' } });
+    fireEvent.click(saveAgain);
+    expect(screen.queryByText('Your notes · Excerpt')).toBeNull();
+    expect(api.ai).toHaveBeenCalledTimes(1);
+  });
+
+  test('saves the context before requesting a summary and preserves a manual correction', async () => {
+    api.ai.mockImplementation(async () => {
+      expect(api.putDraft.mock.calls.at(-1)?.[0].client.note).toBe('We manage inventory.');
+      return { source: 'model', findings: [{ ...ai, title: 'Inventory', source: 'Your notes', text: 'We manage inventory.' }] };
+    });
+    onboarding([ai, ai2]);
+    const ed = await editor();
+    fireEvent.click(ed.getByRole('button', { name: 'Edit finding 1' }));
+    fireEvent.change(ed.getByLabelText('Finding 1 title'), { target: { value: 'Corrected' } });
+    fireEvent.click(ed.getByRole('tab', { name: 'Add information' }));
+    fireEvent.change(ed.getByLabelText(/Notes about/), { target: { value: 'We manage inventory.' } });
+    fireEvent.click(ed.getByText('Save changes'));
+    expect(await screen.findByText('Your notes · Summarised by AI')).toBeTruthy();
+    const again = await editor();
+    expect(again.getAllByRole('listitem').map(li => li.querySelector('strong')?.textContent)).toEqual(['Corrected', 'Inventory', 'Bookings']);
+    expect(api.putDraft.mock.calls.at(-1)?.[0].contextFindings[0].title).toBe('Inventory');
+  });
+
   test('AI findings carry the AI label, on the summary and next to their source in the editor', async () => {
     onboarding([ai, ai2]);
     expect(await screen.findByText(/Read live from acme\.example · summarised by AI from the website/)).toBeTruthy();

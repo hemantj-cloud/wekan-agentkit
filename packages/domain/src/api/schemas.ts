@@ -58,6 +58,7 @@ const JsonObject = z.record(z.string().max(60), z.unknown());
 
 export const DraftSchema = z.object({
   stage: DraftStageSchema,
+  contextFindings: z.array(SiteFindingSchema).max(3).optional(),
   client: ClientSchema.refine(withinContextLimit, contextLimitMessage),
   templateId: str(40),
   startedAt: iso, updatedAt: iso,

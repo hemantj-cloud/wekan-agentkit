@@ -36,6 +36,20 @@ async function visitor(app: Awaited<ReturnType<typeof server>>['app']) {
 }
 
 describe('onboarding AI (D32)', () => {
+  test('summary uses the stored sources and drops a claim with an invented quote', async () => {
+    const summary = JSON.stringify({ findings: [
+      { title: 'Quotes by email', text: 'Customers ask for quotes by email.', quote: 'Customers ask for quotes by email', icon: 'quote' },
+      { title: 'Free shipping', text: 'Shipping is free.', quote: 'Shipping is free', icon: 'service' },
+    ] });
+    const { app, provider } = await server({ AI_MODE: 'full', AI_ANON_ENABLED: '1' }, fakeProvider({ ...answers, summary }));
+    try {
+      const v = await visitor(app);
+      const result = (await v.call('summary', { note: 'Shipping is free' })).json();
+      expect(result).toMatchObject({ source: 'model', findings: [{ source: 'Your notes', title: 'Quotes by email', by: 'ai' }] });
+      expect(provider.calls.find(c => c.task === 'summary')?.user).toContain('Calls go unanswered');
+    } finally { await app.close(); }
+  });
+
   test('full mode, anonymous AI on: findings, ranking and capabilities all come from the model', async () => {
     const { app } = await server({ AI_MODE: 'full', AI_ANON_ENABLED: '1', AI_ANON_SESSION_CALLS: 10 });
     try {

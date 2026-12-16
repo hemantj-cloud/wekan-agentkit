@@ -40,7 +40,7 @@ export async function walk(page, { at, check, label, site, tour = false, shot = 
   }
   await shot('editor');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await page.locator('.st-nudge button.btn-primary').click();
+  await page.locator('.st-know-foot button.btn-primary').click();
   await page.waitForURL(stage('opportunities'));
   await page.waitForTimeout(1500);
   await shot('opportunities');

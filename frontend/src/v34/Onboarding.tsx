@@ -1,7 +1,7 @@
 import { ContextInput, contextKey } from './Context';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, Globe, HeartPulse, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
-import { framingFor, templateById, brandFor, findingsFor, hostOf, inferName, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
+import { framingFor, templateById, brandFor, findingsFor, hostOf, inferName, intakeExcerpts, intakeSummary, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
   type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
 import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
 import { useTypedFindings } from './Craft';
@@ -12,6 +12,7 @@ import { hasRun, savedTraces } from './Playground';
 import { Dialog, TopbarSlot } from './ui';
 import { AI_LABEL, AI_LABEL_INLINE, byAI, editedBy } from './aiLabel';
 import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useDraftAi } from './Ai';
+import type { Sync } from '../app/useServerDraft';
 import type { DraftAi } from '../api/drafts';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
@@ -28,7 +29,7 @@ export type SaveAccount = { signedIn: boolean; email?: string; name?: string; ag
 type Update = (patch: Partial<Draft> | ((d: Draft) => Partial<Draft>)) => void;
 export type Go = (s: DraftStage, options?: { replace?: boolean }) => void;
 type Props = {
-  draft: Draft; agency: Agency; stage: DraftStage; setDraft: (fn: (d: Draft) => Draft) => void; go: Go; save: (details: SaveDetails) => Promise<void>;
+  draft: Draft; agency: Agency; stage: DraftStage; sync?: Sync; setDraft: (fn: (d: Draft) => Draft, immediate?: boolean) => void; go: Go; save: (details: SaveDetails) => Promise<void>;
   /** Reads the homepage on the server (onboarding or the workspace intake endpoint). */
   readSite: (website: string, signal?: AbortSignal) => Promise<SiteRead>;
   /** Replaces the local draft with the server's (after the sample starts). */
@@ -59,7 +60,7 @@ function useElapsedTime(flush: (ms: number) => void, stage: DraftStage) {
 const capsOf = (d: Draft, t: Template) => d.caps[t.id] ?? capabilitiesFor(t, d.client);
 const findingsOf = (c: Client) => c.findings ?? findingsFor(baseFacts(c));
 
-export function Onboarding({ draft, stage, setDraft, go, save, readSite, replace, account, ai, variant = 'onboarding' }: Props) {
+export function Onboarding({ draft, stage, sync, setDraft, go, save, readSite, replace, account, ai, variant = 'onboarding' }: Props) {
   const heading = useRef<HTMLDivElement>(null);
   const update: Update = patch => setDraft(d => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch), updatedAt: new Date().toISOString() }));
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
@@ -90,7 +91,7 @@ export function Onboarding({ draft, stage, setDraft, go, save, readSite, replace
     </TopbarSlot>}
     {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant}/>}
     {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
-    {stage === 'extra' && <UnderstandingStep draft={draft} updateClient={updateClient} next={step('opportunities')} rewrite={website => { update(d => ({ client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
+    {stage === 'extra' && <UnderstandingStep draft={draft} sync={sync} ai={ai} setDraft={setDraft} next={step('opportunities')} rewrite={website => { update(d => ({ contextFindings: undefined, client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
     {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
     {stage === 'save' && <RevealStep draft={draft} save={save} account={account} variant={variant}/>}
   </main>;
@@ -108,7 +109,7 @@ function IntroStep({ draft, update, go, variant }: { draft: Draft; update: Updat
       // A stored draft of the removed sample business is replaced as soon as a website is typed.
       const same = hostOf(w) === hostOf(d.client.website) && !d.client.sample;
       return same ? { client: { ...d.client, website: w } }
-        : { client: { ...blankClient(), website: w, createdAt: d.client.createdAt }, templateId: '', qStep: 0, estimates: {}, caps: {}, progress: {}, problems: {}, assembled: false, firstValueMs: undefined, firstRunMs: undefined, selected: undefined, playground: undefined, economicsSeen: undefined };
+        : { contextFindings: undefined, client: { ...blankClient(), website: w, createdAt: d.client.createdAt }, templateId: '', qStep: 0, estimates: {}, caps: {}, progress: {}, problems: {}, assembled: false, firstValueMs: undefined, firstRunMs: undefined, selected: undefined, playground: undefined, economicsSeen: undefined };
     });
   }
   function submit(e: FormEvent) {
@@ -206,49 +207,67 @@ function ReadingStep({ draft, readSite, updateClient, next, back }: { draft: Dra
 const icons: Record<FindingIcon, typeof Store> = { business: Store, service: HeartPulse, quote: Receipt, catalogue: BookOpen, booking: PhoneCall, team: Smartphone, note: PenLine };
 
 /** The three findings, typed once in reading order; each icon arrives as its point begins. */
-function TypedFindings({ findings, memory }: { findings: SiteFinding[]; memory: string }) {
+function TypedFindings({ findings, added, memory }: { findings: SiteFinding[]; added: SiteFinding[]; memory: string }) {
   const ty = useTypedFindings(memory, findings);
-  return <ul className="st-findings typed">{findings.map((f, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={f.text} className={ty.started(i) ? 'on' : 'wait'}>
+  return <ul className="st-findings typed">{findings.map((f, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={i + f.text} className={ty.started(i) ? 'on' : 'wait'}>
     <span className="st-f-ico" aria-hidden="true"><Icon size={18}/></span>
-    <div><strong>{ty.title(i)}</strong>{f.title && <span>{ty.text(i)}</span>}</div></li>; })}</ul>;
+    <div><strong>{ty.title(i)}</strong>{f.title && <span>{ty.text(i)}</span>}
+      {added.includes(f) && <small className="p27-src">{f.source}{byAI(f) ? ' · Summarised by AI' : ' · Excerpt'}</small>}</div></li>; })}</ul>;
 }
 
-function UnderstandingStep({ draft, updateClient, next, rewrite }: { draft: Draft; updateClient: (p: Partial<Client>) => void; next: (e?: { detail?: number }) => void; rewrite: (website: string) => void }) {
+function UnderstandingStep({ draft, ai, sync, setDraft, next, rewrite }: Pick<Props, 'draft' | 'ai' | 'sync' | 'setDraft'> & { next: (e?: { detail?: number }) => void; rewrite: (website: string) => void }) {
   const c = draft.client;
   const { read } = siteSummary(c.site);
-  const all = useMemo(() => findingsOf(c), [c.site, c.findings, c.name]);
+  const base = useMemo(() => findingsOf(c), [c.site, c.findings, c.name]);
+  const added = useMemo(() => draft.contextFindings ?? intakeExcerpts(c), [draft.contextFindings, c.note, c.files, c.linkPages, c.links]);
+  const all = useMemo(() => intakeSummary(base, added), [base, added]);
+  const refreshing = Boolean(ai && !draft.contextFindings && added.length && sync !== 'error');
+  const ready = sync !== 'saving' && sync !== 'error';
+  useEffect(() => {
+    if (!ai || !refreshing || !ready) return;
+    let live = true;
+    const finish = (findings: SiteFinding[]) => {
+      if (live) setDraft(d => ({ ...d, contextFindings: findings, updatedAt: new Date().toISOString() }), true);
+    };
+    ai('summary').then(result => finish(result.findings.length ? result.findings : added), () => finish(added));
+    return () => { live = false; };
+  }, [refreshing, ready, ai, added, setDraft]);
+
+  function save(patch: Partial<Client>, kept: SiteFinding[], changedContext: boolean) {
+    setDraft(d => ({
+      ...d, client: { ...d.client, ...patch }, updatedAt: new Date().toISOString(),
+      contextFindings: changedContext ? undefined : kept,
+    }), true);
+  }
   const shown = all.slice(0, 3);
   const [editing, setEditing] = useState(false);
   const { strong } = useMemo(() => optionsFor(c), [c]);
-  const strength = useMemo(() => evidenceStrength(c), [c]);
-  const added = Boolean(c.note.trim() || c.files?.length || c.links?.length);
-  const note = c.site?.prepared ? 'Sample business · illustrative, not a real company' : read ? 'Read live from ' + hostOf(c.website) + (shown.some(byAI) ? ' · ' + AI_LABEL_INLINE : '') : '';
+  const note = c.site?.prepared ? 'Sample business · illustrative, not a real company' : read ? 'Read live from ' + hostOf(c.website) + (shown.some(f => byAI(f) && !added.includes(f)) ? ' · ' + AI_LABEL_INLINE : '') : '';
   return <section className="st-know">
-    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span>{note && <span className="st-stamp">{note}{added ? ' · including what you added' : ''}</span>}</div>
-    <h1>{read ? <>Here’s what we learned about {c.name}.</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
-    <div className="st-findings-composition">{shown.length > 0 ? <TypedFindings findings={shown} memory={'onb:' + hostOf(c.website)}/>
+    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span>{note && <span className="st-stamp">{note}</span>}</div>
+    <h1>{read || shown.length ? <>Here’s what we learned about {c.name}.</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
+    <div className="st-findings-composition">{shown.length > 0 ? <TypedFindings findings={shown} added={added} memory={'onb:' + hostOf(c.website)}/>
       : <p className="st-empty">{read ? `The website didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the opportunities.</p>}
     {shown.length > 0 && <Researcher/>}</div>
+    {refreshing && <p className="fine" role="status">Updating the business summary…</p>}
     <div className="st-know-foot" style={{ ['--i' as string]: shown.length }}>
-      <button type="button" className="st-edit" onClick={() => setEditing(true)}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
+      <button type="button" className="st-edit" disabled={refreshing} onClick={() => setEditing(true)}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
+      <button className="btn-primary st-cta" disabled={refreshing} onClick={next}>{strong ? 'See what you can sell' : 'See the closest fits'} <ArrowRight size={19}/></button>
     </div>
-    <div className="st-nudge" style={{ ['--i' as string]: shown.length + 1 }}>
-      <p>{strength === 'strong' ? 'There’s an interesting opportunity here.' : strength === 'thin' ? 'The website says little, so treat this as a first idea. Add what you know to sharpen it.' : 'Nothing points clearly to one solution yet.'}</p>
-      <button className="btn-primary st-cta" onClick={next}>{strong ? 'See what you can sell' : 'See the closest fits'} <ArrowRight size={19}/></button>
-    </div>
-    <FindingsEditor open={editing} onClose={() => setEditing(false)} client={c} findings={all} save={updateClient} rewrite={rewrite}/>
+    <FindingsEditor open={editing} onClose={() => setEditing(false)} client={c} findings={all} added={added} save={save} rewrite={rewrite}/>
   </section>;
 }
 
 type EdTab = 'client' | 'found' | 'add';
 
 /** One place to correct the client, see and correct each finding with its source, and add notes, files or links. Nothing changes until Save changes. */
-function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: { open: boolean; onClose: () => void; client: Client; findings: SiteFinding[]; save: (p: Partial<Client>) => void; rewrite: (website: string) => void }) {
+function FindingsEditor({ open, onClose, client: c, findings, added, save, rewrite }: { open: boolean; onClose: () => void; client: Client; findings: SiteFinding[]; added: SiteFinding[]; save: (p: Partial<Client>, kept: SiteFinding[], changedContext: boolean) => void; rewrite: (website: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<EdTab>('found');
   const [name, setName] = useState(c.name);
   const [website, setWebsite] = useState(c.website);
-  const [items, setItems] = useState(findings);
+  const rows = () => findings.map(original => ({ original, current: original }));
+  const [items, setItems] = useState(rows);
   const [editAt, setEditAt] = useState(-1);
   const [context, setContext] = useState<Partial<Client>>({});
   const [busy, setBusy] = useState(false);
@@ -257,19 +276,39 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
   useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) { setTab(findings.length ? 'found' : 'add'); setName(c.name); setWebsite(c.website); setItems(findings); setEditAt(-1); setContext({}); setBusy(false); setError(''); d.showModal(); }
+    if (open && !d.open) { setTab(findings.length ? 'found' : 'add'); setName(c.name); setWebsite(c.website); setItems(rows()); setEditAt(-1); setContext({}); setBusy(false); setError(''); d.showModal(); }
     if (!open && d.open) d.close();
   }, [open]);
+  const moved = hostOf(website) !== hostOf(c.website);
+  const contextChanged = (Object.keys(context) as (keyof Client)[]).some(field => {
+    if (field === 'note') return context.note?.trim() !== c.note.trim();
+    return JSON.stringify(context[field] ?? []) !== JSON.stringify(c[field] ?? []);
+  });
+  function modified({ original, current }: typeof items[number]) {
+    return (current.title ?? '').trim() !== (original.title ?? '').trim() || current.text.trim() !== original.text.trim();
+  }
+  const changed = items.length !== findings.length || items.some(modified);
+  const dirty = name.trim() !== c.name.trim() || moved || changed || contextChanged;
   function submit() {
+    if (busy || !dirty) return;
     if (!name.trim()) { setTab('client'); return setError('Add the client’s name.'); }
     if (!hostOf(website)) { setTab('client'); return setError('That website doesn’t look right. Try something like clientname.com.'); }
-    const kept = items.map(f => ({ ...f, title: f.title?.trim() || undefined, text: f.text.trim() })).filter(f => f.text);
-    const changed = JSON.stringify(kept) !== JSON.stringify(findings);
-    save({ name: name.trim(), nameEdited: c.nameEdited || name.trim() !== c.name, ...(changed ? { findings: kept } : {}), ...context });
+    const kept = items.map(row => modified(row) ? row.current : row.original).filter(f => f.text.trim());
+    const corrected = kept.filter(f => !added.includes(f)).map(f => ({ ...f, title: f.title?.trim() || undefined, text: f.text.trim() }));
+    if (changed && corrected.length > 6) { setTab('found'); return setError('Keep up to six website findings and manual corrections. Remove a finding to continue.'); }
+    save({ name: name.trim(), nameEdited: c.nameEdited || name.trim() !== c.name, ...(changed ? { findings: corrected } : {}), ...context },
+      kept.filter(f => added.includes(f)), contextChanged);
     onClose();
-    if (hostOf(website) !== hostOf(c.website)) rewrite(website.trim());
+    if (moved) rewrite(website.trim());
   }
-  const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((x, j) => j === i ? editedBy(x, { ...patch, source: x.source.startsWith('Edited') ? x.source : 'Edited by you · ' + x.source }) : x));
+  const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((row, j) => {
+    if (i !== j) return row;
+    const { original } = row;
+    const candidate = { ...row.current, ...patch };
+    const same = (candidate.title ?? '') === (original.title ?? '') && candidate.text === original.text;
+    const source = original.source.startsWith('Edited') ? original.source : ('Edited by you · ' + original.source).slice(0, 120);
+    return { original, current: same ? original : editedBy(candidate, { source }) };
+  }));
   const tabs: { id: EdTab; label: string }[] = [{ id: 'client', label: 'Client' }, { id: 'found', label: 'What we found' }, { id: 'add', label: 'Add information' }];
   return <dialog ref={ref} className="ed2" aria-labelledby="ed2-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
     {open && <div className="ed2-inner">
@@ -281,14 +320,14 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
           <label className="ed2-field"><span>Website</span><input value={website} maxLength={300} inputMode="url" onChange={e => { setWebsite(e.target.value); setError(''); }}/><small>Changing the website reads the new site again.</small></label>
         </div>}
         {tab === 'found' && <>
-          {items.length ? <ol className="ed2-found">{items.map((f, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={i} className={editAt === i ? 'editing' : ''}>
+          {items.length ? <ol className="ed2-found">{items.map(({ current: f }, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={i} className={editAt === i ? 'editing' : ''}>
             <span className="st-f-ico" aria-hidden="true"><Icon size={16}/></span>
             {editAt === i ? <div className="ed2-edit">
               <label className="ed2-field"><span>Title</span><input value={f.title ?? ''} maxLength={80} aria-label={'Finding ' + (i + 1) + ' title'} onChange={e => edit(i, { title: e.target.value })}/></label>
               <label className="ed2-field"><span>Detail</span><textarea rows={2} maxLength={300} value={f.text} aria-label={'Finding ' + (i + 1)} onChange={e => edit(i, { text: e.target.value })}/></label>
               <button type="button" className="btn-ghost sm" onClick={() => setEditAt(-1)}>Done</button>
             </div> : <div className="ed2-read"><strong>{f.title ?? f.text}</strong>{f.title && <span>{f.text}</span>}
-              <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}{byAI(f) ? ' · ' + AI_LABEL : ''}{i < 3 ? ' · shown' : ''}</small></div>}
+              <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}{byAI(f) ? ' · ' + (added.includes(f) ? 'Summarised by AI' : AI_LABEL) : ''}{i < 3 ? ' · shown' : ''}</small></div>}
             {editAt !== i && <div className="ed2-acts">
               <button type="button" className="icon-btn" aria-label={'Edit finding ' + (i + 1)} title="Edit" onClick={() => setEditAt(i)}><PenLine size={15}/></button>
               <button type="button" className="icon-btn" aria-label={'Remove finding ' + (i + 1)} title="Remove" onClick={() => { setItems(cur => cur.filter((_, j) => j !== i)); setEditAt(-1); }}><Trash2 size={15}/></button>
@@ -300,7 +339,7 @@ function FindingsEditor({ open, onClose, client: c, findings, save, rewrite }: {
           update={patch => setContext(current => ({ ...current, ...patch }))}/>}
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
-      <footer className="ed2-foot"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button><button type="button" className="btn-primary" disabled={busy} onClick={submit}>Save changes</button></footer>
+      <footer className="ed2-foot"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button><button type="button" className="btn-primary" disabled={busy || !dirty} onClick={submit}>Save changes</button></footer>
     </div>}
   </dialog>;
 }

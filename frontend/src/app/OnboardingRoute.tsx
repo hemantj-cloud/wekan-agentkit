@@ -57,8 +57,8 @@ export function OnboardingRoute() {
   }
 
   return <>
-    <Onboarding key="onboarding" draft={draft} agency={{}} stage={stage} go={go}
-      setDraft={fn => setDraft(fn)}
+    <Onboarding sync={sync} key="onboarding" draft={draft} agency={{}} stage={stage} go={go}
+      setDraft={setDraft}
       save={save} readSite={onboardingApi.readSite} ai={onboardingApi.ai} replace={replace}
       account={{
         signedIn: Boolean(me?.user), email: me?.user?.email, name: me?.user?.name,

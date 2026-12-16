@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { capabilitiesFor, clientFacts, templateById, TemplateIdSchema, type Draft } from '@agentkit/domain';
+import { capabilitiesFor, clientFacts, findingsFor, intakeSources, intakeExcerpts, templateById, TemplateIdSchema, type Draft } from '@agentkit/domain';
 import { badRequest } from '../errors';
-import { configurationTask, rankingTask, withCore, type Task } from '../ai/tasks';
+import { configurationTask, rankingTask, summaryTask, withCore, type Task } from '../ai/tasks';
 import type { Ai, AiContext, AiResult } from '../ai/service';
 
 /**
@@ -11,7 +11,7 @@ import type { Ai, AiContext, AiResult } from '../ai/service';
  * included) and the rule checks are the AI service's. Nothing is saved: ordering is display-only and capabilities are
  * suggestions the agency accepts one at a time.
  */
-export const DRAFT_AI_FEATURES = ['ranking', 'configuration'] as const;
+export const DRAFT_AI_FEATURES = ['summary', 'ranking', 'configuration'] as const;
 const ConfigurationBody = z.object({ templateId: TemplateIdSchema });
 
 export async function draftAi(ai: Ai | undefined, draft: Draft, feature: string, body: unknown, ctx: AiContext) {
@@ -21,6 +21,12 @@ export async function draftAi(ai: Ai | undefined, draft: Draft, feature: string,
   const facts = clientFacts(client);
   const run = async <I, O>(task: Task<I, O>, input: I): Promise<AiResult<O>> =>
     ai ? ai.run(task, input, ctx) : { output: task.fallback(input), source: 'fallback', reason: 'no-model' };
+  if (feature === 'summary') {
+    const sources = intakeSources(client);
+    if (!sources.length) return { feature, source: 'fallback', findings: [] };
+    const r = await run(summaryTask, { name: client.name, existing: client.findings ?? findingsFor(facts), sources });
+    return { feature, source: r.source, reason: r.reason, findings: r.output.length ? r.output : intakeExcerpts(client) };
+  }
   if (feature === 'ranking') {
     const r = await run(rankingTask, { facts });
     return { feature, source: r.source, reason: r.reason, order: r.output };

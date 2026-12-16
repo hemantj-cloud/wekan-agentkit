@@ -433,7 +433,7 @@
 .why-foot { display: flex; justify-content: flex-start; padding: 28px 0 8px; margin-top: 12px; border-top: 1px solid var(--line, #ece7e1); }
 .why .why-foot { max-width: 920px; margin: 8px auto 0; }
 /* v30 · Short laptop screens (≈720px): the understanding step fits without scrolling. */
-@media (min-width: 900px) and (max-height: 760px) { .onboarding .st-know { padding-top: 2vh; } .onboarding .st-nudge { margin-top: 28px; } }
+@media (min-width: 900px) and (max-height: 760px) { .onboarding .st-know { padding-top: 2vh; } }
 
 /* v31 · Scenario progress: one quiet line until the success scenario is complete. */
 .xp-scenario { font-size: 13px; color: var(--muted, #6f665e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(520px, 50vw); }

@@ -77,6 +77,8 @@ export type DraftStage = 'client' | 'reading' | 'extra' | 'opportunities' | 'sav
 export type Section = 'problem' | 'how' | 'try' | 'understand' | 'ask';
 export type Progress = { viewed: Section[]; done: Section[]; opened?: string[]; interactions?: number };
 export type Draft = {
+  /** Separate from corrected website findings so replacing a document removes its old summary. */
+  contextFindings?: SiteFinding[];
   stage: DraftStage; client: Client; templateId: string; startedAt: string; updatedAt: string;
   /** Index of the intake question on screen. */
   qStep: number;
@@ -217,6 +219,29 @@ export function defaultConfig(t: Template, client?: Client): Config {
 
 export function clientDocuments(c: Client) {
   return [...(c.files ?? []), ...(c.linkPages ?? []).filter(p => c.links?.includes(p.url)).map(p => ({ name: p.url, text: p.text }))];
+}
+
+/** Only sources with readable text participate in the intake summary. */
+export function intakeSources(c: Client) {
+  return [
+    { source: 'Your notes', text: c.note },
+    ...clientDocuments(c).map(f => ({ source: f.name.slice(0, 100), text: f.text ?? '' })),
+  ].filter(s => s.text.trim());
+}
+
+/** Direct excerpts remain available when a private AI call is unavailable or ungrounded. */
+export function intakeExcerpts(c: Client): SiteFinding[] {
+  return intakeSources(c).slice(0, 3).map(({ source, text }) => {
+    const line = text.trim().split(/\n|(?<=[.!?])\s/, 1)[0].trim();
+    const quote = line.slice(0, 220);
+    return { source, icon: 'note', text: quote + (line.length > quote.length ? '…' : ''), quote };
+  });
+}
+
+/** Keep corrections first, then new evidence, and leave all original findings available in the editor. */
+export function intakeSummary(base: SiteFinding[], added: SiteFinding[]) {
+  const corrected = (f: SiteFinding) => f.source.startsWith('Edited by you') || f.source.startsWith('Corrected by you');
+  return [...base.filter(corrected), ...added, ...base.filter(f => !corrected(f))];
 }
 
 export function clientFacts(c: Client) {

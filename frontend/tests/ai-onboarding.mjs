@@ -51,7 +51,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
     await page.locator('dialog.ed2 textarea').fill(process.env.NOTE);
     await page.getByRole('button', { name: 'Save changes' }).click();
   }
-  await page.locator('.st-nudge .st-cta').click();
+  await page.locator('.st-know-foot .st-cta').click();
   await page.waitForURL(/\/start\/opportunities/);
   await page.waitForResponse(r => r.url().includes('/api/onboarding/ai/ranking'), { timeout: 30_000 }).catch(() => undefined);
   await page.waitForTimeout(3000);

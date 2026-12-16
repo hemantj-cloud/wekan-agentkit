@@ -79,6 +79,40 @@ export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
   fallback: () => [],
 };
 
+/** Private intake text never enters the public website cache. Give each source room in the prompt. */
+type SummaryInput = { name: string; existing: SiteFinding[]; sources: { source: string; text: string }[] };
+export const summaryTask: Task<SummaryInput, SiteFinding[]> = {
+  id: 'summary', feature: 'intake-summary', private: true, maxTokens: 700,
+  prompt: ({ name, existing, sources }) => {
+    const budget = Math.floor(16000 / Math.max(1, sources.length));
+    const excerpts = sources.map(({ source, text }) => ({
+      source, text: text.length <= budget ? text : [0, 0.5, 1].map(fraction => {
+        const size = Math.floor(budget / 3);
+        const start = Math.floor((text.length - size) * fraction);
+        return text.slice(start, start + size);
+      }).join(' … '),
+    }));
+    return {
+      system: sys('summary', 'Update the agency’s understanding of this business. Return up to three distinct new facts from the added sources, most important first. Consider what the business does, how it serves customers and repeated work. Avoid repeating existing findings. Respect manual corrections. Skip conflicts and unsupported claims. For each fact give a short title, one plain sentence, an icon from ' + icons.join(', ') + ' and a short exact quote from one added source. Ground both title and sentence in the quote, preserving quantities and conditions.', true),
+      user: json({ business: name, existing, sources: excerpts }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
+    };
+  },
+  schema: findingsTask.schema,
+  repair: (out, { sources }) => out.flatMap(f => {
+    const match = sources.find(s => verbatim(f.quote!, s.text));
+    return match && !findingClaimProblem(f.title ?? '', f.text, f.quote!) ? [{ ...f, source: match.source }] : [];
+  }).filter((f, i, all) => all.findIndex(x => x.quote === f.quote || x.text === f.text) === i),
+  check: (out, { sources }) => {
+    if (!out.length) return 'no supported intake findings';
+    for (const f of out) {
+      if (!f.quote || !sources.some(s => s.source === f.source && verbatim(f.quote!, s.text))) return 'unsupported source';
+      const problem = findingClaimProblem(f.title ?? '', f.text, f.quote);
+      if (problem) return problem;
+    }
+  },
+  fallback: () => [],
+};
+
 /* ---------- opportunity ranking: reorders evidence-backed matches, never adds one ---------- */
 
 export type RankingInput = { facts: ClientFacts };
@@ -236,5 +270,5 @@ export const adviceTask: Task<AdviceInput, string> = {
   fallback: () => '',
 };
 
-export const allTasks = [chatIntentTask, adviceTask, findingsTask, rankingTask, requirementsTask, configurationTask, scopeWordingTask, revisionTask, introTask];
+export const allTasks = [chatIntentTask, adviceTask, findingsTask, summaryTask, rankingTask, requirementsTask, configurationTask, scopeWordingTask, revisionTask, introTask];
 export const templateOf = (id: string) => templateById(id);
