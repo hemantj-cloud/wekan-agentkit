@@ -62,6 +62,25 @@ describe('AI voice and evidence', () => {
     expect(scopeWordingTask.check([text], { lines: [quote] })).toBeUndefined();
   });
 
+  test('website titles describe an action grounded in the passage', () => {
+    const { system } = findingsTask.prompt(input);
+    expect(system).toContain('person or group and the concrete action');
+    expect(system).toContain('specific action and its object from the quote');
+    expect(system).toContain('roles and relationships supported by the quote');
+  });
+
+  test.each([
+    ['How guests book rooms', 'Guests book rooms online.'],
+    ['What technicians repair', 'Technicians repair laptops and tablets.'],
+    ['Who handles returns', 'Store staff handle returns by email.'],
+    ['Products offered', 'Customers can buy paper products online.'],
+  ])('keeps the supported website title "%s" and its evidence intact', (title, quote) => {
+    const website = { ...input, site: { ...site, title: quote } };
+    const finding = { title, text: quote, quote };
+    const parsed = findingsTask.schema.parse({ findings: [finding] });
+    expect(findingsTask.repair!(parsed, website)).toMatchObject([finding]);
+  });
+
   test('website and intake findings keep the exact passage and only supported context', () => {
     const quote = 'Customers call to book appointments. When staff are busy, calls go to voicemail.';
     const website = { ...input, site: { ...site, excerpt: quote } };

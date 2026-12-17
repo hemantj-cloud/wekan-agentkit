@@ -95,9 +95,12 @@ export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
 - Human help. What a specialist explains or does for customers, including paperwork.
 - Ongoing service. Look for changes, payments, monitoring and other work after purchase.
 - Support. How different groups reach the right team.
-Prefer concrete homepage passages to articles, statistics, testimonials or marketing. Combine overlapping facts. Use third person and short headings. Use plain terms like "insurance companies" for "carriers". Avoid industry shorthand.
-For each finding, cite the passage id and copy up to 300 consecutive characters from that passage in quote. Start each object with the quote. Use the quote alone to write one simple sentence. Avoid generic headings such as "Main offering". Only add a second sentence if the same quote supports it. ` + findingInstructions, true),
-    user: json({ business: name, passages: websitePassages(site) }) + '\nShape: {"findings":{"offering":null,"journey":null,"assistance":null,"ongoing":null,"support":null}}. Replace each supported null with {"passage":"0-0","quote":"","title":"","text":"","icon":"business"}. Use one object per key. Leave unsupported keys null. Prefer one sentence per finding. Use short descriptive titles without counts. Prefer the homepage process steps (Step 1, Step 2, Step 3) for journey and assistance. For assistance look for what the specialist explains or handles. For ongoing look for what the business can cancel, manage or monitor, before considering other evidence. For support cite the whole department list. Avoid statistics and slogans. Mention only what the exact quote supports.',
+Prefer concrete homepage passages to articles, statistics, testimonials or marketing. Combine overlapping facts. Use third person. Use plain terms like "insurance companies" for "carriers". Avoid industry shorthand.
+For each finding, cite the passage id and copy up to 300 consecutive characters from that passage in quote. Start each object with the quote. Use the quote alone to write one simple sentence. Only add a second sentence if the same quote supports it. ` + findingInstructions + `
+For every title, name the person or group and the concrete action the sentence describes. Use the words a customer would use. Aim for 4 to 8 words in sentence case, without counts or a question mark.
+Prefer "How" for a process, "What" for an offer or a task, and "Who" or "Where" for getting help. Choose the opening that fits the evidence. Only name roles and relationships supported by the quote.
+Read the title on its own. If it only names a category or could fit any finding, replace it with the specific action and its object from the quote.`, true),
+    user: json({ business: name, passages: websitePassages(site) }) + '\nShape: {"findings":{"offering":null,"journey":null,"assistance":null,"ongoing":null,"support":null}}. Replace each supported null with {"passage":"0-0","quote":"","title":"","text":"","icon":"business"}. Use one object per key. Leave unsupported keys null. Prefer one sentence per finding. Prefer the homepage process steps (Step 1, Step 2, Step 3) for journey and assistance. For assistance look for what the specialist explains or handles. For ongoing look for what the business can cancel, manage or monitor, before considering other evidence. For support cite the whole department list. Avoid statistics and slogans. Mention only what the exact quote supports.',
   }),
   schema: FindingsOut.transform(o => o.findings.map(f => ({ ...f, source: 'Homepage', by: 'ai' as const }))) as unknown as z.ZodType<SiteFinding[]>,
   corrections: (raw, input) => {
@@ -132,8 +135,7 @@ For each finding, cite the passage id and copy up to 300 consecutive characters 
       const simplify = (text: string) => /\b(?:insurance|quotes?|polic(?:y|ies)|coverage)\b/i.test(match.text)
         ? text.replace(/\b(?:insurance )?carriers\b/gi, 'insurance companies').replace(/\b(?:insurance )?carrier network\b/gi, 'network of insurance companies').replace(/\b(?:insurance )?carrier\b/gi, 'insurance company')
         : text;
-      const title = /^products offered$/i.test(f.title!) && /\bbuy\b/i.test(quote) ? 'What customers can buy' : simplify(f.title!);
-      const claim = { ...f, title, text: simplify(f.text), quote };
+      const claim = { ...f, title: simplify(f.title!), text: simplify(f.text), quote };
       // A short citation can omit a preceding step or the end of a list. Only expand
       // within the cited block, and show the full evidence used for validation.
       const short = supported(claim);
