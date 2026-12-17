@@ -80,14 +80,15 @@ export function aiService(db: Db, env: Env, provider: Provider | undefined, log?
     const fallback = (reason: string): AiResult<O> => ({ output: task.fallback(input), source: 'fallback', reason });
     const why = await blocked(t, ctx).catch(() => 'error');
     if (why) { await record(t, ctx, { outcome: 'fallback', reason: why, inputHash }); return fallback(why); }
-    const cacheKey = task.private ? undefined : task.id + ':' + model + ':' + inputHash;
+    const { system, user } = task.prompt(input);
+    // A change to the writing instructions invalidates public findings without changing usage hashes.
+    const cacheKey = task.private ? undefined : task.id + ':' + model + ':' + sha256(system + ':' + inputHash);
     if (cacheKey) {
       const [hit] = await db.select().from(aiCache).where(eq(aiCache.key, cacheKey));
       const parsed = hit && task.schema.safeParse(hit.output);
       const cached = parsed?.success ? (task.repair ? task.repair(parsed.data, input) : parsed.data) : undefined;
       if (cached !== undefined && !task.check(cached, input)) { await record(t, ctx, { outcome: 'ok', reason: 'cache', valid: true, inputHash }); return { output: cached, source: 'model', reason: 'cache' }; }
     }
-    const { system, user } = task.prompt(input);
     const started = performance.now();
     let last = 'error';
     for (let attempt = 0; attempt < 2; attempt++) {

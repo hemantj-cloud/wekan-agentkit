@@ -51,6 +51,15 @@ describe('AI service (M34): the model proposes, the rules decide', () => {
     const again = await ai.run(findingsTask, { name: 'Salon', site }, { sessionHash: 'c2' });
     expect(again).toMatchObject({ source: 'model', reason: 'cache' });
     expect(fake.calls).toHaveLength(1);
+    const updated = {
+      ...findingsTask,
+      prompt: (input: Parameters<typeof findingsTask.prompt>[0]) => {
+        const prompt = findingsTask.prompt(input);
+        return { ...prompt, system: prompt.system + ' Use shorter headings.' };
+      },
+    };
+    await ai.run(updated, { name: 'Salon', site }, { sessionHash: 'c3' });
+    expect(fake.calls).toHaveLength(2);
     expect(requirementsTask.private && rankingTask.private && introTask.private).toBe(true);
     expect(findingsTask.private).toBe(false);
   });

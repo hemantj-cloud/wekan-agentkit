@@ -16,24 +16,31 @@ const quantities = (s: string) => Array.from(s.matchAll(/\p{N}+(?:[.,:]\p{N}+)*(
   return (m[0] + ' ' + unit).toLowerCase().trim();
 });
 
-// Require a content word from the cited passage in both fields. This catches unrelated
+// Require a content word from the cited passage in the title and each sentence. This catches unrelated
 // summaries, not every possible misinterpretation of a source.
 function topics(text: string) {
   return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-    .filter(w => w.length >= 3 && !/^(?:the|and|are|for|our|they|can|with|from|this|that|their|have|has|its|your|you|who|while)$/.test(w))
+    .filter(w => w.length >= 3 && !/^(?:the|and|are|for|our|they|can|with|from|this|that|their|have|has|its|your|you|who|while|when|then|does|also)$/.test(w))
     .map(w => w.replace(/(?:ing|ed|s)$/, ''));
 }
 
 export function findingClaimProblem(title: string, text: string, quote: string) {
   const anchors = new Set(topics(quote));
-  if ([title, text].some(field => !topics(field).some(word => anchors.has(word)))) return 'finding unrelated to the quote';
+  const parts = Array.from(sentences.segment(text), part => part.segment);
+  if ([title, ...parts].some(field => !topics(field).some(word => anchors.has(word)))) return 'finding unrelated to the quote';
+  // A repeated subject alone cannot support a new action or benefit in an explanation.
+  if (parts.length === 2) {
+    const supported = new Set(topics(wording(quote)));
+    const extra = topics(wording(parts[1])).some(word => !supported.has(word));
+    if (extra) return 'unsupported detail in the explanation';
+  }
   const evidence = quantities(quote);
   const claim = title + ' ' + text;
   const negative = /\b(?:not|never|without|no|cannot|unavailable)\b|n['’]t\b/i;
   if (negative.test(quote) !== negative.test(text)) return 'finding changes a negative statement';
   if ([...quantities(title), ...quantities(text)].some(q => !evidence.includes(q))) return 'a quantity is missing from the quote';
   if (/\b(?:will|guaranteed|could save|would save)\b/i.test(claim)) return 'a prediction is not a finding';
-  return proseProblem(title, 1) ?? proseProblem(text, 1);
+  return proseProblem(title, 1) ?? proseProblem(text, 2);
 }
 
 /** Compare ordered wording after a narrow set of plain-English edits. Unknown paraphrases fall back to the original.

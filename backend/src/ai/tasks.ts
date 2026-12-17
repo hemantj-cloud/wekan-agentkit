@@ -62,10 +62,14 @@ function sourceOf(quote: string, site: SiteRead) {
   const name = decodeURIComponent(new URL(page.url).pathname.split('/').filter(Boolean).pop() ?? '').replace(/[-_]+/g, ' ').replace(/\.\w+$/, '');
   return { source: name ? name.charAt(0).toUpperCase() + name.slice(1) + ' page' : 'Website', url: page.url };
 }
+const findingInstructions = `Give each finding a short title, one or two short sentences, an icon from ${icons.join(', ')} and one short passage copied character for character from a single source.
+State the main fact first. Add a second sentence only when it clarifies a process or condition. One sentence is enough for a simple fact.
+Use key words from the quote in the title and in each sentence. The same quote must support every detail, including quantities, units and conditions.`;
+
 export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
   id: 'findings', feature: 'website-interpretation', private: false, maxTokens: 700,
   prompt: ({ name, site }) => ({
-    system: sys('findings', 'From the public website text below (the homepage, then other pages), write at most three findings an agency would want to know before suggesting an AI assistant: what the business does, how customers reach it, and what work repeats. Each finding has a short title, one plain sentence, an icon from exactly this list: ' + icons.join(', ') + ', and a quote copied exactly from one supplied page (one short passage, copied character for character). Reuse key words from the quote in both the title and the sentence. Support both with that quote, including every quantity and unit. Skip anything the text does not say.', true),
+    system: sys('findings', 'Use the public website text to write up to three findings that help an agency understand the business before suggesting an AI assistant. Focus on what the business does, how customers reach it and what work repeats. Quote one supplied page per finding. ' + findingInstructions, true),
     user: json({ business: name, homepage: siteText(site).slice(0, 8000), otherPages: (site.pages ?? []).map(p => ({ page: new URL(p.url).pathname, text: p.text.slice(0, 2500) })) }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
   }),
   schema: FindingsOut.transform(o => o.findings.map(f => ({ title: f.title, text: f.text, quote: f.quote, icon: f.icon, source: 'Homepage', by: 'ai' as const }))) as unknown as z.ZodType<SiteFinding[]>,
@@ -93,7 +97,7 @@ export const summaryTask: Task<SummaryInput, SiteFinding[]> = {
       }).join(' … '),
     }));
     return {
-      system: sys('summary', 'Update the agency’s understanding of this business. Return up to three distinct new facts from the added sources, most important first. Consider what the business does, how it serves customers and repeated work. Avoid repeating existing findings. Respect manual corrections. Skip conflicts and unsupported claims. For each fact give a short title, one plain sentence, an icon from ' + icons.join(', ') + ' and a short exact quote from one added source. Ground both title and sentence in the quote, preserving quantities and conditions.', true),
+      system: sys('summary', 'Return up to three distinct new facts from the added sources, most important first. Focus on what the business does, how it serves customers and what work repeats. Respect manual corrections. Skip conflicts and facts already in the existing findings. Quote only the added sources. ' + findingInstructions, true),
       user: json({ business: name, existing, sources: excerpts }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
     };
   },
@@ -145,7 +149,7 @@ export type ProposedRequirement = z.infer<typeof ReqOut>['requirements'][number]
 export const requirementsTask: Task<RequirementsInput, ProposedRequirement[]> = {
   id: 'requirements', feature: 'requirement-discovery', private: true, maxTokens: 700,
   prompt: ({ notes }) => ({
-    system: sys('requirements', 'List the requirements and constraints the agency wrote down for this client. Each one is one plain sentence, marked requirement (something it must do) or constraint (a limit), with a complete verbatim sentence from the notes including all qualifications. Stay close to the quote. Skip ambiguous requirements.', true),
+    system: sys('requirements', 'Give one clear obligation (requirement) or limit (constraint) per point. Write one sentence naming who must do what, under which conditions. Copy the complete sentence from the notes as the quote. Keep its word order and every qualification. Make only small edits like "is required to" to "must" or "prior to" to "before". Skip ambiguous requirements.', true),
     user: json({ notes: notes.slice(0, 8000) }) + '\nShape: {"requirements":[{"text":"","kind":"requirement","quote":""}]}',
   }),
   schema: ReqOut.transform(o => o.requirements) as unknown as z.ZodType<ProposedRequirement[]>,
@@ -191,7 +195,7 @@ const WordOut = z.object({ lines: z.array(z.string().min(3).max(400)).max(60) })
 export const scopeWordingTask: Task<WordingInput, string[]> = {
   id: 'scope-wording', feature: 'scope-wording', private: true, maxTokens: 1200,
   prompt: ({ lines }) => ({
-    system: sys('scope-wording', 'Rewrite each scope line so a client understands it, in plain English, one sentence each. Keep the meaning and every number exactly; add nothing. Return the same number of lines in the same order. Make minimal edits such as prior to → before or is required to → must. Keep the original if uncertain.', true),
+    system: sys('scope-wording', 'Write one sentence per scope line. Make clear what the assistant can do, what staff must do and when approval is needed, where stated. Preserve the order of actions, who is responsible, every limit and every number exactly. Add nothing. Make only small edits like "utilize" to "use", "prior to" to "before" or "is required to" to "must". Keep the original if uncertain. Return the same number of lines in the same order.', true),
     user: json({ lines }) + '\nShape: {"lines":[""]}',
   }),
   schema: WordOut.transform(o => o.lines) as unknown as z.ZodType<string[]>,
@@ -228,7 +232,7 @@ const IntroOut = z.object({ intro: z.string().trim().min(40).max(600) });
 export const introTask: Task<IntroInput, string> = {
   id: 'brief-intro', feature: 'sales-narrative', private: true, maxTokens: 400,
   prompt: ({ client, agency, solution, outcome, problem }) => ({
-    system: sys('brief-intro', 'Write the opening paragraph of a proposal from the agency to the client, two or three sentences, warm and plain. Begin with what we propose. Frame each sentence as a proposal using propose, would or aim to. Describe the intended work, without claiming it is live or approved. No numbers, prices, dates, percentages, savings or promises of results.', true),
+    system: sys('brief-intro', 'Write a natural opening paragraph from the agency to the client in two or three short sentences. Start with "We propose" and describe the solution and its purpose. Use "would" to explain how it would work for the customer or team. Include a review or approval step only if supplied. Keep every sentence about proposed work. Do not imply it is live or approved. No numbers, prices, dates, percentages, savings or promises of results.', true),
     user: json({ client, agency, solution, outcome, problem }) + '\nShape: {"intro":""}',
   }),
   schema: IntroOut.transform(o => o.intro) as unknown as z.ZodType<string>,
@@ -258,7 +262,7 @@ const AdviceOut = z.object({ answer: z.string().trim().min(10).max(700) });
 export const adviceTask: Task<AdviceInput, string> = {
   id: 'advice', feature: 'solution-advice', private: true, maxTokens: 350,
   prompt: ({ question, statements }) => ({
-    system: sys('advice', 'Select the single statement that directly answers the question about the proposed solution. Copy it exactly, including conditions and estimate labels. If none answers it, return exactly: ' + unknownAdvice, true),
+    system: sys('advice', 'Select the single verified statement that most directly answers the question about the proposed solution. Copy the entire statement exactly, including conditions, limits and estimate labels. Never simplify it or add an explanation. If none answers it, return exactly: ' + unknownAdvice, true),
     user: json({ question, statements }) + '\nShape: {"answer":""}',
   }),
   schema: AdviceOut.transform(o => o.answer) as unknown as z.ZodType<string>,
