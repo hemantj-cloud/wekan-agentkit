@@ -1,8 +1,9 @@
+import { websitePassages } from '../services/passages';
 import { z } from 'zod';
 import { findingClaimProblem, introProblem, proseProblem, wordingProblem } from './guardrails';
 import { systemPrompt as sys, unknownAdvice } from './voice';
 import {
-  capabilitiesFor, discover, evidenceFor, siteText, templateById, type Area, type ClientFacts, type Match, type SiteFinding, type SiteRead, type Template,
+  capabilitiesFor, discover, evidenceFor, evidenceOverlaps, readText, templateById, type Area, type ClientFacts, type Match, type SiteFinding, type SiteRead, type Template,
 } from '@agentkit/domain';
 
 /**
@@ -24,6 +25,7 @@ export type Task<I, O> = {
   check: (output: O, input: I) => string | undefined;
   /** Optional: drops the parts of a valid answer that break the rules, before the check (e.g. one bad finding of three). */
   repair?: (output: O, input: I) => O;
+  corrections?: (raw: unknown, input: I) => { feedback: string; merge: (next: unknown) => unknown } | undefined;
   fallback: (input: I) => O;
 };
 
@@ -43,42 +45,113 @@ const trimQuote = (q: string, max = 300) => {
   return cut.slice(0, at > 0 ? at : max).trim();
 };
 
-/* ---------- website interpretation: up to three findings, each with a verbatim quote ---------- */
+/* ---------- website interpretation: up to five findings, each with a verbatim quote ---------- */
 
 export type FindingsInput = { name: string; site: SiteRead };
 const icons = ['business', 'service', 'quote', 'catalogue', 'booking', 'team', 'note'] as const;
 // The icon is decoration: an unknown one becomes "note" rather than losing the finding.
 const Icon = z.preprocess(v => (icons as readonly unknown[]).includes(v) ? v : 'note', z.enum(icons));
-const FindingsOut = z.object({ findings: z.array(z.object({ title: z.string().min(3).max(200).transform(x => x.length <= 80 ? x : x.slice(0, 80).replace(/\s+\S*$/, '')), text: z.string().min(10).max(300), quote: z.string().min(8).max(2000).transform(q => trimQuote(q)), icon: Icon })).max(3) });
-function findingProblem(f: SiteFinding, site: SiteRead) {
-  const quote = f.quote;
-  if (!quote || !(quoted(quote, siteText(site)) || site.pages?.some(p => quoted(quote, p.text)))) return 'quote not on a single page';
-  return findingClaimProblem(f.title ?? '', f.text, quote);
+const Finding = z.object({ passage: z.string().optional(), title: z.string().min(3).max(200).transform(x => x.length <= 80 ? x : x.slice(0, 80).replace(/\s+\S*$/, '')), text: z.string().min(10).max(300), quote: z.string().min(8).max(2000).transform(q => trimQuote(q)), icon: Icon });
+const topics = ['offering', 'journey', 'assistance', 'ongoing', 'support'] as const;
+const FindingsOut = z.object({ findings: z.union([
+  z.array(z.unknown()).max(12),
+  z.record(z.unknown()).transform(record => topics.map(key => record[key]).filter(Boolean)),
+]) }).transform(({ findings }) => ({
+  findings: findings.flatMap(value => {
+    const parsed = Finding.safeParse(value);
+    return parsed.success ? [parsed.data] : [];
+  }),
+}));
+function sourceOf(url?: string) {
+  if (!url) return 'Homepage';
+  try {
+    const name = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() ?? '').replace(/[-_]+/g, ' ').replace(/\.\w+$/, '');
+    return name ? (name.charAt(0).toUpperCase() + name.slice(1, 100) + ' page') : 'Website';
+  } catch { return 'Website'; }
 }
-/** The page a quote came from, so the agency can open it. */
-function sourceOf(quote: string, site: SiteRead) {
-  const page = quoted(quote, siteText(site)) ? undefined : site.pages?.find(p => quoted(quote, p.text));
-  if (!page) return { source: 'Homepage', url: site.url };
-  const name = decodeURIComponent(new URL(page.url).pathname.split('/').filter(Boolean).pop() ?? '').replace(/[-_]+/g, ' ').replace(/\.\w+$/, '');
-  return { source: name ? name.charAt(0).toUpperCase() + name.slice(1) + ' page' : 'Website', url: page.url };
+
+function supported(f: SiteFinding) {
+  const check = (text: string) => findingClaimProblem(f.title ?? '', text, f.quote!);
+  if (!check(f.text)) return f;
+  const parts = Array.from(new Intl.Segmenter('en', { granularity: 'sentence' }).segment(f.text));
+  const first = parts[0]?.segment.trim();
+  if (parts.length === 2 && first?.endsWith('.') && !check(first)) return { ...f, text: first };
 }
+
+function distinct(findings: SiteFinding[]) {
+  return findings.filter((f, i) => findings.findIndex(g => norm(g.quote!) === norm(f.quote!) || evidenceOverlaps(g.text, f.text)) === i).slice(0, 5);
+}
+
 const findingInstructions = `Give each finding a short title, one or two short sentences, an icon from ${icons.join(', ')} and one short passage copied character for character from a single source.
 State the main fact first. Add a second sentence only when it clarifies a process or condition. One sentence is enough for a simple fact.
 Use key words from the quote in the title and in each sentence. The same quote must support every detail, including quantities, units and conditions.`;
 
 export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
-  id: 'findings', feature: 'website-interpretation', private: false, maxTokens: 700,
+  id: 'findings', feature: 'website-interpretation', private: false, maxTokens: 1500,
   prompt: ({ name, site }) => ({
-    system: sys('findings', 'Use the public website text to write up to three findings that help an agency understand the business before suggesting an AI assistant. Focus on what the business does, how customers reach it and what work repeats. Quote one supplied page per finding. ' + findingInstructions, true),
-    user: json({ business: name, homepage: siteText(site).slice(0, 8000), otherPages: (site.pages ?? []).map(p => ({ page: new URL(p.url).pathname, text: p.text.slice(0, 2500) })) }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
+    system: sys('findings', `Explain how this business serves its customers. Write zero to five distinct findings using these priorities, in order. Skip anything without clear evidence, and never pad the list.
+- Main offering. Name the actual products together, using the homepage product list.
+- Customer journey. Describe how customers get started and compare choices. Include the key number if given.
+- Human help. What a specialist explains or does for customers, including paperwork.
+- Ongoing service. Look for changes, payments, monitoring and other work after purchase.
+- Support. How different groups reach the right team.
+Prefer concrete homepage passages to articles, statistics, testimonials or marketing. Combine overlapping facts. Use third person and short headings. Use plain terms like "insurance companies" for "carriers". Avoid industry shorthand.
+For each finding, cite the passage id and copy up to 300 consecutive characters from that passage in quote. Start each object with the quote. Use the quote alone to write one simple sentence. Avoid generic headings such as "Main offering". Only add a second sentence if the same quote supports it. ` + findingInstructions, true),
+    user: json({ business: name, passages: websitePassages(site) }) + '\nShape: {"findings":{"offering":null,"journey":null,"assistance":null,"ongoing":null,"support":null}}. Replace each supported null with {"passage":"0-0","quote":"","title":"","text":"","icon":"business"}. Use one object per key. Leave unsupported keys null. Prefer one sentence per finding. Use short descriptive titles without counts. Prefer the homepage process steps (Step 1, Step 2, Step 3) for journey and assistance. For assistance look for what the specialist explains or handles. For ongoing look for what the business can cancel, manage or monitor, before considering other evidence. For support cite the whole department list. Avoid statistics and slogans. Mention only what the exact quote supports.',
   }),
-  schema: FindingsOut.transform(o => o.findings.map(f => ({ title: f.title, text: f.text, quote: f.quote, icon: f.icon, source: 'Homepage', by: 'ai' as const }))) as unknown as z.ZodType<SiteFinding[]>,
-  // One finding that breaks a rule is dropped; the others are kept.
-  repair: (out, { site }) => out.filter(f => !findingProblem(f, site)).map(f => ({ ...f, ...sourceOf(f.quote!, site) })),
+  schema: FindingsOut.transform(o => o.findings.map(f => ({ ...f, source: 'Homepage', by: 'ai' as const }))) as unknown as z.ZodType<SiteFinding[]>,
+  corrections: (raw, input) => {
+    const response = z.object({ findings: z.record(z.unknown()) });
+    const parsed = response.safeParse(raw);
+    if (!parsed.success) return;
+    const original = parsed.data.findings;
+    const rejected = topics.filter(key => {
+      if (!original[key]) return false;
+      const item = findingsTask.schema.parse({ findings: [original[key]] });
+      return !findingsTask.repair!(item, input).length;
+    });
+    if (!rejected.length) return;
+    return {
+      feedback: 'Correct only these rejected fields: ' + rejected.join(', ') + '. Copy a complete exact passage including all facts in the title and sentence. Check the product list, process steps, ongoing service and department list. Use null if unsupported.',
+      merge: next => {
+        const answer = response.safeParse(next);
+        const findings = { ...original };
+        if (answer.success) for (const key of rejected) findings[key] = answer.data.findings[key];
+        return { findings };
+      },
+    };
+  },
+  repair: (out, { site }) => {
+    const passages = websitePassages(site);
+    const original = readText(site);
+    return distinct(out.flatMap(({ passage, ...f }: SiteFinding & { passage?: string }) => {
+      const match = passages.find(p => (passage === undefined || p.id === passage) && verbatim(f.quote!, p.text));
+      if (!match || !verbatim(f.quote!, original)) return [];
+      const start = norm(match.text).indexOf(norm(f.quote!));
+      const quote = match.text.replace(/\s+/g, ' ').trim().slice(start, start + norm(f.quote!).length);
+      const simplify = (text: string) => /\b(?:insurance|quotes?|polic(?:y|ies)|coverage)\b/i.test(match.text)
+        ? text.replace(/\b(?:insurance )?carriers\b/gi, 'insurance companies').replace(/\b(?:insurance )?carrier network\b/gi, 'network of insurance companies').replace(/\b(?:insurance )?carrier\b/gi, 'insurance company')
+        : text;
+      const title = /^products offered$/i.test(f.title!) && /\bbuy\b/i.test(quote) ? 'What customers can buy' : simplify(f.title!);
+      const claim = { ...f, title, text: simplify(f.text), quote };
+      // A short citation can omit a preceding step or the end of a list. Only expand
+      // within the cited block, and show the full evidence used for validation.
+      const short = supported(claim);
+      const full = passage && match.text.length <= 600 && short?.text !== claim.text && verbatim(match.text, original)
+        ? supported({ ...claim, quote: match.text }) : undefined;
+      const valid = full?.text === claim.text ? full : short ?? full;
+      if (valid && (valid.text.length > 300 || !valid.quote || valid.quote.length > 600)) return [];
+      return valid ? [{ ...valid, source: sourceOf(match.url === site.url ? undefined : match.url), url: match.url }] : [];
+    }));
+  },
   check: (out, { site }) => {
-    if (!out.length) return 'no finding is supported by the website';
-    for (const f of out) { const why = findingProblem(f, site); if (why) return why; }
-    return undefined;
+    if (!out.length) return 'No supported findings. Copy a continuous quote from the cited passage and keep the same actors, actions, conditions and quantities in each sentence and heading.';
+    const passages = websitePassages(site);
+    for (const f of out) {
+      if (!f.quote || !passages.some(p => p.url === f.url && verbatim(f.quote!, p.text))) return 'quote missing from cited passage';
+      const problem = findingClaimProblem(f.title ?? '', f.text, f.quote);
+      if (problem) return problem;
+    }
   },
   fallback: () => [],
 };
@@ -86,7 +159,7 @@ export const findingsTask: Task<FindingsInput, SiteFinding[]> = {
 /** Private intake text never enters the public website cache. Give each source room in the prompt. */
 type SummaryInput = { name: string; existing: SiteFinding[]; sources: { source: string; text: string }[] };
 export const summaryTask: Task<SummaryInput, SiteFinding[]> = {
-  id: 'summary', feature: 'intake-summary', private: true, maxTokens: 700,
+  id: 'summary', feature: 'intake-summary', private: true, maxTokens: 1500,
   prompt: ({ name, existing, sources }) => {
     const budget = Math.floor(16000 / Math.max(1, sources.length));
     const excerpts = sources.map(({ source, text }) => ({
@@ -97,15 +170,16 @@ export const summaryTask: Task<SummaryInput, SiteFinding[]> = {
       }).join(' … '),
     }));
     return {
-      system: sys('summary', 'Return up to three distinct new facts from the added sources, most important first. Focus on what the business does, how it serves customers and what work repeats. Respect manual corrections. Skip conflicts and facts already in the existing findings. Quote only the added sources. ' + findingInstructions, true),
+      system: sys('summary', 'Return up to five distinct new facts from the added sources, most important first. Focus on what the business does, how it serves customers and what work repeats. Respect manual corrections. Skip conflicts and facts already in the existing findings. Quote only the added sources. ' + findingInstructions, true),
       user: json({ business: name, existing, sources: excerpts }) + '\nShape: {"findings":[{"title":"","text":"","quote":"","icon":"business"}]}',
     };
   },
   schema: findingsTask.schema,
-  repair: (out, { sources }) => out.flatMap(f => {
+  repair: (out, { sources }) => distinct(out.flatMap(f => {
     const match = sources.find(s => verbatim(f.quote!, s.text));
-    return match && !findingClaimProblem(f.title ?? '', f.text, f.quote!) ? [{ ...f, source: match.source }] : [];
-  }).filter((f, i, all) => all.findIndex(x => x.quote === f.quote || x.text === f.text) === i),
+    const valid = match && supported(f);
+    return match && valid ? [{ ...valid, source: match.source }] : [];
+  })),
   check: (out, { sources }) => {
     if (!out.length) return 'no supported intake findings';
     for (const f of out) {

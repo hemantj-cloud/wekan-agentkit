@@ -33,10 +33,10 @@ export function draftApi(base: string) {
       return api<DraftAiAnswer<F>>(base + '/ai/' + feature, { method: 'POST', body, signal: feature === 'summary' ? AbortSignal.timeout(25_000) : undefined });
     },
     /** Reads the client's homepage on the server, after the draft carrying that website has been saved. */
-    async readSite(website: string, signal?: AbortSignal): Promise<SiteRead> {
+    async readSite(website: string, signal?: AbortSignal, retry = false): Promise<SiteRead> {
       await whenSaved();
       try {
-        return (await api<{ site: SiteRead }>(base + '/site-read', { method: 'POST', body: { url: website }, signal })).site;
+        return (await api<{ site: SiteRead }>(base + '/site-read', { method: 'POST', body: { url: website, retry }, signal })).site;
       } catch (error) {
         if ((error as Error).name === 'AbortError') throw error;
         return { status: 'failed', error: error instanceof ApiError ? error.message : 'The website could not be reached.', at: new Date().toISOString() };

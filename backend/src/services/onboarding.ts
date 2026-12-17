@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
-import { allowedStage, blankClient, blankDraft, normalizeWorkspace, hostOf, mapLegacyDraft, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead, type Workspace } from '@agentkit/domain';
+import { allowedStage, withRetry, blankClient, blankDraft, normalizeWorkspace, hostOf, mapLegacyDraft, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead, type Workspace } from '@agentkit/domain';
 import type { Db } from '../db/client';
 import { onboardingDrafts, workspaces } from '../db/schema';
 import { conflict, notFound, unauthorized } from '../errors';
@@ -61,12 +61,13 @@ export async function restartDraft(db: Db, scope: Session | DraftScope): Promise
 }
 
 /** Attaches a homepage read to the open draft when it is for the draft's current website. */
-export async function attachSite(db: Db, scope: Session | DraftScope, site: SiteRead, host: string) {
+export async function attachSite(db: Db, scope: Session | DraftScope, site: SiteRead, host: string, retry = false) {
   const row = await findOpenDraft(db, scope);
   if (!row) return;
   const draft = toDraft(row);
   if (hostOf(draft.client.website) !== host || draft.client.sample) return;
-  draft.client.site = site;
+  if (retry && (!draft.client.site?.retryable || draft.client.site.at !== site.at)) throw conflict('STALE_SITE', 'The website changed. Refresh to see the latest summary.');
+  draft.client = retry ? withRetry(draft.client, site) : { ...draft.client, site };
   draft.updatedAt = new Date().toISOString();
   await db.update(onboardingDrafts).set({ data: draft, updatedAt: new Date() }).where(eq(onboardingDrafts.id, row.id));
 }

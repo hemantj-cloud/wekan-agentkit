@@ -251,8 +251,8 @@ export function useTypedFindings(memory: string, items: { title?: string; text: 
   const map: { t: number; x: number }[] = [];
   const segs: { text: string; speed: number; pause: number }[] = [];
   items.forEach((f, i) => {
-    const t = segs.push({ text: f.title ?? f.text, speed: 15, pause: i ? 240 : 160 }) - 1;
-    const x = f.title ? segs.push({ text: f.text, speed: 5.5, pause: 90 }) - 1 : -1;
+    const t = segs.push({ text: f.title ?? f.text, speed: 4, pause: i ? 70 : 50 }) - 1;
+    const x = f.title ? segs.push({ text: f.text, speed: 1.5, pause: 30 }) - 1 : -1;
     map.push({ t, x });
   });
   const ty = useTyping(memory + '|' + items.map(f => (f.title ?? '') + f.text).join('|'), segs);

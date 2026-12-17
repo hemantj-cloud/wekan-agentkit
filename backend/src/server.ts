@@ -23,7 +23,7 @@ import type { Env } from './config/env';
 import type { SiteRead } from '@agentkit/domain';
 import { aiService, defaultProvider, type Ai } from './ai/service';
 import type { Provider } from './ai/provider';
-import { interpret } from './ai/interpret';
+import { interpret, retryInput } from './ai/interpret';
 import { aiRoutes } from './routes/ai';
 import { projectAiRoutes } from './routes/projectAi';
 import { draftAi } from './routes/draftAi';
@@ -193,16 +193,16 @@ export function buildServer(deps: Deps) {
   });
 
   app.post('/api/onboarding/site-read', async (req, reply) => {
-    const { url } = SiteReadRequest.parse(req.body);
+    const { url, retry } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
     if (!host) throw badRequest('That doesn’t look like a website address.');
     const session = await sessionOf(req, reply);
     await limit(db, 'site:' + session.idHash, 10, 60_000);
     const user = session.userId ? await userFor(db, session) : undefined;
     const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
-    const read = await cachedRead(db, host, deps.readSite ?? readSite);
+    const read = retry ? retryInput((await getOrCreateDraft(db, session)).client, host) : await cachedRead(db, host, deps.readSite ?? readSite);
     const site = await interpret(deps.ai, read, inferName(read, url), { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
-    await attachSite(db, session, site, host);
+    await attachSite(db, session, site, host, retry);
     return { site };
   });
 

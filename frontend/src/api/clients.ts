@@ -6,7 +6,7 @@ export const addClient = (body: { name: string; website: string; templateId?: st
 export const importClients = (rows: string[][], dryRun: boolean) => api<ImportDTO>('/clients/import', { method: 'POST', body: { rows, dryRun } });
 export const patchClient = (id: string, body: { note?: string; told?: string[]; name?: string; website?: string }) => api<MutationDTO>('/clients/' + id, { method: 'PATCH', body });
 export const deleteClient = (id: string) => api<MutationDTO>('/clients/' + id, { method: 'DELETE' });
-export const readClientSite = (id: string, signal?: AbortSignal) => api<MutationDTO>('/clients/' + id + '/site-read', { method: 'POST', signal });
+export const readClientSite = (id: string, signal?: AbortSignal, retry = false) => api<MutationDTO>('/clients/' + id + '/site-read', { method: 'POST', signal, body: { retry } });
 /** The workspace's "add a client" journey: the onboarding draft, scoped to the workspace. */
 export const intakeApi = draftApi('/clients/intake');
 export const saveIntake = () => api<MutationDTO>('/clients/intake/save', { method: 'POST' });

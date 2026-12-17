@@ -6,7 +6,7 @@ export type SiteRead = {
   status: 'read' | 'failed' | 'unavailable';
   url?: string; title?: string; description?: string; siteName?: string; headings?: string[]; links?: string[]; excerpt?: string;
   tech?: Tech[]; products?: Product[]; productSource?: string; error?: string; at: string;
-  /** Other public pages of the same website (about, services, pricing, contact), read for the AI findings only. */
+  /** Other public pages of the same website (about, services, pricing, contact), read for business summaries. */
   pages?: { url: string; title?: string; text: string }[];
   /** The homepage's declared `theme-color` (a hex colour), the only source of client branding (clientBrand.ts). */
   themeColor?: string;
@@ -16,11 +16,13 @@ export type SiteRead = {
   sources?: { label: string; url: string }[];
   /** Findings written from those pages for a prepared summary. */
   findings?: SiteFinding[];
+  summary?: 'ai' | 'rules';
+  retryable?: boolean;
 };
 export type FindingIcon = 'business' | 'service' | 'quote' | 'catalogue' | 'booking' | 'team' | 'note';
 /** One thing learned about the client. `title` is the short bold line; `text` the supporting sentence. */
 /** `quote` is verbatim homepage text; `by: 'ai'` marks a finding an AI wrote, whose quote was checked against the page (M34). */
-export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon; quote?: string; by?: 'ai' };
+export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon; quote?: string; by?: 'ai' | 'rules' | 'manual' | 'edited' | 'excerpt' };
 export type Evidence = { sourceName?: string; templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
 export type Kind = 'insurance' | 'legal' | 'saas' | 'supplier' | 'professional' | 'organization' | 'general';
 
@@ -230,23 +232,44 @@ export function inferName(site: SiteRead | undefined, website: string) {
   return stem ? stem.split(/[-_]/).map(w => w.length <= 3 && /^[a-z]+$/.test(w) && stem.length <= 4 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
 }
 
-const iconFor: Record<string, FindingIcon> = {
-  'database-connector': 'catalogue', 'api-connector': 'service', 'approved-actions': 'team', 'saas-app': 'service', 'saas-readonly': 'service',
-  'servicing-desk': 'team', 'carrier-pack': 'business', 'operations-desk': 'catalogue', 'quote-desk': 'quote', 'legal-intake': 'note',
-};
-
-/** Findings for the understanding screen, with where each came from. A prepared summary brings its own; a live read uses what the homepage says. */
+/** Fallback wording is taken directly from the site. Ranking signals are never display copy. */
 export function findingsFor(facts: ClientFacts): SiteFinding[] {
-  const s = facts.site;
-  if (!s || s.status !== 'read') return [];
-  if (s.findings?.length) return s.findings;
-  const source = s.prepared ? 'Prepared summary' : 'Homepage';
-  const url = s.status === 'read' ? s.url : undefined;
-  const about = s.description?.split(/(?<=\.)\s/)[0]?.trim() || s.title?.split(/\s[—–|-]\s/)[1]?.trim();
-  const seen = new Map<string, { weight: number; template: string; quote: string }>();
-  for (const m of rank(facts)) for (const r of m.reasons) if (r.source === 'site' && (seen.get(r.label)?.weight ?? -1) < r.weight) seen.set(r.label, { weight: r.weight, template: r.templateId, quote: r.quote });
-  return [
-    ...(about ? [{ title: 'What ' + (facts.name.trim() || 'they') + ' does', text: about, source, url, icon: 'business' as const }] : []),
-    ...[...seen].sort((a, b) => b[1].weight - a[1].weight).map(([label, v]) => ({ title: label, text: '“' + v.quote.replace(/^[\s·|]+|[\s·|]+$/g, '') + '”', source, url, icon: iconFor[v.template] ?? 'note' })),
+  const site = facts.site;
+  if (site?.status !== 'read') return [];
+  if (site.findings?.length) return site.findings;
+  const pages = [{ url: site.url, title: site.prepared ? 'Prepared summary' : 'Homepage', text: [site.description, site.excerpt].filter(Boolean).join('\n') }, ...site.pages ?? []];
+  const candidates = pages.flatMap(page => page.text.split(/\n|(?<=[.!?])\s+/)
+    .map(text => text.trim())
+    .filter(text => text.length >= 18 && text.length <= 300 && /\.$/.test(text)
+      && !/\b(?:cookies?|rights reserved|subscribe|sign up|terms of use|privacy policy|read more|click here|best ever|guaranteed|zero spam|every step of the way|cheapest|no spam|testimonials?)\b/i.test(text))
+    .map(text => ({ text, url: page.url, source: page.title?.slice(0, 120) || 'Website' })));
+  const topics: [RegExp, RegExp, string, FindingIcon][] = [
+    [/\b(?:we (?:are|offer|provide|make|sell|compare)|offers?|provides?|speciali[sz]es?|helps?|is an?)\b/i, /\b(?:buy|sell|provide|offers?|makes?|services?)\b/i, 'What the business does', 'business'],
+    [/\b(?:steps?|start|book|enter|submit|compare|quotes?|order|apply)\b/i, /\b(?:once|first|then|side by side|submit|book)\b/i, 'How customers get started', 'quote'],
+    [/\b(?:team|staff|agents?|specialists?)\b/i, /\b(?:help|answer|explain|handle|review)\w*\b/i, 'How the team helps', 'team'],
+    [/\b(?:manage|monitor|renew|payments?|updates?|changes?)\b/i, /\b(?:manage|monitor|renew)\b/i, 'Ongoing service', 'service'],
+    [/\b(?:contact|call|email|reach|support team)\b/i, /\b(?:questions?|support|department|office)\b/i, 'Customer support', 'booking'],
   ];
+  const results: SiteFinding[] = [];
+  const fresh = (f: typeof candidates[number]) => !results.some(r => evidenceOverlaps(r.text, f.text));
+  for (const [pattern, prefer, title, icon] of topics) {
+    const matches = candidates.filter(f => pattern.test(f.text) && fresh(f));
+    const match = matches.find(f => prefer.test(f.text)) ?? matches[0];
+    if (!match) continue;
+    const sentence = match.text.replace(/\s+([,.])/g, '$1');
+    const text = /\b(?:insurance|policy|quotes?)\b/i.test(sentence) ? sentence.replace(/\b(?:insurance )?carriers\b/gi, 'insurance companies') : sentence;
+    results.push({ ...match, text, title, icon, quote: match.text, by: 'rules' });
+  }
+  const first = candidates[0];
+  if (!results.length && first && /\b(?:we|our|your|customers?|clients?|business|company|service|products?)\b/i.test(first.text)) {
+    results.push({ ...first, icon: 'business', quote: first.text, by: 'rules' });
+  }
+  return results;
+}
+
+/** Shared evidence lets a correction or deletion survive a differently worded retry. */
+export function evidenceOverlaps(a: string, b: string) {
+  const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+  const x = words(a), y = words(b);
+  return a === b || [...x].filter(w => y.has(w)).length > Math.min(x.size, y.size) * 0.65;
 }

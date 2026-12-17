@@ -7,7 +7,7 @@ import {
 } from '@agentkit/domain';
 import { ContextInput, contextKey } from './Context';
 import { SolutionDiagram, type View } from './Diagram';
-import { AI_WRITTEN, AI_SUGGESTED, AI_READS, findingsFor, hostOf, nameOf, siteSource, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
+import { AI_WRITTEN, AI_SUGGESTED, AI_READS, findingsFor, hostOf, nameOf, intakeExcerpts, intakeSummary, type FindingIcon, type Match, type SiteFinding } from '@agentkit/domain';
 import { Experience, AppPreview } from './Experience';
 import { Explore } from './Explore';
 import { answerLabel, joinAnswer, splitAnswer, type Asked, type Question } from '@agentkit/domain';
@@ -24,7 +24,8 @@ import { acceptanceCriteria, assessRequirement, humanResponsibilities, weakFit }
 import { Dialog, Disclosure, Dock, reduceMotion, Toggle, useFlash } from './ui';
 import { Headline, fmtDate, now, type P, type PW } from '../screens/project/Project';
 import { SuccessMark, useReadToEnd, useTypedFindings } from './Craft';
-import { AI_LABEL, byAI, editedBy } from './aiLabel';
+import { SummaryStamp, RetrySummary, commonOrigin, originLabel, FindingEvidence } from './FindingSources';
+import { editedBy } from './aiLabel';
 import { AI_ORDERED, AiItem, AiSuggestions, useAiFeature, useDismissed, useProjectAi } from './Ai';
 
 export function Discover(x: P & { questions: Asked[] }) {
@@ -187,8 +188,17 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
   const readByAi = readsReq || readsRank;
   const documents = clientDocuments(client);
   const facts = baseFacts(client);
-  const all = useMemo(() => client.findings ?? findingsFor(facts), [client.site, client.findings, client.name]);
-  const shown = all.slice(0, 3);
+  const base = useMemo(() => client.findings ?? findingsFor(facts), [client.site, client.findings, client.name]);
+  const added = client.contextFindings ?? intakeExcerpts(client);
+  const all = intakeSummary(base, added);
+  const shown = all.slice(0, 5);
+  const { flush, accept } = useWorkspace();
+  async function retry() {
+    await flush();
+    const result = await readClientSite(client.id, undefined, true);
+    accept(result);
+    return result.workspace.clients.find(c => c.id === client.id)?.site?.summary === 'ai';
+  }
   const [editing, setEditing] = useState(-1);
   const [adding, setAdding] = useState(false);
   const { recommended } = rankedFor({ ...client, note: [client.note, p.problem].filter(Boolean).join('\n') });
@@ -201,26 +211,35 @@ function Understanding({ p, client, works, editP, editClient, go, questions }: P
     ...(!read && hostOf(client.website) && !reading ? [`Nothing could be read from ${hostOf(client.website)}, so the findings rely on what you added.`] : []),
     ...(lead && lead.score < 5 ? [`Whether ${client.name} has the problem ${lead.template.name} solves. The evidence is limited.`] : []),
   ];
-  const fix = (i: number, f: SiteFinding | undefined) => { const next = [...all]; if (f) next[i] = f; else next.splice(i, 1); editClient({ findings: next }); setEditing(-1); };
+  const fix = (i: number, f: SiteFinding | undefined) => {
+    const next = [...all];
+    if (f) next[i] = f;
+    else next.splice(i, 1);
+    editClient({ findings: next.filter(item => !added.includes(item)), contextFindings: next.filter(item => added.includes(item)) });
+    setEditing(-1);
+  };
   const confirm = () => { editP(x => { x.problemConfirmed = now(); }); go('discover', 'solutions'); };
   const typed = useTypedFindings('project:' + p.id, reading ? [] : shown);
-  const oneSource = shown.length > 0 && shown.every(f => f.source === shown[0].source && !f.url && byAI(f) === byAI(shown[0]));
-  const stamp = [read ? siteSource(client.site) : '', oneSource ? (read && shown[0].source === siteSource(client.site) ? 'findings verified from the source' : shown[0].source + (byAI(shown[0]) ? ' · ' + AI_LABEL : '') + ' · verified from the source') : ''].filter(Boolean).join(' · ');
+  const origin = commonOrigin(shown, added);
   return <section className="p27-page narrow st-know p27-know">
-    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{client.name.charAt(0).toUpperCase()}</span><span>{hostOf(client.website) || 'No website'}</span>{stamp && <span className="st-stamp">{stamp}</span>}</div>
+    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{client.name.charAt(0).toUpperCase()}</span><span>{hostOf(client.website) || 'No website'}</span><SummaryStamp site={client.site} origin={origin}/></div>
     <Headline title={<>Here’s what we understand about {client.name}.</>}/>
     {reading ? <ul className="st-findings p27-skel" aria-busy="true" aria-label={'Reading ' + hostOf(client.website)}>{[0, 1, 2].map(i => <li key={i}><span className="st-f-ico"><Loader2 size={16} className="spin"/></span><div><i/><i/></div></li>)}</ul>
       : shown.length > 0 ? <ul className="st-findings typed">{shown.map((f, i) => { const Icon = findingIcon[f.icon] ?? PenLine; return <li key={f.text + i} className={typed.started(i) ? 'on' : 'wait'}>
         <span className="st-f-ico" aria-hidden="true"><Icon size={18}/></span>
         {editing === i ? <FindingFix f={f} onSave={v => fix(i, v)} onCancel={() => setEditing(-1)}/>
-          : <div><strong>{typed.title(i)}</strong>{f.title && <span>{typed.text(i)}</span>}{!oneSource && <small className="p27-src">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.source}</a> : f.source}{byAI(f) ? ' · ' + AI_LABEL : ''} · verified from the source</small>}</div>}
+          : <div><strong>{typed.title(i)}</strong>{f.title && <span>{typed.text(i)}</span>}{!origin && <small className="p27-src">{originLabel(f, added.includes(f))}</small>}<FindingEvidence finding={f}/></div>}
         {editing !== i && <button type="button" className="icon-btn" aria-label={'Correct: ' + (f.title ?? f.text)} onClick={() => setEditing(i)}><PenLine size={14}/></button>}
       </li>; })}</ul>
       : <p className="st-empty">{read ? `The website didn’t say much about how ${client.name} works.` : 'Nothing was read from a website.'} Add what you know below.</p>}
+    {all.length > 5 && <details><summary>More findings</summary>{all.slice(5).map((f, i) => <div key={i}>
+      <strong>{f.title}</strong><p>{f.text}</p><small>{originLabel(f, added.includes(f))}</small><FindingEvidence finding={f}/>
+    </div>)}</details>}
+    <RetrySummary site={client.site} retry={retry} disabled={intakeBusy || editing >= 0 || adding}/>
     <div className="st-know-foot">
       <button type="button" className="st-edit" disabled={intakeBusy} onClick={() => setAdding(!adding)} aria-expanded={adding}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
     </div>
-    {adding && <div className="p27-add"><ContextInput onBusy={setIntakeBusy} client={client} update={editClient} initial="note"/></div>}
+    {adding && <div className="p27-add"><ContextInput onBusy={setIntakeBusy} client={client} update={patch => editClient({ ...patch, contextFindings: undefined })} initial="note"/></div>}
     <div className="p27-groups">
       {(told.length > 0 || client.note.trim() || documents.length > 0) && <div className="p27-group"><h2><Check size={15} aria-hidden="true"/> From you</h2><ul>
         {told.map(x => <li key={x.q}><small>{x.q}</small>{x.a}</li>)}

@@ -18,7 +18,7 @@ const TechSchema = z.object({ name: str(80), kind: z.enum(['platform', 'booking'
 /** A finding about the client: titled, with where it came from. `quote` is verbatim homepage text; `by: 'ai'` marks one an AI wrote (its quote was checked). */
 export const SiteFindingSchema = z.object({
   title: str(120).optional(), text: str(600), source: str(120), url: str(2000).optional(),
-  icon: z.enum(['business', 'service', 'quote', 'catalogue', 'booking', 'team', 'note']), quote: str(600).optional(), by: z.literal('ai').optional(),
+  icon: z.enum(['business', 'service', 'quote', 'catalogue', 'booking', 'team', 'note']), quote: str(600).optional(), by: z.enum(['ai', 'rules', 'edited', 'manual', 'excerpt']).optional(),
 });
 export const SiteReadSchema = z.object({
   status: z.enum(['read', 'failed', 'unavailable']),
@@ -28,7 +28,8 @@ export const SiteReadSchema = z.object({
   error: str(500).optional(), at: iso,
   themeColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   findings: z.array(SiteFindingSchema).max(6).optional(),
-  pages: z.array(z.object({ url: str(2000), title: str(300).optional(), text: str(6000) })).max(4).optional(),
+  summary: z.enum(['ai', 'rules']).optional(), retryable: z.boolean().optional(),
+  pages: z.array(z.object({ url: str(2000), title: str(300).optional(), text: str(6000) })).max(7).optional(),
   /** Set only by the server, for the labelled sample business (Path B). */
   prepared: str(300).optional(),
   sources: z.array(z.object({ label: str(200), url: str(2000) })).max(6).optional(),
@@ -37,6 +38,7 @@ export const SiteReadSchema = z.object({
 const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative().max(intakeLimits.fileBytes), type: str(120), text: str(intakeLimits.characters).optional() });
 export const ClientSchema = z.object({
   id: str(64), name: str(120), website: str(300), told: z.array(str(500)).max(20), note: str(5000),
+  contextFindings: z.array(SiteFindingSchema).max(5).optional(),
   site: SiteReadSchema.optional(), createdAt: iso, origin: z.literal('imported').optional(), findings: z.array(SiteFindingSchema).max(6).optional(),
   answers: z.record(str(60), str(60)).optional(),
   files: z.array(ClientFileSchema).max(intakeLimits.files).optional(),
@@ -58,7 +60,7 @@ const JsonObject = z.record(z.string().max(60), z.unknown());
 
 export const DraftSchema = z.object({
   stage: DraftStageSchema,
-  contextFindings: z.array(SiteFindingSchema).max(3).optional(),
+  contextFindings: z.array(SiteFindingSchema).max(5).optional(),
   client: ClientSchema.refine(withinContextLimit, contextLimitMessage),
   templateId: str(40),
   startedAt: iso, updatedAt: iso,
@@ -78,7 +80,7 @@ export const DraftSchema = z.object({
 /** The client sends the whole draft; the server validates, clamps activeMs growth and enforces the stage guard. */
 export const PutDraftRequest = z.object({ draft: DraftSchema, activeMsDelta: z.number().min(0).max(60_000).default(0) });
 export const DraftResponse = z.object({ draft: DraftSchema });
-export const SiteReadRequest = z.object({ url: str(300).min(1) });
+export const SiteReadRequest = z.object({ retry: z.boolean().optional(), url: str(300).min(1) });
 export const SiteReadResponse = z.object({ site: SiteReadSchema });
 export const SaveRequest = z.object({ agencyName: str(120).trim().min(1), ownerName: str(120).trim().default('') });
 export const SaveResponse = z.object({ workspaceId: z.string(), clientId: z.string().nullable(), workId: z.string().nullable(), projectId: z.string().nullable().optional(), redirect: z.string() });
@@ -213,7 +215,7 @@ const money = num(1e9);
 
 /** A requirement or constraint in the scope of work. */
 export const RequirementSchema = z.object({
-  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), sourceName: str(300).optional(), confirmed: z.boolean(), by: z.literal('ai').optional(),
+  id: str(64), text: str(1000).trim().min(1), kind: z.enum(['requirement', 'constraint']), source: z.enum(['agency', 'answer', 'note', 'file']), sourceName: str(300).optional(), confirmed: z.boolean(), by: z.enum(['ai', 'rules', 'edited', 'manual', 'excerpt']).optional(),
 });
 /** The confirmed scope: when it was confirmed, and the scope fingerprint (`scopeFingerprint`) it was confirmed for. */
 export const ScopeConfirmationSchema = z.object({ at: iso, scope: str(20_000) });

@@ -82,8 +82,9 @@ describe('AI voice and evidence', () => {
       'Calls never go to voicemail.', 'Calls go to voicemail. Staff are busy.',
     ]) {
       const invalid = findingsTask.schema.parse({ findings: [finding(first + ' ' + extra)] });
-      expect(findingsTask.repair!(invalid, website)).toEqual([]);
-      expect(summaryTask.repair!(invalid, intake)).toEqual([]);
+      const expected = extra === 'Calls go to voicemail. Staff are busy.' ? [] : [first];
+      expect(findingsTask.repair!(invalid, website).map(f => f.text)).toEqual(expected);
+      expect(summaryTask.repair!(invalid, intake).map(f => f.text)).toEqual(expected);
     }
   });
 

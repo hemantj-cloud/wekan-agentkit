@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { interpret } from '../ai/interpret';
+import { interpret, retryInput } from '../ai/interpret';
 import {
   AddClientRequest, ImportRequest, ImportResponse, MutationResponse, PatchClientRequest, PutDraftRequest, SiteReadRequest,
-  blankClient, findClient, hostOf, inferName, sameSiteClients, importRows, liveRelease, needs, templateById, upsertClient, type Workspace,
+  blankClient, findClient, hostOf, inferName, sameSiteClients, importRows, liveRelease, needs, templateById, upsertClient, withRetry, type Workspace,
 } from '@agentkit/domain';
 import type { Deps } from '../server';
 import { HttpError, badRequest, conflict, notFound } from '../errors';
@@ -95,15 +95,15 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
   });
   app.post('/api/clients/intake/restart', async req => ({ draft: await restartDraft(db, (await intake(req)).scope) }));
   app.post('/api/clients/intake/site-read', async req => {
-    const { url } = SiteReadRequest.parse(req.body);
+    const { url, retry } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
     if (!host) throw badRequest('That doesn’t look like a website address.');
     const { ws, user, scope } = await intake(req);
     await limit(db, 'site:ws:' + ws.id, 10, 60_000);
     // Same AI findings as onboarding (D32): the intake is the onboarding journey inside the workspace.
-    const raw = await read(host);
+    const raw = retry ? retryInput((await getOrCreateDraft(db, scope)).client, host) : await read(host);
     const site = await interpret(deps.ai, raw, inferName(raw, url), { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
-    await attachSite(db, scope, site, host);
+    await attachSite(db, scope, site, host, retry);
     return { site };
   });
   app.post('/api/clients/intake/ai/:feature', async req => {
@@ -166,10 +166,14 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
     const host = hostOf(c0.website);
     if (!host) throw badRequest('This client has no website to read.');
     await limit(db, 'site:ws:' + ws.id, 10, 60_000);
-    const site = await interpret(deps.ai, await read(host), c0.name, { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
+    const retry = (req.body as { retry?: boolean } | undefined)?.retry === true;
+    const raw = retry ? retryInput(c0, host) : await read(host);
+    const site = await interpret(deps.ai, raw, inferName(raw, c0.website), { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
     const { state } = await mutate(db, ws.id, s => {
       const c = s.clients.find(x => x.id === idOf(req));
-      if (c && hostOf(c.website) === host) c.site = site;
+      if (!c || hostOf(c.website) !== host) return;
+      if (!retry) c.site = site;
+      else if (c.site?.retryable && c.site.at === site.at) Object.assign(c, withRetry(c, site));
     });
     return respond(ws, state, { clientId: idOf(req) });
   });

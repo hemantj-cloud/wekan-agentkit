@@ -1,7 +1,7 @@
 import { ContextInput, contextKey } from './Context';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, Globe, HeartPulse, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
-import { framingFor, templateById, brandFor, findingsFor, hostOf, inferName, intakeExcerpts, intakeSummary, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
+import { withRetry, framingFor, templateById, brandFor, findingsFor, hostOf, inferName, intakeExcerpts, intakeSummary, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
   type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
 import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
 import { useTypedFindings } from './Craft';
@@ -10,7 +10,8 @@ import { AppPreview, Experience } from './Experience';
 import { Explore } from './Explore';
 import { hasRun, savedTraces } from './Playground';
 import { Dialog, TopbarSlot } from './ui';
-import { AI_LABEL, AI_LABEL_INLINE, byAI, editedBy } from './aiLabel';
+import { SummaryStamp, RetrySummary, commonOrigin, originLabel, FindingEvidence } from './FindingSources';
+import { editedBy } from './aiLabel';
 import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useDraftAi } from './Ai';
 import type { Sync } from '../app/useServerDraft';
 import type { DraftAi } from '../api/drafts';
@@ -31,7 +32,7 @@ export type Go = (s: DraftStage, options?: { replace?: boolean }) => void;
 type Props = {
   draft: Draft; agency: Agency; stage: DraftStage; sync?: Sync; setDraft: (fn: (d: Draft) => Draft, immediate?: boolean) => void; go: Go; save: (details: SaveDetails) => Promise<void>;
   /** Reads the homepage on the server (onboarding or the workspace intake endpoint). */
-  readSite: (website: string, signal?: AbortSignal) => Promise<SiteRead>;
+  readSite: (website: string, signal?: AbortSignal, retry?: boolean) => Promise<SiteRead>;
   /** Replaces the local draft with the server's (after the sample starts). */
   replace: (d: Draft) => void;
   account?: SaveAccount;
@@ -91,7 +92,7 @@ export function Onboarding({ draft, stage, sync, setDraft, go, save, readSite, r
     </TopbarSlot>}
     {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant}/>}
     {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
-    {stage === 'extra' && <UnderstandingStep draft={draft} sync={sync} ai={ai} setDraft={setDraft} next={step('opportunities')} rewrite={website => { update(d => ({ contextFindings: undefined, client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
+    {stage === 'extra' && <UnderstandingStep readSite={readSite} draft={draft} sync={sync} ai={ai} setDraft={setDraft} next={step('opportunities')} rewrite={website => { update(d => ({ contextFindings: undefined, client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
     {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
     {stage === 'save' && <RevealStep draft={draft} save={save} account={account} variant={variant}/>}
   </main>;
@@ -206,16 +207,17 @@ function ReadingStep({ draft, readSite, updateClient, next, back }: { draft: Dra
 
 const icons: Record<FindingIcon, typeof Store> = { business: Store, service: HeartPulse, quote: Receipt, catalogue: BookOpen, booking: PhoneCall, team: Smartphone, note: PenLine };
 
-/** The three findings, typed once in reading order; each icon arrives as its point begins. */
+/** The findings, typed once in reading order; each icon arrives as its point begins. */
 function TypedFindings({ findings, added, memory }: { findings: SiteFinding[]; added: SiteFinding[]; memory: string }) {
+  const origin = commonOrigin(findings, added);
   const ty = useTypedFindings(memory, findings);
   return <ul className="st-findings typed">{findings.map((f, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={i + f.text} className={ty.started(i) ? 'on' : 'wait'}>
     <span className="st-f-ico" aria-hidden="true"><Icon size={18}/></span>
     <div><strong>{ty.title(i)}</strong>{f.title && <span>{ty.text(i)}</span>}
-      {added.includes(f) && <small className="p27-src">{f.source}{byAI(f) ? ' · Summarised by AI' : ' · Excerpt'}</small>}</div></li>; })}</ul>;
+      {!origin && <small className="p27-src">{originLabel(f, added.includes(f))}</small>}</div></li>; })}</ul>;
 }
 
-function UnderstandingStep({ draft, ai, sync, setDraft, next, rewrite }: Pick<Props, 'draft' | 'ai' | 'sync' | 'setDraft'> & { next: (e?: { detail?: number }) => void; rewrite: (website: string) => void }) {
+function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite }: Pick<Props, 'readSite' | 'draft' | 'ai' | 'sync' | 'setDraft'> & { next: (e?: { detail?: number }) => void; rewrite: (website: string) => void }) {
   const c = draft.client;
   const { read } = siteSummary(c.site);
   const base = useMemo(() => findingsOf(c), [c.site, c.findings, c.name]);
@@ -239,16 +241,23 @@ function UnderstandingStep({ draft, ai, sync, setDraft, next, rewrite }: Pick<Pr
       contextFindings: changedContext ? undefined : kept,
     }), true);
   }
-  const shown = all.slice(0, 3);
+  const shown = all.slice(0, 5);
   const [editing, setEditing] = useState(false);
   const { strong } = useMemo(() => optionsFor(c), [c]);
-  const note = c.site?.prepared ? 'Sample business · illustrative, not a real company' : read ? 'Read live from ' + hostOf(c.website) + (shown.some(f => byAI(f) && !added.includes(f)) ? ' · ' + AI_LABEL_INLINE : '') : '';
+  async function retry() {
+    const site = await readSite(c.website, undefined, true);
+    if (site.status !== 'read') return false;
+    setDraft(d => d.client.website === c.website && d.client.site?.at === site.at
+      ? { ...d, client: withRetry(d.client, site), updatedAt: new Date().toISOString() } : d, true);
+    return site.summary === 'ai';
+  }
   return <section className="st-know">
-    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span>{note && <span className="st-stamp">{note}</span>}</div>
+    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span><SummaryStamp site={c.site} origin={commonOrigin(shown, added)}/></div>
     <h1>{read || shown.length ? <>Here’s what we learned about {c.name}.</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
     <div className="st-findings-composition">{shown.length > 0 ? <TypedFindings findings={shown} added={added} memory={'onb:' + hostOf(c.website)}/>
       : <p className="st-empty">{read ? `The website didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the opportunities.</p>}
     {shown.length > 0 && <Researcher/>}</div>
+    <RetrySummary site={c.site} retry={retry} disabled={refreshing || !ready || editing}/>
     {refreshing && <p className="fine" role="status">Updating the business summary…</p>}
     <div className="st-know-foot" style={{ ['--i' as string]: shown.length }}>
       <button type="button" className="st-edit" disabled={refreshing} onClick={() => setEditing(true)}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
@@ -327,13 +336,14 @@ function FindingsEditor({ open, onClose, client: c, findings, added, save, rewri
               <label className="ed2-field"><span>Detail</span><textarea rows={2} maxLength={300} value={f.text} aria-label={'Finding ' + (i + 1)} onChange={e => edit(i, { text: e.target.value })}/></label>
               <button type="button" className="btn-ghost sm" onClick={() => setEditAt(-1)}>Done</button>
             </div> : <div className="ed2-read"><strong>{f.title ?? f.text}</strong>{f.title && <span>{f.text}</span>}
-              <small>{f.url ? <a href={f.url} target="_blank" rel="noreferrer noopener">{f.source}</a> : f.source}{byAI(f) ? ' · ' + (added.includes(f) ? 'Summarised by AI' : AI_LABEL) : ''}{i < 3 ? ' · shown' : ''}</small></div>}
+              <small>{originLabel(f, added.includes(f))}{i < 5 ? ' · shown' : ''}</small>
+              <FindingEvidence finding={f}/></div>}
             {editAt !== i && <div className="ed2-acts">
               <button type="button" className="icon-btn" aria-label={'Edit finding ' + (i + 1)} title="Edit" onClick={() => setEditAt(i)}><PenLine size={15}/></button>
               <button type="button" className="icon-btn" aria-label={'Remove finding ' + (i + 1)} title="Remove" onClick={() => { setItems(cur => cur.filter((_, j) => j !== i)); setEditAt(-1); }}><Trash2 size={15}/></button>
             </div>}
           </li>; })}</ol> : <p className="muted">No findings from the website. Add what you know under Add information.</p>}
-          <p className="ed2-note">The first three appear on the summary. Sources open in a new tab.</p>
+          <p className="ed2-note">The first five appear on the summary. Sources open in a new tab.</p>
         </>}
         {tab === 'add' && <ContextInput editor client={{ ...c, ...context, name }} onBusy={setBusy}
           update={patch => setContext(current => ({ ...current, ...patch }))}/>}

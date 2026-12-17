@@ -145,3 +145,17 @@ describe('AI service (M34): the model proposes, the rules decide', () => {
     } finally { await app.close(); }
   });
 });
+
+test('a second attempt corrects rejected topics without losing valid findings', async () => {
+  await clear();
+  const accepted = JSON.parse(good).findings[0];
+  const newFact = { title: 'Online appointments', text: 'Book an appointment online.', quote: 'Book an appointment online.' };
+  let calls = 0;
+  const fake = fakeProvider({ findings: () => JSON.stringify({ findings: ++calls === 1
+    ? { journey: accepted, offering: JSON.parse(invented).findings[0] }
+    : { journey: null, offering: newFact } }) });
+  const ai = aiService(ctx.db, { ...testEnv(), AI_ANON_ENABLED: '1' }, fake);
+  const result = await ai.run(findingsTask, { name: 'Salon', site }, { sessionHash: 'correction' });
+  expect(result.output.map(f => f.title)).toEqual([newFact.title, accepted.title]);
+  expect(calls).toBe(2);
+});

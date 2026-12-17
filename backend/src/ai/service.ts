@@ -75,6 +75,10 @@ export function aiService(db: Db, env: Env, provider: Provider | undefined, log?
   }
 
   async function run<I, O>(task: Task<I, O>, input: I, ctx: AiContext): Promise<AiResult<O>> {
+    if (task.id === 'findings') {
+      const { site } = input as { site: import('@agentkit/domain').SiteRead };
+      log?.info({ pages: 1 + (site.pages?.length ?? 0), characters: (site.excerpt?.length ?? 0) + (site.pages ?? []).reduce((n, p) => n + p.text.length, 0) }, 'website read');
+    }
     const t = task as unknown as Task<unknown, unknown>;
     const inputHash = sha256(task.id + ':' + JSON.stringify(input));
     const fallback = (reason: string): AiResult<O> => ({ output: task.fallback(input), source: 'fallback', reason });
@@ -90,25 +94,47 @@ export function aiService(db: Db, env: Env, provider: Provider | undefined, log?
       if (cached !== undefined && !task.check(cached, input)) { await record(t, ctx, { outcome: 'ok', reason: 'cache', valid: true, inputHash }); return { output: cached, source: 'model', reason: 'cache' }; }
     }
     const started = performance.now();
-    let last = 'error';
+    let last = 'error', feedback = '';
+    let partial: O | undefined;
+    let merge: ((next: unknown) => unknown) | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       let c;
-      try { c = await provider!.complete({ model: model!, system, user, maxTokens: task.maxTokens, signal: AbortSignal.timeout(20_000) }); }
+      try { c = await provider!.complete({ model: model!, system: system + feedback, user, maxTokens: task.maxTokens, signal: AbortSignal.timeout(20_000) }); }
       catch { last = 'error'; continue; }
       const base = { model: c.model, inputTokens: c.inputTokens, outputTokens: c.outputTokens, cachedTokens: c.cachedTokens, costUsd: c.costUsd.toFixed(6), latencyMs: Math.round(performance.now() - started), inputHash };
       let raw: unknown;
       try { raw = JSON.parse(c.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { raw = undefined; }
+      if (merge) raw = merge(raw);
       const parsed = raw === undefined ? undefined : task.schema.safeParse(raw);
       const output = parsed?.success ? (task.repair ? task.repair(parsed.data, input) : parsed.data) : undefined;
-      const problem = output === undefined ? 'invalid' : task.check(output, input) ? 'invalid' : undefined;
-      if (problem || output === undefined) { await record(t, ctx, { ...base, outcome: 'fallback', reason: 'invalid', valid: false }); last = 'invalid'; await alerts(ctx); continue; }
+      const problem = output === undefined ? 'invalid JSON or response shape' : task.check(output, input);
+      if (task.id === 'findings' && Array.isArray(output)) {
+        log?.info({ accepted: output.length, received: Array.isArray(parsed?.data) ? parsed.data.length : 0, problem }, 'website validation');
+        if (problem) feedback = '\nCorrect the previous attempt: ' + problem;
+      }
+      const correction = attempt === 0 && parsed?.success ? task.corrections?.(raw, input) : undefined;
+      if (correction) {
+        feedback = '\n' + correction.feedback;
+        merge = correction.merge;
+        if (!problem) partial = output;
+      }
+      if (correction || problem || output === undefined) {
+        await record(t, ctx, { ...base, outcome: 'fallback', reason: 'invalid', valid: false });
+        last = 'invalid';
+        await alerts(ctx);
+        if (attempt === 0 && task.corrections) {
+          const reason = await blocked(t, ctx).catch(() => 'error');
+          if (reason) return partial === undefined ? fallback(reason) : { output: partial, source: 'model' };
+        }
+        continue;
+      }
       await record(t, ctx, { ...base, outcome: 'ok', valid: true });
       if (cacheKey) await db.insert(aiCache).values({ key: cacheKey, output: raw as object }).onConflictDoNothing();
       await alerts(ctx);
       return { output, source: 'model' };
     }
     if (last === 'error') await record(t, ctx, { outcome: 'error', reason: 'error', inputHash, latencyMs: Math.round(performance.now() - started) });
-    return fallback(last);
+    return partial === undefined ? fallback(last) : { output: partial, source: 'model' };
   }
   return { run, provider, model };
 }

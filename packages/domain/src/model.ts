@@ -1,5 +1,5 @@
 import { compatible, customConnectorHours, defaultCapabilities, enabledCapabilities, framingFor, knownSystems, ruleText, rulesFor, ruleValues, suggestedCapabilities, requiredIntegrations, templateById, type Integration, type Template } from './catalogue';
-import { discover, rank, hostOf, kindLabel, kindOf, type Kind, type SiteFinding, type SiteRead } from './discovery';
+import { discover, evidenceOverlaps, findingsFor, rank, hostOf, kindLabel, kindOf, type Kind, type SiteFinding, type SiteRead } from './discovery';
 import { defaultEstimate, economics, type Builder, type Estimate, type ModelId } from './pricing';
 import type { DemoClient } from './conversation';
 import { sandboxChecks } from './sandbox';
@@ -21,6 +21,7 @@ export type Client = { id: string; name: string; website: string; told: string[]
   linkPages?: { url: string; text: string }[];
   /** Findings as the agency corrected them. When set, they replace what the read found. */
   findings?: SiteFinding[];
+  contextFindings?: SiteFinding[];
   /** The agency changed the name inferred from the website. */
   nameEdited?: boolean };
 
@@ -231,10 +232,10 @@ export function intakeSources(c: Client) {
 
 /** Direct excerpts remain available when a private AI call is unavailable or ungrounded. */
 export function intakeExcerpts(c: Client): SiteFinding[] {
-  return intakeSources(c).slice(0, 3).map(({ source, text }) => {
+  return intakeSources(c).slice(0, 5).map(({ source, text }) => {
     const line = text.trim().split(/\n|(?<=[.!?])\s/, 1)[0].trim();
     const quote = line.slice(0, 220);
-    return { source, icon: 'note', text: quote + (line.length > quote.length ? '…' : ''), quote };
+    return { source, by: source === 'Your notes' ? 'manual' : 'excerpt', icon: 'note', text: quote + (line.length > quote.length ? '…' : ''), quote };
   });
 }
 
@@ -242,6 +243,16 @@ export function intakeExcerpts(c: Client): SiteFinding[] {
 export function intakeSummary(base: SiteFinding[], added: SiteFinding[]) {
   const corrected = (f: SiteFinding) => f.source.startsWith('Edited by you') || f.source.startsWith('Corrected by you');
   return [...base.filter(corrected), ...added, ...base.filter(f => !corrected(f))];
+}
+
+/** Match a retry against the previous automatic set, preserving agency edits and omissions. */
+export function withRetry(c: Client, site: SiteRead): Client {
+  if (site.summary !== 'ai' || !c.findings) return { ...c, site };
+  const original = findingsFor(baseFacts(c));
+  const removed = original.filter(f => !c.findings!.some(g => g.text === f.text && g.title === f.title && g.by === f.by));
+  const manual = c.findings.filter(f => !original.some(g => g.text === f.text && g.title === f.title && g.by === f.by));
+  const fresh = site.findings?.filter(f => !removed.some(g => evidenceOverlaps(g.quote ?? g.text, f.quote ?? f.text))) ?? [];
+  return { ...c, site, findings: [...manual, ...fresh].slice(0, 6) };
 }
 
 export function clientFacts(c: Client) {
@@ -317,7 +328,7 @@ export const isSampleDraft = (d: Draft) => Boolean(d.client.sample);
 
 /** Saves a finished draft: the client, and one project per kept opportunity, with the playground work carried over. Returns the path to open next. */
 export function saveDraft(state: Workspace, d: Draft, origin: Project['origin'] = 'onboarding') {
-  const client = upsertClient(state, { ...d.client, id: '' });
+  const client = upsertClient(state, { ...d.client, contextFindings: d.contextFindings, id: '' });
   const kept = keptTemplates(d);
   if (!kept.length) return 'clients/' + client.id;
   // One solution per project: each kept opportunity becomes its own project for the client, the one on screen first. Scopes, economics and proposals never merge.

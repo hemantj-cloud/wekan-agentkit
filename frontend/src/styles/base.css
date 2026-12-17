@@ -123,3 +123,9 @@ button, input, textarea, select { font-family: inherit; }
 .context-input form input { min-width: 0; }
 
 .p27-group li, .p27-group small, .req-list small, .why-src, .why-reasons small, .ai-sugg small { overflow-wrap: anywhere; }
+
+/* Let long summaries scroll without the restart control covering the editor. */
+.onboarding.stage-extra ~ .sync-bar { position: static; padding: 0 16px 14px; }
+.st-know details { overflow-wrap: anywhere; }
+.st-know summary { cursor: pointer; color: var(--ink-muted); }
+.st-know .st-stamp { white-space: normal; }

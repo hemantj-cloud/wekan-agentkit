@@ -25,19 +25,39 @@ function topics(text: string) {
 }
 
 export function findingClaimProblem(title: string, text: string, quote: string) {
-  const anchors = new Set(topics(quote));
+  const plain = (s: string) => wording(s)
+    .replace(/\b(?:insurance compan(?:y|ies)|insurers?|carriers?)\b/g, 'insurer')
+    .replace(/\b(?:prices?|rates?|quotes?)\b/g, 'quote')
+    .replace(/\b(?:phone|calls?)\b/g, 'call')
+    .replace(/\b(?:information|details)\b/g, 'detail')
+    .replace(/\b(?:customers?|clients?|people|you|your)\b/g, 'customer')
+    .replace(/\b(?:contact|reach|email)\b/g, 'support')
+    .replace(/\b(?:assist|helps?)\b/g, 'help');
+  const anchors = new Set(topics(plain(quote)));
+  if (/\b(?:buy|sell|purchase)\b/i.test(quote)) anchors.add('offer');
   const parts = Array.from(sentences.segment(text), part => part.segment);
-  if ([title, ...parts].some(field => !topics(field).some(word => anchors.has(word)))) return 'finding unrelated to the quote';
-  // A repeated subject alone cannot support a new action or benefit in an explanation.
-  if (parts.length === 2) {
-    const supported = new Set(topics(wording(quote)));
-    const extra = topics(wording(parts[1])).some(word => !supported.has(word));
-    if (extra) return 'unsupported detail in the explanation';
+  const sensitive = /^(?:mortgage|condo|flood|renters?|auto|online|paperwork|email|approv|approve|pay|paid|cancel|refund|sign|manag|manage|sell|sold|buy|licensed|licens|monitor|charg|charge|free|save|sav|reminder|automat\w*|instant\w*|always|only|guarantee|require|must|unlimited|reject|deliver|increase|reduce)$/;
+  for (const field of [title, ...parts]) {
+    const words = topics(plain(field));
+    if (!words.some(word => anchors.has(word))) return 'finding unrelated to the quote';
+    const extra = words.filter(word => !anchors.has(word));
+    if (extra.some(word => sensitive.test(word))) return 'unsupported action or limitation';
+    if (field !== title && extra.length > Math.max(2, words.length * 0.55)) return 'unsupported details';
+    if (/\b(?:personal lines|commercial lines)\b/i.test(field) && /insurance|policy|quotes?/i.test(quote)) return 'unexplained industry term';
+    for (const [, actor, action] of plain(field).matchAll(/\b(customer|agents?|staff|team|insurer|manager) (?:can |must )?(approv\w*|pay\w*|cancel\w*|sign\w*|review\w*|submit\w*)/g)) {
+      const relation = new RegExp('\\b' + actor.replace(/s$/, '') + 's? (?:can |must |will )?' + action.replace(/s$/, '') + 's?\\b');
+      if (!relation.test(plain(quote))) return 'unsupported responsibility';
+    }
   }
+  for (const condition of [/\bonly if\b/i, /\bunless\b/i, /\bsubject to\b/i, /\bafter approval\b/i, /\bif\b/i, /\bmust\b/i]) {
+    if (condition.test(plain(quote)) && !condition.test(plain(text))) return 'missing condition';
+  }
+  const addresses = (value: string): string[] => value.toLowerCase().match(/[\w.+-]+@[\w.-]+\.\w+/g) ?? [];
+  if (addresses(title + ' ' + text).some(address => !addresses(quote).includes(address))) return 'unknown contact address';
   const evidence = quantities(quote);
   const claim = title + ' ' + text;
   const negative = /\b(?:not|never|without|no|cannot|unavailable)\b|n['’]t\b/i;
-  if (negative.test(quote) !== negative.test(text)) return 'finding changes a negative statement';
+  if (negative.test(quote) !== negative.test(text) || (negative.test(title) && !negative.test(quote))) return 'finding changes a negative statement';
   if ([...quantities(title), ...quantities(text)].some(q => !evidence.includes(q))) return 'a quantity is missing from the quote';
   if (/\b(?:will|guaranteed|could save|would save)\b/i.test(claim)) return 'a prediction is not a finding';
   return proseProblem(title, 1) ?? proseProblem(text, 2);

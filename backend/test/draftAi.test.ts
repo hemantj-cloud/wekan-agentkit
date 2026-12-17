@@ -116,3 +116,23 @@ describe('onboarding AI (D32)', () => {
     } finally { await app.close(); }
   });
 });
+
+test('a retry uses the saved website, preserves notes, and refuses a different host or a second success', async () => {
+  let calls = 0;
+  await ctx.db.execute(sql`truncate ai_cache, ai_calls`);
+  const { app } = await server({ AI_MODE: 'full', AI_ANON_ENABLED: '1' },
+    fakeProvider({ findings: () => ++calls <= 2 ? '{"findings":[]}' : finding }));
+  try {
+    const v = await visitor(app);
+    expect(v.site).toMatchObject({ summary: 'rules', retryable: true });
+    const retry = (url: string) => app.inject({ method: 'POST', url: '/api/onboarding/site-read', headers: { ...H, cookie: v.cookie }, payload: { url, retry: true } });
+    expect((await retry('other.example')).statusCode).toBe(400);
+    await ctx.db.execute(sql`truncate site_reads_cache`);
+    const result = (await retry('salon.com')).json();
+    expect(result.site).toMatchObject({ summary: 'ai', retryable: false, at: v.site.at });
+    expect((await retry('salon.com')).statusCode).toBe(400);
+    const draft = (await app.inject({ method: 'GET', url: '/api/onboarding', headers: { cookie: v.cookie } })).json().draft;
+    expect(draft.client.note).toBe(NOTE);
+    expect(calls).toBe(3);
+  } finally { await app.close(); }
+});
