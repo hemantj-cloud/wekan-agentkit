@@ -131,6 +131,13 @@ describe('AI voice and evidence', () => {
     expect(introTask.check(text, proposal)).toBeTruthy();
   });
 
+  test('a proposal can stop at a request for approval without assuming a decision', () => {
+    const input = { ...proposal, outcome: 'Send draft quotes to the manager for approval' };
+    expect(introTask.prompt(input).system).toContain('Never say anyone would approve the request');
+    expect(introTask.check('We propose a quote assistant. It would send drafts to the manager for approval.', input)).toBeUndefined();
+    expect(introTask.check('We propose a quote assistant. It would send approved quotes to customers.', input)).toBeTruthy();
+  });
+
   test('keeps the proposed status clear', () => {
     const intro = 'We propose an assistant to help your team prepare quotes. It would draft each quote. Your team would review it before sending it.';
     expect(introTask.check(intro, { ...proposal, outcome: 'Draft quotes for team review before sending' })).toBeUndefined();

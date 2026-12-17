@@ -232,7 +232,7 @@ const IntroOut = z.object({ intro: z.string().trim().min(40).max(600) });
 export const introTask: Task<IntroInput, string> = {
   id: 'brief-intro', feature: 'sales-narrative', private: true, maxTokens: 400,
   prompt: ({ client, agency, solution, outcome, problem }) => ({
-    system: sys('brief-intro', 'Write a natural opening paragraph from the agency to the client in two or three short sentences. Start with "We propose" and describe the solution and its purpose. Use "would" to explain how it would work for the customer or team. Include a review or approval step only if supplied. Keep every sentence about proposed work. Do not imply it is live or approved. No numbers, prices, dates, percentages, savings or promises of results.', true),
+    system: sys('brief-intro', 'Write a natural opening paragraph from the agency to the client in two or three short sentences. Start with "We propose" and describe the solution and its purpose. Use "would" to explain how it would work for the customer or team. Stop at the last step described in the supplied facts. If the work ends with a request for approval, write exactly two sentences. End the second with "to [recipient] for approval." Use the actual recipient. Never say anyone would approve the request or describe what happens next. Avoid the words "confirmed", "approved" and "live". Keep every sentence about proposed work. Do not imply it is live or approved. No numbers, prices, dates, percentages, savings or promises of results.', true),
     user: json({ client, agency, solution, outcome, problem }) + '\nShape: {"intro":""}',
   }),
   schema: IntroOut.transform(o => o.intro) as unknown as z.ZodType<string>,
