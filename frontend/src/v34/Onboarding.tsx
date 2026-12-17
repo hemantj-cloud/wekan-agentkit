@@ -1,7 +1,7 @@
 import { ContextInput, contextKey } from './Context';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, Globe, HeartPulse, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
-import { withRetry, framingFor, templateById, brandFor, findingsFor, hostOf, inferName, intakeExcerpts, intakeSummary, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
+import { withRetry, framingFor, templateById, brandFor, findingsFor, hostOf, inferName, intakeExcerpts, intakeSummary, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, opportunityDescription, evidenceStrength,
   type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
 import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
 import { useTypedFindings } from './Craft';
@@ -93,7 +93,7 @@ export function Onboarding({ draft, stage, sync, setDraft, go, save, readSite, r
     {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant}/>}
     {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
     {stage === 'extra' && <UnderstandingStep readSite={readSite} draft={draft} sync={sync} ai={ai} setDraft={setDraft} next={step('opportunities')} rewrite={website => { update(d => ({ contextFindings: undefined, client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
-    {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
+    {stage === 'opportunities' && <OpportunitiesStep variant={variant} draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
     {stage === 'save' && <RevealStep draft={draft} save={save} account={account} variant={variant}/>}
   </main>;
 }
@@ -363,7 +363,7 @@ const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
  * One opportunity at a time: a horizontal picker, one sentence, the application’s starting state, and three actions whose
  * emphasis follows what the person has done: experience it, then understand why, then continue.
  */
-function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { draft: Draft; update: Update; ai?: DraftAi; pending: () => number; next: (e?: { detail?: number }) => void; moreContext: () => void }) {
+function OpportunitiesStep({ variant, draft, update, ai, pending, next, moreContext }: { variant: Props['variant']; draft: Draft; update: Update; ai?: DraftAi; pending: () => number; next: (e?: { detail?: number }) => void; moreContext: () => void }) {
   const c = draft.client;
   const { options, strong } = useMemo(() => optionsFor(c), [c]);
   const thin = useMemo(() => evidenceStrength(c) === 'thin', [c]);
@@ -375,6 +375,7 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
   const aiOrdered = strong && options.length > 1 && order.length > 0;
   const ids = (aiOrdered ? [...options].sort((a, b) => at(a.template.id) - at(b.template.id)) : options).map(m => m.template.id);
   const shownIds = templateById(draft.templateId) && !ids.includes(draft.templateId) ? [...ids, draft.templateId] : ids;
+  const [expanded, setExpanded] = useState(false);
   const [explore, setExplore] = useState(false);
   const [full, setFull] = useState(false);
   const win = useRef<HTMLDivElement>(null);
@@ -394,6 +395,9 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
   const show = (id: string) => { auto.current = false; if (id !== draft.templateId) update({ templateId: id, selected: [id] }); };
   const caps = capsOf(draft, t);
   const frame = framingFor(t, caps);
+  const description = variant === 'onboarding'
+    ? opportunityDescription(c.name, t, caps, options.find(m => m.template.id === t.id)?.reasons ?? [])
+    : `For ${c.name}, ${lowerFirst(firstSentence(frame.outcome))}`;
   const saved = draft.playground?.[t.id];
   const tried = savedTraces(saved).some(tr => !tr.failed && tr.steps.some(step => step.status === 'ok'));
   const whySeen = Boolean(draft.progress?.[t.id]?.viewed?.includes('how'));
@@ -406,7 +410,10 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
     {!strong ? <p className="st-opp-note">Nothing on the website points clearly to one solution, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit or add information</button></p>
       : thin && <p className="st-opp-note">The website says little about this, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit or add information</button></p>}
     {aiOrdered && <p className="st-opp-ai"><span className="st-stamp ai-ordered"><Sparkles size={13} aria-hidden="true"/> {AI_ORDERED}</span></p>}
-    <div className="st-pick" role="radiogroup" aria-label="Opportunities">
+    {variant === 'onboarding' && shownIds.length > 1 && <button type="button" className="btn-link" aria-expanded={expanded} onClick={() => setExpanded(open => !open)}>
+      {expanded ? 'Show fewer opportunities' : 'Show more opportunities'}
+    </button>}
+    {(variant === 'workspace' || expanded) && <div className="st-pick" role="radiogroup" aria-label="Opportunities">
       {shownIds.map(id => { const tt = templateById(id)!; const on = id === t.id; return <button key={id} type="button" role="radio" aria-checked={on} className={'st-opt' + (on ? ' on' : '')} tabIndex={on ? 0 : -1} onKeyDown={e => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
         e.preventDefault();
@@ -415,11 +422,11 @@ function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { 
         const buttons = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=radio]');
         buttons?.[target]?.focus();
       }} onClick={() => show(id)}>{framingFor(tt, capsOf(draft, tt)).name}</button>; })}
-    </div>
+    </div>}
     <div className="st-showcase" key={t.id}>
       <div className="st-product-copy">
         <h2>{frame.name}</h2>
-        <p className="st-what">For {c.name}, {lowerFirst(firstSentence(frame.outcome))}</p>
+        <p className="st-what">{description}</p>
         <div className="st-actions">
           <button type="button" className={btn('experience')} onClick={() => setFull(true)}><Play size={15} aria-hidden="true"/> Experience the product</button>
           <button type="button" className={btn('why')} onClick={() => setExplore(true)}>Why this solution?</button>

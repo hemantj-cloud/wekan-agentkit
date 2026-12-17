@@ -7,6 +7,7 @@ export * from './desks';
 export * from './advisor';
 export * from './model';
 export * from './onboarding';
+export * from './opportunity';
 export * from './billing';
 export * from './suite';
 export * from './tabular';

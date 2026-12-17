@@ -59,6 +59,8 @@ describe('onboarding in AI_MODE=full', () => {
     const v = show(draftAi);
     expect(await screen.findByText('Ordered by AI from the evidence')).toBeTruthy();
     await waitFor(() => expect(v.get().templateId).toBe(reversed[0]));
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more opportunities', expanded: false }));
     expect(pickerNames()[0]).toBe(screen.getByRole('radio', { checked: true }).textContent);
     expect(draftAi).toHaveBeenCalledWith('ranking', undefined);
 
@@ -69,6 +71,20 @@ describe('onboarding in AI_MODE=full', () => {
     fireEvent.click(add);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Add: ' + name })).toBeNull());
     expect((v.get().caps[reversed[0]] ?? []).length).toBeGreaterThan(0);
+  });
+
+  test('revealing alternatives and collapsing the picker keeps the chosen opportunity', () => {
+    const v = show();
+    expect(v.get().templateId).toBe(evidenceOrder()[0]);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more opportunities' }));
+    expect(pickerNames()).toHaveLength(evidenceOrder().length);
+    const original = screen.getByText(/^For Corner Salon,/).textContent;
+    fireEvent.click(screen.getAllByRole('radio')[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer opportunities', expanded: true }));
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(v.get().templateId).toBe(evidenceOrder()[1]);
+    expect(screen.getByText(/^For Corner Salon,/).textContent).not.toBe(original);
   });
 
   test('partial mode: no AI call, the evidence order, no suggestions', async () => {
