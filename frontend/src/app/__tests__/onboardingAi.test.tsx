@@ -23,12 +23,12 @@ function draft(): Draft {
   return { ...d, stage: 'opportunities', client, caps };
 }
 
-function show(draftAi?: ReturnType<typeof vi.fn>) {
-  const box = { current: draft() };
+function show(draftAi?: ReturnType<typeof vi.fn>, initial = draft(), variant: 'onboarding' | 'workspace' = 'onboarding') {
+  const box = { current: initial };
   function Host() {
     const [d, setD] = useState(box.current);
     box.current = d;
-    return <MemoryRouter><Onboarding draft={d} agency={{}} stage="opportunities" setDraft={fn => setD(x => fn(x))} go={vi.fn()} save={vi.fn()}
+    return <MemoryRouter><Onboarding variant={variant} draft={d} agency={{}} stage="opportunities" setDraft={fn => setD(x => fn(x))} go={vi.fn()} save={vi.fn()}
       readSite={vi.fn()} replace={vi.fn()} ai={draftAi as never}/></MemoryRouter>;
   }
   render(<Host/>);
@@ -40,12 +40,24 @@ const pickerNames = () => within(screen.getByRole('radiogroup', { name: 'Opportu
 
 beforeEach(() => {
   vi.clearAllMocks();
+  ai.getAiMode.mockResolvedValue({ mode: 'rules', model: false, tasks: [] });
   resetAi();
   window.scrollTo = vi.fn() as never;
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
 afterEach(cleanup);
+
+test('signed-in intake describes the selected opportunity using client evidence', () => {
+  const initial = draft();
+  show(undefined, {
+    ...initial,
+    templateId: 'quote-desk',
+    client: { ...initial.client, note: 'Customers ask for bulk pricing by email every day.' },
+  }, 'workspace');
+
+  expect(screen.getByText(/^For Corner Salon, salespeople can build a volume quote/)).toBeTruthy();
+});
 
 describe('onboarding in AI_MODE=full', () => {
   test('the evidence gives more than one option (precondition)', () => { expect(evidenceOrder().length).toBeGreaterThan(1); });

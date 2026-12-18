@@ -356,9 +356,6 @@ function FindingsEditor({ open, onClose, client: c, findings, added, save, rewri
 
 /* ---------- Opportunities ---------- */
 
-const firstSentence = (x: string) => (x.match(/^.*?[.!?](\s|$)/)?.[0] ?? x).trim();
-const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
-
 /**
  * One opportunity at a time: a horizontal picker, one sentence, the application’s starting state, and three actions whose
  * emphasis follows what the person has done: experience it, then understand why, then continue.
@@ -395,9 +392,7 @@ function OpportunitiesStep({ variant, draft, update, ai, pending, next, moreCont
   const show = (id: string) => { auto.current = false; if (id !== draft.templateId) update({ templateId: id, selected: [id] }); };
   const caps = capsOf(draft, t);
   const frame = framingFor(t, caps);
-  const description = variant === 'onboarding'
-    ? opportunityDescription(c.name, t, caps, options.find(m => m.template.id === t.id)?.reasons ?? [])
-    : `For ${c.name}, ${lowerFirst(firstSentence(frame.outcome))}`;
+  const description = opportunityDescription(c.name, t, caps, options.find(m => m.template.id === t.id)?.reasons ?? []);
   const saved = draft.playground?.[t.id];
   const tried = savedTraces(saved).some(tr => !tr.failed && tr.steps.some(step => step.status === 'ok'));
   const whySeen = Boolean(draft.progress?.[t.id]?.viewed?.includes('how'));
