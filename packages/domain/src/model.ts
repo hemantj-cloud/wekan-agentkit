@@ -6,6 +6,7 @@ import { sandboxChecks } from './sandbox';
 import { answerEvidence, openQuestions, splitAnswer, valueOverrides, wantsPossibilities, type Answers } from './intake';
 import type { Trace } from './conversation';
 import { exercised, runScenarios, suiteContext } from './suite';
+import type { IdeaCopy, Point } from './landing';
 
 export type AgencyFocus = 'web' | 'marketing' | 'ecommerce' | 'software' | 'automation';
 export type Developers = 'yes' | 'some' | 'no';
@@ -23,7 +24,11 @@ export type Client = { id: string; name: string; website: string; told: string[]
   findings?: SiteFinding[];
   contextFindings?: SiteFinding[];
   /** The agency changed the name inferred from the website. */
-  nameEdited?: boolean };
+  nameEdited?: boolean;
+  /** What we understand about the client, written from the findings (`key` is `findingsKey` of the findings they came from). */
+  points?: { key: string; items: Point[]; by: 'ai' | 'rules' };
+  /** Each idea's landing copy, written for this client; `key` is the findings key it was written from. */
+  ideas?: Record<string, { key: string; copy: IdeaCopy; by: 'ai' | 'rules' }> };
 
 /** none: not set up; requested: the agency asked the client for access and is waiting; sandbox: connected (simulated); unavailable: the client has no such system. */
 export type Connection = 'none' | 'requested' | 'sandbox' | 'unavailable';
@@ -100,7 +105,8 @@ export type Draft = {
   firstRunMs?: number;
 };
 
-export type Phase = 'discover' | 'sell' | 'deliver' | 'live';
+/** The route segments a project page lives under. The six stages the agency sees (`navStages` in stages.ts) sit on these. */
+export type Phase = 'idea' | 'discover' | 'sell' | 'deliver' | 'live';
 export type Requirement = { id: string; text: string; kind: 'requirement' | 'constraint'; source: 'agency' | 'answer' | 'note' | 'file'; sourceName?: string; confirmed: boolean;
   /** The model wrote this sentence (an accepted suggestion). Shown wherever the sentence is. */
   by?: 'ai' };
@@ -158,6 +164,14 @@ export type Project = {
   /** After Confirm changes: the affected sections the agency reviews, in order, before the revised proposal is shared. */
   revisionReview?: RevisionReview;
   origin?: 'onboarding' | 'workspace' | 'template' | 'earlier';
+  /** The agency finalized the idea: its own decision, nothing the client said. Scope and price are built from it. */
+  starting?: { confirmed?: string };
+  /** The last project page the agency was on (`phase/step`) and when, so the project and the workspace root reopen there. */
+  lastRoute?: string; lastVisit?: string;
+  /** When the welcome card after the first save was dismissed (shown once per project). */
+  welcomed?: string;
+  /** The client page shows prices (off by default). */
+  sharePrices?: boolean;
 };
 export type Account = { method: 'google'; name: string; email?: string; owner?: string; at: string };
 export type Expense = { id: string; clientId: string; workId?: string; projectId?: string; label: string; amount: number; kind: 'one-time' | 'monthly'; at: string };
@@ -342,11 +356,11 @@ export function saveDraft(state: Workspace, d: Draft, origin: Project['origin'] 
     if (aiCaps.length) p.aiCaps = [...new Set([...(p.aiCaps ?? []), ...aiCaps])];
     const lead = ids.find(id => d.problems?.[id]);
     if (lead && !p.problem) p.problem = d.problems![lead];
-    if (!existed.has(p.id)) p.step = 'client';
+    if (!existed.has(p.id)) { p.phase = 'idea'; p.step = 'idea'; }
     return p;
   });
-  // A client and solution that already have a project reopen it where it was left, never dressed as a new project.
-  return existed.has(made[0].id) ? 'projects/' + made[0].id + '?resumed' : 'projects/' + made[0].id + '/discover/client?welcome';
+  // A new project opens on the idea that was just kept; one that already existed reopens where it was left (`resumeRoute`).
+  return existed.has(made[0].id) ? 'projects/' + made[0].id + '?resumed' : 'projects/' + made[0].id + '/idea/idea?welcome';
 }
 
 type Seed = { caps?: string[]; estimate?: Estimate; problem?: string; progress?: Progress };
@@ -357,7 +371,7 @@ export function createProject(state: Workspace, clientId: string, templateIds: s
   const client = state.clients.find(c => c.id === clientId)!;
   const existing = templateIds.map(id => state.work.find(w => w.clientId === clientId && w.templateId === id)?.projectId).find(Boolean);
   const found = existing ? state.projects.find(p => p.id === existing) : undefined;
-  const p: Project = found ?? { id: id(), clientId, name: '', createdAt: now(), updatedAt: now(), componentIds: [], phase: 'discover', step: 'client', origin };
+  const p: Project = found ?? { id: id(), clientId, name: '', createdAt: now(), updatedAt: now(), componentIds: [], phase: 'idea', step: 'idea', origin };
   if (!found) state.projects.push(p);
   for (const tid of templateIds) {
     const t = templateById(tid);
@@ -414,46 +428,54 @@ export function scopeFingerprint(state: Workspace, p: Project) {
   }).sort());
 }
 
-export const phases: Phase[] = ['discover', 'sell', 'deliver', 'live'];
-export const phaseLabel: Record<Phase, string> = { discover: 'Discovery', sell: 'Proposal', deliver: 'Implementation', live: 'Operations' };
-/** What each stage produces, in one line. */
-export const phaseOutcome: Record<Phase, string> = {
-  discover: 'A clearly scoped solution you can confidently offer',
-  sell: 'A proposal the client approves',
-  deliver: 'The approved solution built, tested, deployed and verified',
-  live: 'A reliable solution that keeps delivering value',
-};
+export const phases: Phase[] = ['idea', 'discover', 'sell', 'deliver', 'live'];
+/** The pages under each route segment. Build is one page; Run has four tabs. */
 export const phaseSteps: Record<Phase, { id: string; label: string }[]> = {
-  discover: [{ id: 'client', label: 'Client details' }, { id: 'questions', label: 'Questions' }, { id: 'understanding', label: 'Client understanding' }, { id: 'solutions', label: 'Solutions' }, { id: 'scope', label: 'Scope of work' }],
-  sell: [{ id: 'economics', label: 'Economics' }, { id: 'proposal', label: 'Resources' }, { id: 'approval', label: 'Client approval' }],
-  deliver: [{ id: 'setup', label: 'Setup & access' }, { id: 'build', label: 'Build' }, { id: 'test', label: 'Test' }, { id: 'review', label: 'Review' }, { id: 'deploy', label: 'Deploy' }, { id: 'verify', label: 'Verify' }],
-  live: [{ id: 'overview', label: 'Overview' }, { id: 'analytics', label: 'Analytics' }, { id: 'versions', label: 'Deployments & versions' }, { id: 'monitoring', label: 'Monitoring' },
-    { id: 'configuration', label: 'Configuration' }, { id: 'access', label: 'Access & permissions' }, { id: 'usage', label: 'Usage & billing' }, { id: 'history', label: 'Project history' }],
+  idea: [{ id: 'idea', label: 'Idea' }],
+  discover: [{ id: 'scope', label: 'Scope' }],
+  sell: [{ id: 'economics', label: 'Price' }, { id: 'proposal', label: 'Pitch' }],
+  deliver: [{ id: 'build', label: 'Build' }],
+  live: [{ id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'versions', label: 'Versions' }, { id: 'settings', label: 'Settings' }],
 };
 /** Steps that work on one solution at a time when a project has several. */
-export const perComponent = ['scope', 'setup', 'build', 'test', 'review', 'deploy', 'verify', 'overview', 'analytics', 'versions', 'monitoring', 'configuration', 'access'];
+export const perComponent = ['scope', 'build', 'overview', 'activity', 'versions', 'settings'];
 
-/** Where a component's delivery stage is shown, and back. */
+/** Where a component's delivery stage is shown. Every delivery stage is on the one Build page. */
 export function stageAt(s: Stage): { phase: Phase; step: string } {
   if (s === 'earnings') return { phase: 'sell', step: 'economics' };
   if (s === 'maintain') return { phase: 'live', step: 'overview' };
-  return { phase: 'deliver', step: s === 'preview' ? 'review' : s };
+  return { phase: 'deliver', step: 'build' };
 }
-export const stepStage = (step: string): Stage | undefined => step === 'review' ? 'preview' : (['build', 'test', 'deploy', 'verify'] as string[]).includes(step) ? step as Stage : undefined;
 export const firstStep = (ph: Phase) => phaseSteps[ph][0]?.id ?? '';
 
-const manageMap: Record<string, string> = { overview: 'overview', health: 'overview', usage: 'usage', tools: 'configuration', releases: 'versions', logs: 'monitoring', config: 'configuration', billing: 'usage' };
-const discoverMap: Record<string, string> = { context: 'client', problem: 'understanding', architecture: 'scope', integrations: 'scope', confirm: 'solutions' };
-/** Locations from earlier builds: eight phases, Design, Deliver-by-stage, Manage and the sales kit all map forward. */
-export function legacyPhase(phase: string, step?: string): { phase: Phase; step: string } | undefined {
-  if (phase === 'design') return { phase: 'discover', step: step === 'preview' || step === 'confirm' ? 'solutions' : 'scope' };
-  if (['build', 'test', 'review', 'deploy', 'verify'].includes(phase)) return { phase: 'deliver', step: phase };
+/** Where an old location opens: a page, and optionally a panel to open on it (`found`: what we found, `try`: the sandbox, `changed`: Something changed) or an anchor. */
+export type LegacyTarget = { phase: Phase; step: string; open?: 'found' | 'try' | 'changed'; hash?: string };
+const ideaAt: LegacyTarget = { phase: 'idea', step: 'idea' };
+const manageMap: Record<string, string> = { overview: 'overview', health: 'overview', usage: 'versions', tools: 'settings', releases: 'versions', logs: 'activity', config: 'settings', billing: 'versions' };
+const liveMap: Record<string, string> = { analytics: 'activity', monitoring: 'activity', configuration: 'settings', access: 'settings', usage: 'versions', history: 'versions' };
+const discoverToIdea = ['client', 'questions', 'understanding', 'solutions', 'context', 'problem', 'confirm'];
+/**
+ * Locations from earlier builds map forward: the eight phases, Design, Manage, the sales kit, v34's Discovery and delivery
+ * steps, and v38's idea pages. Old links open without writing any status. Current locations return undefined.
+ */
+export function legacyPhase(phase: string, step?: string): LegacyTarget | undefined {
+  if (phase === 'idea') {
+    if (step === 'discovery') return { ...ideaAt, open: 'found' };
+    if (step === 'prototype') return { ...ideaAt, open: 'try' };
+    if (step === 'why') return { ...ideaAt, hash: 'how-it-works' };
+    return step && step !== 'idea' ? ideaAt : undefined;
+  }
+  if (phase === 'design') return step === 'preview' || step === 'confirm' ? ideaAt : { phase: 'discover', step: 'scope' };
+  if (['build', 'test', 'review', 'deploy', 'verify'].includes(phase)) return { phase: 'deliver', step: 'build' };
   if (phase === 'manage') return { phase: 'live', step: manageMap[step ?? ''] ?? 'overview' };
-  if (phase === 'discover' && step && discoverMap[step]) return { phase: 'discover', step: discoverMap[step] };
-  if (phase === 'sell' && (step === 'kit' || step === 'agree')) return { phase: 'sell', step: 'proposal' };
-  if (phase === 'deliver' && step === 'preview') return { phase: 'deliver', step: 'review' };
+  if (phase === 'discover' && step && discoverToIdea.includes(step)) return ideaAt;
+  if (phase === 'discover' && (step === 'architecture' || step === 'integrations')) return { phase: 'discover', step: 'scope' };
+  if (phase === 'sell' && step && ['kit', 'agree', 'approval'].includes(step)) return { phase: 'sell', step: 'proposal' };
+  if (phase === 'sell' && step === 'revision') return { phase: 'sell', step: 'proposal', open: 'changed' };
+  if (phase === 'deliver' && step && ['setup', 'test', 'review', 'deploy', 'verify', 'preview'].includes(step)) return { phase: 'deliver', step: 'build' };
   if (phase === 'deliver' && step === 'earnings') return { phase: 'sell', step: 'economics' };
   if (phase === 'deliver' && step === 'maintain') return { phase: 'live', step: 'overview' };
+  if (phase === 'live' && step && liveMap[step]) return { phase: 'live', step: liveMap[step] };
   return undefined;
 }
 
@@ -486,10 +508,24 @@ export function accessReady(t: Template, w: Work) {
   return c.dataAccess && requiredIntegrations(t, c.capabilities).every(i => c.connections[i.id] === 'sandbox' || c.connections[i.id] === 'unavailable');
 }
 
-/** Which stages are complete. Discover and Sell go stale when the scope or prices change after they were confirmed. */
+/**
+ * The agency finalized the idea. Projects from before the six stages count as finalized once their solution was chosen or
+ * their scope confirmed.
+ */
+export const ideaFinal = (p: Project) => Boolean(p.starting?.confirmed || p.solutionsConfirmed || p.designed);
+
+/** Records the agency's decision to go on with this idea (its own decision only). Older confirmations are filled in so earlier rules hold. */
+export function finalizeIdea(p: Project, at = now()) {
+  p.starting = { ...p.starting, confirmed: p.starting?.confirmed ?? at };
+  p.clientConfirmed ??= at; p.problemConfirmed ??= at; p.solutionsConfirmed ??= at;
+  p.updatedAt = at;
+}
+
+/** Which stages are complete. Scope and the pitch go stale when the scope or prices change after they were set. */
 export function phaseDone(state: Workspace, p: Project): Record<Phase, boolean> {
   const works = components(state, p);
   return {
+    idea: works.length > 0 && ideaFinal(p),
     discover: works.length > 0 && p.designed?.scope === scopeFingerprint(state, p),
     sell: works.length > 0 && approved(state, p),
     deliver: works.length > 0 && works.every(runningInProduction),
@@ -497,23 +533,16 @@ export function phaseDone(state: Workspace, p: Project): Record<Phase, boolean> 
   };
 }
 
-/** Whether a step is complete, for the project navigation. Questions are judged by the caller, which knows what is still open. */
+/** The price is set: a proposal version holds the current scope and prices (or the client already agreed to them). */
+export const priceSet = (state: Workspace, p: Project) => components(state, p).length > 0 && (Boolean(latestProposal(p)) && proposalCurrent(state, p) || approved(state, p));
+
+/** Whether a page's work is complete, for the project navigation. */
 export function stepDone(state: Workspace, p: Project, phase: Phase, step: string): boolean {
-  const works = components(state, p);
   const done = phaseDone(state, p);
-  const every = (f: (w: Work, t: Template) => boolean) => works.length > 0 && works.every(w => f(w, templateById(w.templateId)!));
-  const x = latestProposal(p);
-  if (phase === 'discover') return step === 'client' ? Boolean(p.clientConfirmed) : step === 'understanding' ? Boolean(p.problemConfirmed)
-    : step === 'solutions' ? Boolean(p.solutionsConfirmed) && works.length > 0 : step === 'scope' ? done.discover : false;
-  if (phase === 'sell') return step === 'economics' ? Boolean(x) && proposalCurrent(state, p) || done.sell : step === 'proposal' ? Boolean(x?.sharedAt) && proposalCurrent(state, p) || done.sell : done.sell;
-  if (phase === 'deliver') {
-    if (step === 'setup') return every((w, t) => accessReady(t, w) || runningInProduction(w));
-    if (step === 'build') return every(w => built(w) || runningInProduction(w));
-    if (step === 'test') return every(w => deployable(w) || runningInProduction(w));
-    if (step === 'review') return every(w => previewed(w) || runningInProduction(w));
-    if (step === 'deploy') return every(w => Boolean(liveRelease(w)));
-    return done.deliver;
-  }
+  if (phase === 'idea') return done.idea;
+  if (phase === 'discover') return done.discover;
+  if (phase === 'sell') return step === 'economics' ? priceSet(state, p) : done.sell;
+  if (phase === 'deliver') return done.deliver;
   return false;
 }
 
@@ -551,40 +580,34 @@ export function reviewBlocks(state: Workspace, p: Project, step: ReviewStep) {
   return order.indexOf(rv.next) < order.indexOf(step) ? rv.next : undefined;
 }
 
-/** The phase and step to resume, and the action waiting there. `open` is the number of discovery questions still unanswered. */
-export function projectNext(state: Workspace, p: Project): { phase: Phase; step: string; label: string } {
+/**
+ * Where the work waits, and the action there in the agency's words. `waiting` is set when nothing moves until the client
+ * replies (Home groups those under "Waiting on clients").
+ */
+export function projectNext(state: Workspace, p: Project): { phase: Phase; step: string; label: string; waiting?: boolean } {
   const done = phaseDone(state, p);
   const works = components(state, p);
   const client = state.clients.find(c => c.id === p.clientId);
+  const name = client?.name ?? 'the client';
   const attention = works.find(w => ['attention', 'usage'].includes(health(w).state) || (liveRelease(w) && !verified(liveRelease(w))));
   if (attention) return { phase: 'live', step: 'overview', label: nextStep(attention) };
   if (works.length && works.every(runningInProduction)) {
     const drafting = works.find(w => w.updating || fingerprint(w) !== liveRelease(w)?.fingerprint);
     if (!drafting) return { phase: 'live', step: 'overview', label: 'Running smoothly' };
-    if (!done.discover) return { phase: 'discover', step: 'scope', label: 'Confirm the updated scope' };
+    if (!done.discover) return { phase: 'discover', step: 'scope', label: 'Set the updated scope' };
   }
-  if (!p.clientConfirmed && !done.discover) return { phase: 'discover', step: 'client', label: 'Confirm the client details' };
-  if (!p.problemConfirmed && !done.discover) {
-    const open = client ? openQuestions(baseFacts(client), { ...client.answers, ...p.answers }, works.map(w => ({ templateId: w.templateId, caps: w.config.capabilities, systems: w.config.systems })), p.skipped) : [];
-    return open.length ? { phase: 'discover', step: 'questions', label: 'Answer a few questions' } : { phase: 'discover', step: 'understanding', label: 'Check what we learned' };
-  }
-  const rv = works.length ? reviewOf(state, p) : undefined;
-  if (rv?.next && !done.sell) return { phase: reviewPhase(rv.next), step: rv.next, label: rv.label! };
-  if (!works.length || !p.solutionsConfirmed) return { phase: 'discover', step: 'solutions', label: 'Choose the solution' };
-  if (!done.discover) return { phase: 'discover', step: 'scope', label: p.designed ? 'Confirm the changed scope' : 'Confirm the scope' };
+  if (!works.length) return { phase: 'idea', step: 'idea', label: 'Choose an idea' };
+  if (!done.idea) return { phase: 'idea', step: 'idea', label: 'Finalize the idea' };
+  if (!done.discover) return { phase: 'discover', step: 'scope', label: p.designed ? 'Set the changed scope' : 'Set the scope' };
   if (!done.sell) {
-    const x = latestProposal(p);
-    if (!x || !proposalCurrent(state, p)) return { phase: 'sell', step: 'economics', label: x ? 'Update the proposal' : 'Price it and generate the proposal' };
-    if (!x.sharedAt) return { phase: 'sell', step: 'proposal', label: 'Finalize and share the proposal' };
-    const d = decisionOf(x);
-    const name = client?.name ?? 'the client';
-    return { phase: 'sell', step: 'approval', label: d === 'changes' ? 'Revise the proposal' : d === 'declined' ? name + ' declined' : d === 'postponed' ? name + ' postponed' : 'Waiting for ' + name + '’s decision' };
+    if (!priceSet(state, p)) return { phase: 'sell', step: 'economics', label: latestProposal(p) ? 'Update the price' : 'Set the price' };
+    return latestProposal(p)?.sharedAt ? { phase: 'sell', step: 'proposal', label: 'Waiting on ' + name, waiting: true } : { phase: 'sell', step: 'proposal', label: 'Pitch it to ' + name };
   }
   const pending = works.find(w => !runningInProduction(w) || w.updating || fingerprint(w) !== liveRelease(w)?.fingerprint) ?? works[0];
   const t = templateById(pending.templateId)!;
-  if (!runningInProduction(pending) || pending.updating) {
-    if (!accessReady(t, pending) && !liveRelease(pending)) return { phase: 'deliver', step: 'setup', label: 'Finish setup & access' };
-    if (!built(pending)) return { phase: 'deliver', step: 'build', label: 'Build the solution' };
+  if ((!runningInProduction(pending) || pending.updating) && !accessReady(t, pending) && !liveRelease(pending)) {
+    const asked = Object.values(pending.config.connections).includes('requested');
+    return { phase: 'deliver', step: 'build', label: asked ? 'Waiting on ' + name + ' for access' : 'Get access from ' + name, waiting: asked || undefined };
   }
   return { ...stageAt(stageFor(pending)), label: nextStep(pending) };
 }
@@ -694,7 +717,12 @@ export function applySystemAnswer(w: Work, integrationId: string, value: string)
 /** Every work record belongs to a project. Records from before projects get one each, at the phase their progress implies. */
 export function normalizeWorkspace(state: Workspace) {
   state.projects ??= [];
-  for (const p of state.projects) { const l = legacyPhase(p.phase, p.step); if (l) { p.phase = l.phase; p.step = l.step; } else if (!phases.includes(p.phase)) { p.phase = 'discover'; p.step = 'client'; } }
+  for (const p of state.projects) {
+    const l = legacyPhase(p.phase, p.step);
+    if (l) { p.phase = l.phase; p.step = l.step; }
+    else if (!phases.includes(p.phase)) { p.phase = 'idea'; p.step = 'idea'; }
+    else if (p.step && !phaseSteps[p.phase].some(s => s.id === p.step)) p.step = firstStep(p.phase);
+  }
   for (const w of state.work) {
     if (w.projectId && state.projects.some(p => p.id === w.projectId && p.componentIds.includes(w.id))) continue;
     const t = templateById(w.templateId);

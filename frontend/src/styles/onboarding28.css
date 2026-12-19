@@ -54,7 +54,7 @@
 @media (max-height: 640px) and (min-width: 700px) { .eo-wrap { display: none; } }
 
 /* ---------- Understanding: the researcher ---------- */
-.st-findings-composition { grid-template-columns: minmax(0, 1fr) 176px; gap: 40px; }
+
 .rs { display: block; width: 176px; height: 204px; overflow: visible; }
 .rs-head { transform-box: view-box; transform-origin: 100px 120px; transition: transform 320ms var(--ease-out); }
 .rs-eyes { transform-box: fill-box; transform-origin: center; transition: transform 220ms var(--ease-out); }
@@ -96,18 +96,16 @@
 .pose-done .rs-smile-wide { opacity: 1; }
 .pose-done .rs-arm { transform: rotate(-6deg); }
 @keyframes rs-nod { 0% { transform: rotate(4deg); } 35% { transform: rotate(-3deg) translateY(-1px); } 60% { transform: rotate(1.5deg) translateY(1px); } 100% { transform: rotate(-1deg); } }
-@media (max-width: 800px) { .st-findings-composition { grid-template-columns: minmax(0, 1fr) 120px; gap: 18px; } .rs { width: 120px; height: 139px; } }
+@media (max-width: 800px) { .rs { width: 120px; height: 139px; } }
 @media (max-width: 520px) { .rs, .rs-wrap { display: none; } }
 
 /* ---------- Reveal: the product emblem, centred in the viewport ---------- */
 .onboarding.stage-save { padding-top: 0; padding-bottom: 0; }
 .st-reveal { min-height: calc(100dvh - 60px); justify-content: center; padding: clamp(16px, 4vh, 48px) 0; box-sizing: border-box; }
 .onboarding .st-reveal h1 { margin: 0 0 clamp(22px, 3.6vh, 34px); max-width: 640px; }
-.rv-object { padding: 0; margin: 0 0 clamp(16px, 2.8vh, 26px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.onboarding .rv-id { margin: 0 0 clamp(18px, 3.2vh, 30px); }
-.onboarding .rv-line { margin: 0 0 clamp(16px, 2.6vh, 22px); }
+
 .st-reveal .st-assure { margin-top: 14px; }
-.rv-prepared { font-size: 12.5px; color: var(--faint); letter-spacing: .01em; }
+
 .pe { display: block; width: 220px; height: 170px; overflow: visible; }
 .pe-body { animation: pe-arrive 520ms var(--ease-out) both; }
 .pe-finish { transform-box: fill-box; transform-origin: center; animation: pe-finish 360ms var(--ease-out) 420ms both; }
@@ -366,7 +364,7 @@
 }
 
 /* ---------- v30: trust line, sign-in account icon, opportunity composition ---------- */
-.st-trusted-src { color: #a3958a; font-size: 12.5px; }
+
 .g-account .avatar { flex: none; width: 36px; height: 36px; min-width: 36px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; padding: 0; line-height: 1; align-self: center; }
 .g-account .avatar.empty svg { display: block; }
 /* The showcase sits in the middle of the space below the navigation, with room between headline, selectors and product. */

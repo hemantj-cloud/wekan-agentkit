@@ -173,7 +173,7 @@ body:has(> div > main.onboarding:not(.in-workspace)) {
 @keyframes eo2-check { 0%, 66% { stroke-dashoffset: 1; } 72%, 100% { stroke-dashoffset: 0; } }
 .ill-toggle { width: 28px; height: 28px; right: -12px; bottom: -8px; color: var(--muted); opacity: .6; }
 .lc-toggle { width: 28px; height: 28px; }
-.st-trusted, .st-trusted-src { font-size: var(--fs-label); color: var(--muted); }
+.st-trusted { font-size: var(--fs-label); color: var(--muted); }
 @media (max-height: 760px) and (min-width: 700px) {
   .st-hero h1 { font-size: clamp(36px, 6.2vh, 54px); }
   .eo { width: 320px; height: 96px; }
@@ -208,19 +208,15 @@ body:has(> div > main.onboarding:not(.in-workspace)) {
 .onboarding .st-opp .st-opt { transition: background-color var(--t), border-color var(--t), color var(--t), box-shadow var(--t), transform var(--t-slow) var(--spring); }
 .onboarding .st-opp .st-opt:active { transform: scale(.96); transition-duration: 90ms; }
 .onboarding .st-opp .st-opt.on { animation: opt-pop 420ms var(--spring); }
-.onboarding .st-showcase .st-product-copy > * { animation: rise 380ms var(--spring-soft) both; }
-.onboarding .st-showcase .st-product-copy > h2 { animation-delay: 30ms; }
-.onboarding .st-showcase .st-product-copy > p { animation-delay: 90ms; }
-.onboarding .st-showcase .st-product-copy > .st-actions { animation-delay: 160ms; }
+
 .onboarding .st-showcase .st-preview { animation: preview-in 600ms var(--spring-soft) 50ms both; }
 @keyframes opt-pop { from { transform: scale(.93); } to { transform: none; } }
 @keyframes preview-in { from { opacity: 0; transform: translateX(22px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .onboarding .st-opp .st-opt, .onboarding .st-showcase .st-product-copy > *, .onboarding .st-showcase .st-preview { animation: none; transition: none; }
+  .onboarding .st-opp .st-opt, .onboarding .st-showcase .st-preview { animation: none; transition: none; }
 }
 /* One headline per screen: the template name is a title, not a second headline. */
-.st-product-copy h2 { font-size: var(--fs-sub); line-height: 1.2; font-weight: 680; letter-spacing: -.02em; margin: 0 0 12px; }
-.st-opp-note { color: var(--muted); }
+
 /* The preview is a still: no arrows on its prompts, one centred pill, a clear lift on hover. */
 .cs.preview .cs-starters .lucide-arrow-right { display: none; }
 .st-preview-hint { left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, calc(-50% + 6px)); background: var(--text); box-shadow: 0 12px 30px -12px rgba(28, 21, 17, .6); transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
@@ -251,7 +247,7 @@ body:has(> div > main.onboarding:not(.in-workspace)) {
 .pp-rows:not(.draft) > div:nth-child(n + 4) { animation-delay: 210ms; }
 .sw-enquiry .sw-field { transition: opacity var(--t-slow) var(--ease-out); }
 .sw-enquiry.sent .sw-field { opacity: .58; }
-.sw-enquiry.sent .app-btn.wide { background: var(--app-soft); color: var(--app-ink); box-shadow: none; opacity: 1; }
+
 .sw-enquiry header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sw-sent-stamp { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--app-soft); color: var(--app-ink); font-size: 12px; font-weight: 650; animation: imp-stamp 460ms var(--spring) both; }
 .sw-ticket { animation: ticket-in 520ms var(--spring-soft) both; }
@@ -493,12 +489,10 @@ body:has(> div > main.onboarding:not(.in-workspace)) {
 .pe { width: 272px; height: 210px; }
 .pe-client { transform-box: fill-box; transform-origin: center; animation: pe-stamp var(--t-slow) var(--ease-out) 1050ms both; }
 @keyframes pe-stamp { from { opacity: 0; transform: scale(1.22); } to { opacity: 1; transform: none; } }
-.rv-object { gap: 12px; }
-.rv-prepared { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px dashed var(--line-strong); border-radius: 8px; background: #fff; font-size: var(--fs-caption); color: var(--muted); letter-spacing: 0; animation: fade var(--t-slow) var(--ease-out) 1250ms both; }
+
 @media (max-height: 760px) and (min-width: 700px) { .pe { width: 200px; height: 155px; } }
 @media (max-width: 520px) { .pe { width: 200px; height: 155px; } }
-@media (prefers-reduced-motion: reduce) { .rv-prepared { animation: none; } }
-.st-product-copy .st-act { justify-content: center; }
+
 .sw-person.sm { width: 28px; height: 28px; font-size: var(--fs-caption); letter-spacing: 0; }
 .xp-refined .xp-outcome.flying { overflow: visible; }
 .imp31-artifact { position: relative; z-index: 2; }
@@ -527,10 +521,6 @@ body:has(> div > main.onboarding:not(.in-workspace)) {
 .settings-main .account-form .actions .btn-primary { width: 100%; justify-content: center; min-height: 46px; }
 
 /* Project header: the next stage is a quiet pointer, never a second primary. */
-.p27-head .ph-next { border-color: transparent; background: transparent; box-shadow: none; padding: 6px 10px; color: var(--muted); }
-.p27-head .ph-next strong { color: var(--text); font-weight: 600; }
-.p27-head .ph-next:hover { border-color: transparent; background: var(--mark-soft); }
-.p27-head .ph-next:hover strong { color: var(--mark-ink); }
 
 /* Proposal: prices read in ink; the brief's three actions sit in one row. */
 .res28-acts { flex-wrap: nowrap; max-width: none; }
@@ -551,7 +541,6 @@ body:has(> div > main.onboarding:not(.in-workspace)) {
 select:not([multiple]) { appearance: none; -webkit-appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236e625a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; background-color: #fff; cursor: pointer; }
 .nowrap { white-space: nowrap; }
 /* Operations has eight pages; spacing groups them without adding navigation. */
-.p27-nav li.group-end { margin-bottom: 10px; }
 
 /* Narrow screens: a long placeholder ends in an ellipsis; horizontal strips and wide tables show that more lies beyond the edge. */
 .cs-composer input { text-overflow: ellipsis; }

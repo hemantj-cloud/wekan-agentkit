@@ -11,5 +11,6 @@ import './styles/revision.css';
 import './styles/studio.css';
 import './styles/v34.css';
 import './styles/base.css';
+import './styles/v39.css';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);

@@ -97,6 +97,7 @@ describe('onboarding AI (D32)', () => {
       const v = await visitor(app);
       expect((await v.call('intro')).statusCode).toBe(400);
       expect((await v.call('configuration', { templateId: 'nope' })).statusCode).toBe(400);
+      expect((await v.call('idea', { templateId: 'nope' })).statusCode).toBe(400);
     } finally { await app.close(); }
   });
 

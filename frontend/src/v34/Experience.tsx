@@ -4,7 +4,7 @@ import {
   GitBranch, Hourglass, Lock, Mail, MessageSquareText, PhoneCall, RotateCcw, Search, ShieldCheck, Tag, UserRound, Users, X,
 } from 'lucide-react';
 import { framingFor, type Template } from '@agentkit/domain';
-import { act, deskCopy, guideFor, type Chip, type DemoClient, type DemoContext, type Msg, type Widget } from '@agentkit/domain';
+import { act, deskCopy, guideFor, type Chip, type DemoClient, type DemoContext, type DemoState, type Msg, type Widget } from '@agentkit/domain';
 import { ArtifactView, outcomeOf } from './Artifacts';
 import { ProductEmblem } from './Stationery';
 import { Hl, SceneArt, SuccessMark, type SceneCore, type SceneKind, type SceneResult } from './Craft';
@@ -283,6 +283,18 @@ export function AppPreview({ t, client, clientName, caps, saved, windowRef, end 
   </div>;
 }
 
+/** One moment of a walkthrough: the conversation as it stood, drawn in the app frame and played without interaction. */
+export function ConversationFrame({ t, client, clientName, caps, chat, play }: { t: Template; client: DemoClient; clientName: string; caps: string[]; chat: DemoState; play: boolean }) {
+  const ctx: DemoContext = { t, client, caps, assistantName: assistantFor(clientName), approval: true };
+  return <div className="app-preview" ref={el => el?.setAttribute('inert', '')}>
+    <AppWindow t={t} client={client} clientName={clientName} caps={caps}>
+      <ChatStage ctx={ctx} d={{ kind: 'chat', chat }} run={() => undefined} preview={play ? 'play' : 'end'}/>
+    </AppWindow>
+  </div>;
+}
+
+export const walkthroughAssistant = assistantFor;
+
 /** A literal icon for a starter prompt, by what it asks for. */
 function starterIcon(label: string) {
   const s = label.toLowerCase();
@@ -378,9 +390,10 @@ function sceneArtFor(t: Template, _caps: string[], client: DemoClient, frameName
 type ChatData = Extract<PlaygroundData, { kind: 'chat' }>;
 type Run = (input: { action?: string; text?: string; label?: string }) => void;
 
-function ChatStage({ ctx, d, run, preview, waiting }: { ctx: DemoContext; d: ChatData; run: Run; preview?: 'start' | 'end'; waiting?: string }) {
+/** `play`: a walkthrough plays the conversation paced as if typed and sent, with nothing to press. */
+function ChatStage({ ctx, d, run, preview, waiting }: { ctx: DemoContext; d: ChatData; run: Run; preview?: 'start' | 'end' | 'play'; waiting?: string }) {
   const msgs = d.chat.messages;
-  const { visible, typing, step } = usePaced(msgs, Boolean(preview));
+  const { visible, typing, step } = usePaced(msgs, preview === 'start' || preview === 'end');
   const busy = typing || Boolean(waiting);
   const log = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
@@ -391,7 +404,7 @@ function ChatStage({ ctx, d, run, preview, waiting }: { ctx: DemoContext; d: Cha
     const grew = visible.length > count.current;
     count.current = visible.length;
     if (!el || preview === 'start' || (!grew && !msgs.some(m => m.from === 'user'))) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: reduceMotion() || preview || !grew ? 'auto' : 'smooth' });
+    el.scrollTo({ top: el.scrollHeight, behavior: reduceMotion() || preview === 'end' || !grew ? 'auto' : 'smooth' });
   }, [visible.length, busy]);
   const copy = deskCopy(ctx.t);
   const started = Boolean(waiting) || msgs.some(m => m.from === 'user');

@@ -1,44 +1,41 @@
-import { ContextInput, contextKey } from './Context';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Sparkles, Check, CircleAlert, Globe, HeartPulse, PenLine, PhoneCall, Play, Receipt, Smartphone, Store, Trash2, X } from 'lucide-react';
-import { withRetry, framingFor, templateById, brandFor, findingsFor, hostOf, inferName, intakeExcerpts, intakeSummary, baseFacts, blankClient, capabilitiesFor, demoClientFor, keptTemplates, optionsFor, evidenceStrength,
-  type Template, type FindingIcon, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
-import { EnquiryToOutcome, ProductEmblem, Researcher } from './Stationery';
-import { useTypedFindings } from './Craft';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, CircleAlert, Globe, Info, Lock } from 'lucide-react';
+import { withRetry, templateById, hostOf, intakeExcerpts, inferName, blankClient, capabilitiesFor, demoClientFor, optionsFor, evidenceStrength, pointsFor, ideaFor, fromWebsite,
+  contextChange, ideaShift, type Template, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
+import { contextKey } from './Context';
+import { EnquiryToOutcome, Researcher } from './Stationery';
 import { Brand } from '../screens/Brand';
-import { AppPreview, Experience } from './Experience';
-import { Explore } from './Explore';
-import { hasRun, savedTraces } from './Playground';
-import { Dialog, TopbarSlot } from './ui';
-import { SummaryStamp, RetrySummary, commonOrigin, originLabel, FindingEvidence } from './FindingSources';
+import { Menu, TopbarSlot, reduceMotion } from './ui';
+import { SummaryStamp, RetrySummary, commonOrigin } from './FindingSources';
 import { editedBy } from './aiLabel';
-import { AI_ORDERED, AiItem, AiSuggestions, useDismissed, useDraftAi } from './Ai';
+import { AI_ORDERED, aiFeatureOn, askDraftAi, useDraftAi } from './Ai';
+import { Composer, type Added } from './Composer';
+import { IdeaLanding, PointCards, ReadingLine, SignUpDialog } from './Landing';
+import { ideaMore } from './IdeaMore';
 import type { Sync } from '../app/useServerDraft';
 import type { DraftAi } from '../api/drafts';
+import type { SampleFill } from '../dev/SampleTools';
 
 export { surfaceNoun, TemplatePicker } from './Opportunity';
 
-const steps: { stage: DraftStage[]; label: string }[] = [
-  { stage: ['client', 'reading'], label: 'Client' }, { stage: ['extra'], label: 'Understanding' },
-  { stage: ['opportunities'], label: 'Opportunities' }, { stage: ['save'], label: 'Preview' },
-];
-const order: DraftStage[] = ['client', 'reading', 'extra', 'opportunities', 'save'];
+/** Sample data utilities exist only in local development builds. */
+const SampleTools = import.meta.env.DEV ? lazy(() => import('../dev/SampleTools')) : undefined;
 
 export type SaveDetails = { agency: string; owner: string };
-/** Who is saving: anonymous visitors sign in with Google first; signed-in founders confirm their agency details. */
-export type SaveAccount = { signedIn: boolean; email?: string; name?: string; agency?: string; owner?: string; signIn: () => void; error?: string };
+/** Who is keeping the idea: anonymous visitors continue with Google from the sign-up dialog; the workspace is named from their account. */
+export type SaveAccount = { signedIn: boolean; email?: string; name?: string; agency?: string; owner?: string; signIn: () => void; logIn: () => void; error?: string };
 type Update = (patch: Partial<Draft> | ((d: Draft) => Partial<Draft>)) => void;
 export type Go = (s: DraftStage, options?: { replace?: boolean }) => void;
 type Props = {
   draft: Draft; agency: Agency; stage: DraftStage; sync?: Sync; setDraft: (fn: (d: Draft) => Draft, immediate?: boolean) => void; go: Go; save: (details: SaveDetails) => Promise<void>;
   /** Reads the homepage on the server (onboarding or the workspace intake endpoint). */
   readSite: (website: string, signal?: AbortSignal, retry?: boolean) => Promise<SiteRead>;
-  /** Replaces the local draft with the server's (after the sample starts). */
+  /** Replaces the local draft with the server's. */
   replace: (d: Draft) => void;
   account?: SaveAccount;
-  /** AI on the stored draft (D32, `AI_MODE=full`): opportunity order and suggested capabilities. */
+  /** AI on the stored draft: what we understand, the idea copy and the idea order (D32). */
   ai?: DraftAi;
-  /** “workspace” is an authenticated agency adding a client: the same journey, without registration. */
+  /** “workspace” is an authenticated agency adding a client: the same journey, with nothing locked and no sign-up. */
   variant?: 'onboarding' | 'workspace';
 };
 
@@ -59,46 +56,71 @@ function useElapsedTime(flush: (ms: number) => void, stage: DraftStage) {
 }
 
 const capsOf = (d: Draft, t: Template) => d.caps[t.id] ?? capabilitiesFor(t, d.client);
-const findingsOf = (c: Client) => c.findings ?? findingsFor(baseFacts(c));
+/** The workspace is named from the Google account; it can be renamed in Settings. */
+const agencyName = (a?: SaveAccount) => (a?.agency || a?.name || a?.email?.split('@')[0] || 'My agency').trim().slice(0, 120);
 
 export function Onboarding({ draft, stage, sync, setDraft, go, save, readSite, replace, account, ai, variant = 'onboarding' }: Props) {
+  const [sample, setSample] = useState<SampleFill>();
   const heading = useRef<HTMLDivElement>(null);
   const update: Update = patch => setDraft(d => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch), updatedAt: new Date().toISOString() }));
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
+  /** The changed-idea notice, from an addition on What we understand that moved the leading idea. */
+  const [shift, setShift] = useState<string>();
+  const [signUp, setSignUp] = useState(false);
+  const locked = variant === 'onboarding' && !account?.signedIn;
   useEffect(() => {
-    const h = heading.current?.querySelector('h1');
-    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    heading.current?.querySelector('h1')?.setAttribute('tabindex', '-1');
+    heading.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [stage]);
   useEffect(() => {
     if (stage === 'opportunities' && draft.firstValueMs === undefined) update(d => ({ firstValueMs: (d.activeMs || 0) + pending() }));
+    if (stage !== 'opportunities') setShift(undefined);
   }, [stage]);
   /** A double click on one step's button must not also press the next step's button in the same place. */
   const step = (s: DraftStage) => (e?: { detail?: number }) => { if ((e?.detail ?? 1) <= 1) go(s); };
-  const current = steps.findIndex(s => s.stage.includes(stage));
   const updateClient = (patch: Partial<Client>) => update(d => ({ client: { ...d.client, ...patch } }));
-  function back() {
-    const prev = order[Math.max(0, order.indexOf(stage) - 1)];
-    go(prev === 'reading' ? 'client' : prev);
-  }
-  return <main className={'onboarding stage-' + stage + (variant === 'workspace' ? ' in-workspace' : '')} ref={heading} id="main" tabIndex={-1}>
-    {stage !== 'client' && <TopbarSlot>
-      <div className="ob-bar">
-        <button className="back" onClick={back}><ArrowLeft size={15}/> Back</button>
-        <nav className="progress" aria-label="Progress"><ol>{steps.map((s, i) =>
-          <li key={s.label} className={i < current ? 'done' : i === current ? 'current' : ''} aria-current={i === current ? 'step' : undefined}>
-            <span className="dot" aria-hidden="true">{i < current ? <Check size={10}/> : null}</span>{s.label}</li>)}</ol></nav>
-      </div>
-    </TopbarSlot>}
+  const onIdea = stage === 'opportunities' || stage === 'save';
+  const ideas = useIdeas(draft, update, ai, onIdea);
+  const signedOutSave = stage === 'save' && locked;
+  const cont = () => locked ? setSignUp(true) : go('save');
+  return <main className={'onboarding lp stage-' + stage + (variant === 'workspace' ? ' in-workspace' : '')} ref={heading} id="main" tabIndex={-1}>
+    <TopbarSlot>
+      <LandingBar stage={stage} client={draft.client} ideas={onIdea ? ideas : undefined} locked={locked} variant={variant} account={account} openSignUp={() => setSignUp(true)}
+        dev={SampleTools && variant === 'onboarding' ? <Suspense fallback={null}>
+          <SampleTools draft={draft} stage={stage} replace={replace} go={go} fill={f => setSample(x => ({ ...f, n: (x?.n ?? 0) + 1 }))}/></Suspense> : undefined}/>
+    </TopbarSlot>
     {stage === 'client' && <IntroStep draft={draft} update={update} go={go} variant={variant}/>}
-    {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
-    {stage === 'extra' && <UnderstandingStep readSite={readSite} draft={draft} sync={sync} ai={ai} setDraft={setDraft} next={step('opportunities')} rewrite={website => { update(d => ({ contextFindings: undefined, client: { ...d.client, website, site: undefined, findings: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
-    {stage === 'opportunities' && <OpportunitiesStep draft={draft} update={update} ai={ai} pending={pending} next={step('save')} moreContext={() => go('extra')}/>}
-    {stage === 'save' && <RevealStep draft={draft} save={save} account={account} variant={variant}/>}
+    {stage === 'reading' && <ReadingStep draft={draft} readSite={readSite} ai={ai} sync={sync} setDraft={setDraft} updateClient={updateClient} back={() => go('client')} next={() => go('extra', { replace: true })}/>}
+    {stage === 'extra' && <UnderstandingStep readSite={readSite} draft={draft} sync={sync} ai={ai} setDraft={setDraft} next={step('opportunities')} onShift={setShift} fill={sample?.note ? { text: sample.note, n: sample.n } : undefined}
+      rewrite={website => { update(d => ({ contextFindings: undefined, client: { ...d.client, website, site: undefined, findings: undefined, points: undefined, ideas: undefined, nameEdited: d.client.nameEdited, sample: false } })); go('reading'); }}/>}
+    {(stage === 'opportunities' || signedOutSave) && ideas.t && <IdeaStep draft={draft} ideas={ideas} ai={ai} locked={locked} variant={variant} shift={shift} moreContext={() => go('extra')}
+      onContinue={cont} openSignUp={() => setSignUp(true)}/>}
+    {stage === 'save' && !signedOutSave && <SaveStep draft={draft} save={save} account={account} variant={variant} back={() => go('opportunities')} fill={sample?.agency}/>}
+    {locked && ideas.t && onIdea && <SignUpDialog open={signUp || (signedOutSave && Boolean(account?.error))} onClose={() => { setSignUp(false); if (signedOutSave) go('opportunities', { replace: true }); }}
+      copy={ideaFor(ideas.t, draft.client, draft.contextFindings).copy} clientName={draft.client.name} signIn={() => account?.signIn()} error={account?.error}/>}
   </main>;
 }
 
-/* ---------- Introduction ---------- */
+/** The top bar: the brand is the shell's; this adds where you are, other ideas and Log in. Nothing while the site is read. */
+function LandingBar({ stage, client, ideas, locked, variant, account, openSignUp, dev }: { stage: DraftStage; client: Client; ideas?: ReturnType<typeof useIdeas>; locked: boolean; variant: 'onboarding' | 'workspace'; account?: SaveAccount; openSignUp: () => void; dev?: React.ReactNode }) {
+  if (stage === 'reading') return null;
+  const logIn = variant === 'onboarding' && !account?.signedIn;
+  const others = ideas?.shownIds.filter(id => id !== ideas.t?.id) ?? [];
+  const index = ideas?.t ? ideas.shownIds.indexOf(ideas.t.id) + 1 : 0;
+  return <div className="lp-bar">
+    {ideas?.t && <p className="lp-crumb"><span aria-hidden="true">/</span> <strong>{client.name}</strong> · {ideas.strong ? 'Idea' : 'Closest fit'} {index} of {ideas.shownIds.length}</p>}
+    <span className="lp-bar-end">
+      {dev}
+      {ideas?.t && others.length > 0 && (locked
+        ? <button type="button" className="btn-ghost sm lp-others-btn" onClick={openSignUp}><Lock size={14} aria-hidden="true"/> See other ideas</button>
+        : <Menu label="See other ideas" className="lp-others-menu" items={others.map(id => ({ label: templateById(id)!.name, detail: templateById(id)!.tagline, onSelect: () => ideas.show(id) }))}>See other ideas</Menu>)}
+      {logIn && <button type="button" className="btn-link sm" onClick={() => account?.logIn()}>Log in</button>}
+    </span>
+  </div>;
+}
+
+/* ---------- Website ---------- */
 
 function IntroStep({ draft, update, go, variant }: { draft: Draft; update: Update; go: Go; variant: 'onboarding' | 'workspace' }) {
   const [website, setWebsite] = useState(draft.client.website);
@@ -107,7 +129,7 @@ function IntroStep({ draft, update, go, variant }: { draft: Draft; update: Updat
   const busy = useRef(false);
   function persist(w: string) {
     update(d => {
-      // A stored draft of the removed sample business is replaced as soon as a website is typed.
+      // A sample-business draft (local development only) is replaced as soon as a website is typed.
       const same = hostOf(w) === hostOf(d.client.website) && !d.client.sample;
       return same ? { client: { ...d.client, website: w } }
         : { contextFindings: undefined, client: { ...blankClient(), website: w, createdAt: d.client.createdAt }, templateId: '', qStep: 0, estimates: {}, caps: {}, progress: {}, problems: {}, assembled: false, firstValueMs: undefined, firstRunMs: undefined, selected: undefined, playground: undefined, economicsSeen: undefined };
@@ -133,117 +155,162 @@ function IntroStep({ draft, update, go, variant }: { draft: Draft; update: Updat
           <input value={website} maxLength={300} inputMode="url" autoComplete="off" placeholder="Enter your client’s website" aria-invalid={Boolean(error)} aria-describedby={error ? 'st-err' : undefined}
             onChange={e => { setWebsite(e.target.value); setError(''); persist(e.target.value); }}/></label>
         {error && <p className="field-error" id="st-err" role="alert">{error}</p>}
-        <button className="btn-primary st-cta">Find opportunities <ArrowRight size={19}/></button>
+        <button className="btn-primary st-cta">See what we find <ArrowRight size={19}/></button>
       </form>
-      {variant === 'onboarding' && <p className="st-assure">No AI expertise or sign-up required to explore.</p>}
+      {variant === 'onboarding' && <p className="st-assure">No AI expertise needed to explore.</p>}
     </div>
   </section>;
 }
 
-/* ---------- Website analysis ---------- */
+/* ---------- Reading the website ---------- */
 
-type Phase = 'read' | 'extract' | 'done';
+const LEAVE_MS = 300;
+/** How long the reading screen waits for the points to be written before showing the ones made from the findings. */
+const WRITE_CAP_MS = 12_000;
 
-function siteSummary(site?: SiteRead) {
-  const read = site?.status === 'read';
-  return { read, failed: Boolean(site) && !read };
+/** The points in the model's words, for a read whose website findings haven't been written up yet. */
+async function writePoints(d: Draft, ai?: DraftAi): Promise<Client['points']> {
+  const c = d.client;
+  const shown = pointsFor(c, d.contextFindings);
+  const website = shown.from.filter(f => f && fromWebsite(f)).length;
+  const needsSummary = !d.contextFindings && intakeExcerpts(c).length > 0;
+  if (!ai || needsSummary || !website || shown.by === 'ai' || !(await aiFeatureOn('understanding'))) return undefined;
+  const a = await askDraftAi(ai, 'understanding', shown.key);
+  return a.source === 'model' && a.key === shown.key && a.points.length ? { key: a.key, items: a.points, by: 'ai' } : undefined;
 }
 
-/**
- * Website → information extraction → findings. A live read shows a scanning line while the page is fetched; a prepared
- * summary says so and never pretends to scan. The fragments that move are text the read actually returned.
- */
-function ReadingStep({ draft, readSite, updateClient, next, back }: { draft: Draft; readSite: Props['readSite']; updateClient: (p: Partial<Client>) => void; next: () => void; back: () => void }) {
+/** The evidence-backed ideas, in the model's order when there is one (display only, D32). */
+function ideaOrder(c: Client, order: string[]) {
+  const { options, strong } = optionsFor(c);
+  const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  const aiOrdered = strong && options.length > 1 && order.length > 0;
+  const ids = (aiOrdered ? [...options].sort((a, b) => at(a.template.id) - at(b.template.id)) : options).map(m => m.template.id);
+  return { options, strong, aiOrdered, ids };
+}
+
+/** Asks for the order and the leading idea's copy while What we understand is read, so the idea page opens on its final words. */
+async function warmIdea(d: Draft, ai: DraftAi) {
+  const c = d.client;
+  const { options, strong } = optionsFor(c);
+  let order: string[] = [];
+  if (strong && options.length > 1 && await aiFeatureOn('ranking')) {
+    const r = await askDraftAi(ai, 'ranking', contextKey(c)).catch(() => undefined);
+    if (r?.source === 'model') order = r.order;
+  }
+  const t = templateById(d.templateId) ?? templateById(ideaOrder(c, order).ids[0]);
+  if (!t || !(await aiFeatureOn('idea'))) return;
+  const shown = ideaFor(t, c, d.contextFindings);
+  if (shown.by !== 'ai') await askDraftAi(ai, 'idea', t.id + '|' + shown.key, { templateId: t.id });
+}
+
+/** The wait while the server reads the site: the researcher and one line whose verb changes. Moves on by itself, with a short fade. */
+function ReadingStep({ draft, readSite, ai, sync, setDraft, updateClient, next, back }: Pick<Props, 'readSite' | 'draft' | 'ai' | 'sync' | 'setDraft'> & { updateClient: (p: Partial<Client>) => void; next: () => void; back: () => void }) {
   const c = draft.client;
   const host = hostOf(c.website);
   const [retry, setRetry] = useState(0);
-  const [phase, setPhase] = useState<Phase>('read');
+  const [leaving, setLeaving] = useState(false);
   const moved = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (c.site) return;
-    const controller = new AbortController();
-    readSite(c.website, controller.signal).then(site => updateClient({ site, ...(c.nameEdited ? {} : { name: inferName(site.status === 'read' ? site : undefined, c.website) }) })).catch(() => {});
-    return () => controller.abort();
+    const ctl = new AbortController();
+    const website = c.website;
+    // A reply for a website that has since changed, or a read that was cancelled, is dropped. Saved at once: the points are written from the stored read.
+    readSite(website, ctl.signal).then(site => {
+      if (!ctl.signal.aborted) setDraft(d => ({ ...d, client: { ...d.client, site, ...(c.nameEdited ? {} : { name: inferName(site.status === 'read' ? site : undefined, website) }) }, updatedAt: new Date().toISOString() }), true);
+    }).catch(() => {});
+    return () => ctl.abort();
   }, [c.website, Boolean(c.site), retry]);
-  const { read, failed } = siteSummary(c.site);
+  const read = c.site?.status === 'read';
+  const failed = Boolean(c.site) && !read;
+  const savedRead = useRef(false);
+  if (read && sync === 'saving') savedRead.current = true;
+  const stored = read && (sync === 'idle' || (sync === 'saved' && savedRead.current) || sync === 'error');
+  // The points are written while this screen is up, so What we understand opens on its final words.
   useEffect(() => {
-    if (!read || moved.current) return;
+    if (!stored || moved.current) return;
     moved.current = true;
-    next();
-  }, [read]);
-  const s = c.site;
-  const prepared = Boolean(s?.prepared);
-  const findings = read ? findingsOf(c).slice(0, 3) : [];
-  const fragments = read ? [...(s?.headings ?? []), ...(s?.links ?? [])].filter(x => x.length < 46).slice(0, 3) : [];
-  const lines = read ? [s?.title, ...(s?.headings ?? [])].filter((x): x is string => Boolean(x)).slice(0, 5) : [];
-  return <section className="st-read" aria-live="polite">
-    {!failed ? <div className={'rd phase-' + phase + (prepared ? ' prepared' : ' live')} role="status">
-      <span className="sr-only">{!read ? `Reading ${host}` : `Read ${host}. Extracting what ${c.name || host} does.`}</span>
-      <p className="rd-caption" aria-hidden="true">{!read ? <>Reading <strong>{host}</strong></> : prepared ? <>Using the prepared summary of <strong>{host}</strong></> : <>Extracting what matters from <strong>{host}</strong></>}</p>
-      <div className="rd-scene" aria-hidden="true">
-        <div className="rd-site">
-          <div className="rd-chrome"><i/><i/><i/><span>{host}</span></div>
-          <div className="rd-page">
-            {lines.length ? lines.map((l, i) => <span key={i} className={'rd-text' + (fragments.includes(l) ? ' hit' : '')} style={{ ['--i' as string]: i }}>{l}</span>)
-              : <><i className="rd-ph w1"/><i className="rd-ph w2"/><i className="rd-ph w3"/><i className="rd-ph w4"/><i className="rd-ph w2"/></>}
-            {!prepared && <i className="rd-scan"/>}
-          </div>
-        </div>
-        <div className="rd-flow">{fragments.map((f, i) => <span key={f} className="rd-frag" style={{ ['--i' as string]: i }}>{f}</span>)}</div>
-        <ol className="rd-found">{[0, 1, 2].map(i => { const f = findings[i]; const Icon = f ? icons[f.icon] ?? PenLine : PenLine; return <li key={i} style={{ ['--i' as string]: i }} className={f ? 'has' : ''}>
-          <span className="rd-ico"><Icon size={15}/></span><span className="rd-txt">{f ? f.title ?? f.text : ''}</span></li>; })}</ol>
-      </div>
-    </div> : <div className="proc-card" role="status">
-      <div className="page-fail"><CircleAlert size={22}/></div>
-      <h1>We couldn’t read {host}</h1>
-      <p className="lede">{s!.error} You can add what you know instead.</p>
-      <div className="actions center"><button className="btn-ghost lg" onClick={() => { updateClient({ site: undefined }); setRetry(r => r + 1); }}>Try again</button><button className="btn-primary lg" onClick={() => { if (!c.name.trim()) updateClient({ name: inferName(undefined, c.website) }); next(); }}>Continue <ArrowRight size={18}/></button></div>
-      <button className="btn-link sm" onClick={back}>Change the website</button>
-    </div>}
+    let done = false;
+    const leave = () => {
+      if (done || !alive.current) return;
+      done = true;
+      setLeaving(true);
+      window.setTimeout(() => { if (alive.current) next(); }, reduceMotion() ? 0 : LEAVE_MS);
+    };
+    const cap = window.setTimeout(leave, WRITE_CAP_MS);
+    writePoints(draft, ai).then(points => { if (points && alive.current) setDraft(d => ({ ...d, client: { ...d.client, points }, updatedAt: new Date().toISOString() }), true); })
+      .catch(() => {}).finally(() => { clearTimeout(cap); leave(); });
+  }, [stored]);
+  if (failed) return <section className="st-read" aria-live="polite"><div className="proc-card" role="status">
+    <div className="page-fail"><CircleAlert size={22}/></div>
+    <h1>We couldn’t read {host}</h1>
+    <p className="lede">{c.site!.error} You can add what you know instead.</p>
+    <div className="actions center"><button className="btn-ghost lg" onClick={() => { updateClient({ site: undefined }); setRetry(r => r + 1); }}>Try again</button><button className="btn-primary lg" onClick={() => { if (!c.name.trim()) updateClient({ name: inferName(undefined, c.website) }); next(); }}>Continue <ArrowRight size={18}/></button></div>
+    <button className="btn-link sm" onClick={back}>Change the website</button>
+  </div></section>;
+  return <section className={'lp-read' + (leaving ? ' leaving' : '')} aria-live="polite">
+    <Researcher/>
+    <ReadingLine host={host}/>
   </section>;
 }
 
-/* ---------- Client understanding ---------- */
+/* ---------- What we understand ---------- */
 
-const icons: Record<FindingIcon, typeof Store> = { business: Store, service: HeartPulse, quote: Receipt, catalogue: BookOpen, booking: PhoneCall, team: Smartphone, note: PenLine };
-
-/** The findings, typed once in reading order; each icon arrives as its point begins. */
-function TypedFindings({ findings, added, memory }: { findings: SiteFinding[]; added: SiteFinding[]; memory: string }) {
-  const origin = commonOrigin(findings, added);
-  const ty = useTypedFindings(memory, findings);
-  return <ul className="st-findings typed">{findings.map((f, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={i + f.text} className={ty.started(i) ? 'on' : 'wait'}>
-    <span className="st-f-ico" aria-hidden="true"><Icon size={18}/></span>
-    <div><strong>{ty.title(i)}</strong>{f.title && <span>{ty.text(i)}</span>}
-      {!origin && <small className="p27-src">{originLabel(f, added.includes(f))}</small>}</div></li>; })}</ul>;
-}
-
-function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite }: Pick<Props, 'readSite' | 'draft' | 'ai' | 'sync' | 'setDraft'> & { next: (e?: { detail?: number }) => void; rewrite: (website: string) => void }) {
+function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite, onShift, fill }: Pick<Props, 'readSite' | 'draft' | 'ai' | 'sync' | 'setDraft'> & { next: (e?: { detail?: number }) => void; rewrite: (website: string) => void; onShift: (text: string) => void; fill?: { text: string; n: number } }) {
   const c = draft.client;
-  const { read } = siteSummary(c.site);
-  const base = useMemo(() => findingsOf(c), [c.site, c.findings, c.name]);
-  const added = useMemo(() => draft.contextFindings ?? intakeExcerpts(c), [draft.contextFindings, c.note, c.files, c.linkPages, c.links]);
-  const all = useMemo(() => intakeSummary(base, added), [base, added]);
-  const refreshing = Boolean(ai && !draft.contextFindings && added.length && sync !== 'error');
+  const read = c.site?.status === 'read';
+  const shown = useMemo(() => pointsFor(c, draft.contextFindings), [c, draft.contextFindings]);
+  const [editing, setEditing] = useState(Boolean(fill));
+  const [identity, setIdentity] = useState(false);
+  useEffect(() => { if (fill) setEditing(true); }, [fill?.n]);
+  // The agency's added context is summarised into findings first (private, never cached); then the points are written.
+  const excerpts = useMemo(() => intakeExcerpts(c), [c.note, c.files, c.linkPages, c.links]);
+  const needsSummary = Boolean(ai && !draft.contextFindings && excerpts.length && sync !== 'error');
   const ready = sync !== 'saving' && sync !== 'error';
   useEffect(() => {
-    if (!ai || !refreshing || !ready) return;
+    if (!ai || !needsSummary || !ready) return;
     let live = true;
-    const finish = (findings: SiteFinding[]) => {
-      if (live) setDraft(d => ({ ...d, contextFindings: findings, updatedAt: new Date().toISOString() }), true);
-    };
-    ai('summary').then(result => finish(result.findings.length ? result.findings : added), () => finish(added));
+    const finish = (findings: SiteFinding[]) => { if (live) setDraft(d => ({ ...d, contextFindings: findings, updatedAt: new Date().toISOString() }), true); };
+    ai('summary').then(r => finish(r.findings.length ? r.findings : excerpts), () => finish(excerpts));
     return () => { live = false; };
-  }, [refreshing, ready, ai, added, setDraft]);
-
-  function save(patch: Partial<Client>, kept: SiteFinding[], changedContext: boolean) {
-    setDraft(d => ({
-      ...d, client: { ...d.client, ...patch }, updatedAt: new Date().toISOString(),
-      contextFindings: changedContext ? undefined : kept,
-    }), true);
-  }
-  const shown = all.slice(0, 5);
-  const [editing, setEditing] = useState(false);
+  }, [needsSummary, ready, ai, excerpts, setDraft]);
+  const website = shown.from.filter((f): f is SiteFinding => Boolean(f && fromWebsite(f))).length;
+  const written = useDraftAi(ai, 'understanding', shown.key, { when: ready && !needsSummary && website > 0 && shown.by !== 'ai' });
+  useEffect(() => {
+    if (written?.key === shown.key && written.points.length) setDraft(d => ({ ...d, client: { ...d.client, points: { key: written.key, items: written.points, by: 'ai' } }, updatedAt: new Date().toISOString() }), true);
+  }, [written]);
+  useEffect(() => {
+    if (ai && ready && !needsSummary && (shown.by === 'ai' || website === 0)) warmIdea(draft, ai).catch(() => {});
+  }, [ai, ready, needsSummary, shown.key, shown.by]);
   const { strong } = useMemo(() => optionsFor(c), [c]);
+  const origin = shown.by === 'ai' ? 'Summarised by AI' : commonOrigin(shown.from.filter((f): f is SiteFinding => Boolean(f)), []);
+
+  /** An edited point corrects the finding it came from; it's the agency's words from then on. */
+  function correct(i: number, patch: { headline: string; subtext: string }) {
+    const original = shown.from[i];
+    if (!original) return;
+    const source = /^(Edited|Corrected) by you/.test(original.source) ? original.source : ('Edited by you · ' + original.source).slice(0, 120);
+    const edited = editedBy({ ...original, title: patch.headline, text: patch.subtext || patch.headline }, { source });
+    setDraft(d => {
+      const ctx = d.contextFindings ?? [];
+      const inContext = ctx.includes(original);
+      const base = d.client.findings ?? shown.from.filter((f): f is SiteFinding => Boolean(f && fromWebsite(f)));
+      return { ...d, contextFindings: inContext ? ctx.map(f => f === original ? edited : f) : d.contextFindings,
+        client: { ...d.client, findings: inContext ? d.client.findings : [edited, ...base.filter(f => f !== original && f.text !== original.text)].slice(0, 6) }, updatedAt: new Date().toISOString() };
+    }, true);
+  }
+  function add(patch: Partial<Client>, what: Added) {
+    const after = { ...c, ...patch };
+    const shift = ideaShift(c, after, what.text ?? what.link ?? what.file ?? '');
+    setDraft(d => ({
+      ...d, client: { ...d.client, ...patch }, contextFindings: undefined, updatedAt: new Date().toISOString(),
+      ...(shift && d.templateId === shift.from ? { templateId: shift.to, selected: [shift.to] } : {}),
+    }), true);
+    if (shift && draft.templateId === shift.from) onShift(shift.text);
+    return contextChange(c, after, what);
+  }
+  const edit = (patch: Partial<Client>) => setDraft(d => ({ ...d, client: { ...d.client, ...patch }, contextFindings: undefined, updatedAt: new Date().toISOString() }), true);
   async function retry() {
     const site = await readSite(c.website, undefined, true);
     if (site.status !== 'read') return false;
@@ -251,261 +318,121 @@ function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite 
       ? { ...d, client: withRetry(d.client, site), updatedAt: new Date().toISOString() } : d, true);
     return site.summary === 'ai';
   }
-  return <section className="st-know">
-    <div className="st-know-id"><span className="st-fav" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span><span>{hostOf(c.website)}</span><SummaryStamp site={c.site} origin={commonOrigin(shown, added)}/></div>
-    <h1>{read || shown.length ? <>Here’s what we learned about {c.name}.</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
-    <div className="st-findings-composition">{shown.length > 0 ? <TypedFindings findings={shown} added={added} memory={'onb:' + hostOf(c.website)}/>
-      : <p className="st-empty">{read ? `The website didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the opportunities.</p>}
-    {shown.length > 0 && <Researcher/>}</div>
-    <RetrySummary site={c.site} retry={retry} disabled={refreshing || !ready || editing}/>
-    {refreshing && <p className="fine" role="status">Updating the business summary…</p>}
-    <div className="st-know-foot" style={{ ['--i' as string]: shown.length }}>
-      <button type="button" className="st-edit" disabled={refreshing} onClick={() => setEditing(true)}><PenLine size={14} aria-hidden="true"/> Edit or add information</button>
-      <button className="btn-primary st-cta" disabled={refreshing} onClick={next}>{strong ? 'See what you can sell' : 'See the closest fits'} <ArrowRight size={19}/></button>
+  const empty = !shown.items.length;
+  // A page that opened with nothing to show stays in edit mode once something is added, until Done editing.
+  useEffect(() => { if (empty) setEditing(true); }, [empty]);
+  return <section className="lp-know">
+    <div className="lp-client"><span className="lp-logo" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span>
+      <p><strong>{c.name}</strong><span>{hostOf(c.website)}</span></p><SummaryStamp site={c.site} origin={origin}/></div>
+    {identity && <IdentityEditor client={c} close={() => setIdentity(false)} rename={name => setDraft(d => ({ ...d, client: { ...d.client, name, nameEdited: true }, updatedAt: new Date().toISOString() }), true)} rewrite={rewrite}/>}
+    <h1>{read || !empty ? <>What we understand about {c.name}</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
+    {!empty ? <PointCards points={shown.items} editing={editing} disabled={needsSummary} labelAi={!origin} save={correct}/>
+      : <p className="st-empty">{read ? `The website didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the idea.</p>}
+    {editing && <RetrySummary site={c.site} retry={retry} disabled={needsSummary || !ready}/>}
+    {needsSummary && <p className="fine" role="status">Updating what we understand…</p>}
+    {(editing || empty) && <div className="lp-edit">
+      <Composer client={c} add={add} edit={edit} disabled={needsSummary} fill={fill}/>
+      {!identity && <button type="button" className="btn-link sm" onClick={() => setIdentity(true)}>Edit name or website</button>}
+    </div>}
+    <div className="lp-know-foot">
+      {!empty && <button type="button" className="btn-link sm lp-off" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done editing' : <>Something’s off? <u>Edit</u></>}</button>}
+      <button className="btn-primary lg" disabled={needsSummary} onClick={next}>{strong ? `See what you can sell ${c.name}` : `See the closest fits for ${c.name}`} <ArrowRight size={19}/></button>
     </div>
-    <FindingsEditor open={editing} onClose={() => setEditing(false)} client={c} findings={all} added={added} save={save} rewrite={rewrite}/>
   </section>;
 }
 
-type EdTab = 'client' | 'found' | 'add';
-
-/** One place to correct the client, see and correct each finding with its source, and add notes, files or links. Nothing changes until Save changes. */
-function FindingsEditor({ open, onClose, client: c, findings, added, save, rewrite }: { open: boolean; onClose: () => void; client: Client; findings: SiteFinding[]; added: SiteFinding[]; save: (p: Partial<Client>, kept: SiteFinding[], changedContext: boolean) => void; rewrite: (website: string) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<EdTab>('found');
+function IdentityEditor({ client: c, close, rename, rewrite }: { client: Client; close: () => void; rename: (name: string) => void; rewrite: (website: string) => void }) {
   const [name, setName] = useState(c.name);
   const [website, setWebsite] = useState(c.website);
-  const rows = () => findings.map(original => ({ original, current: original }));
-  const [items, setItems] = useState(rows);
-  const [editAt, setEditAt] = useState(-1);
-  const [context, setContext] = useState<Partial<Client>>({});
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // Layout effect: the editor's fresh state is in place before it is first painted.
-  useLayoutEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) { setTab(findings.length ? 'found' : 'add'); setName(c.name); setWebsite(c.website); setItems(rows()); setEditAt(-1); setContext({}); setBusy(false); setError(''); d.showModal(); }
-    if (!open && d.open) d.close();
-  }, [open]);
   const moved = hostOf(website) !== hostOf(c.website);
-  const contextChanged = (Object.keys(context) as (keyof Client)[]).some(field => {
-    if (field === 'note') return context.note?.trim() !== c.note.trim();
-    return JSON.stringify(context[field] ?? []) !== JSON.stringify(c[field] ?? []);
-  });
-  function modified({ original, current }: typeof items[number]) {
-    return (current.title ?? '').trim() !== (original.title ?? '').trim() || current.text.trim() !== original.text.trim();
-  }
-  const changed = items.length !== findings.length || items.some(modified);
-  const dirty = name.trim() !== c.name.trim() || moved || changed || contextChanged;
-  function submit() {
-    if (busy || !dirty) return;
-    if (!name.trim()) { setTab('client'); return setError('Add the client’s name.'); }
-    if (!hostOf(website)) { setTab('client'); return setError('That website doesn’t look right. Try something like clientname.com.'); }
-    const kept = items.map(row => modified(row) ? row.current : row.original).filter(f => f.text.trim());
-    const corrected = kept.filter(f => !added.includes(f)).map(f => ({ ...f, title: f.title?.trim() || undefined, text: f.text.trim() }));
-    if (changed && corrected.length > 6) { setTab('found'); return setError('Keep up to six website findings and manual corrections. Remove a finding to continue.'); }
-    save({ name: name.trim(), nameEdited: c.nameEdited || name.trim() !== c.name, ...(changed ? { findings: corrected } : {}), ...context },
-      kept.filter(f => added.includes(f)), contextChanged);
-    onClose();
+  const changed = name.trim() !== c.name.trim() || moved;
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return setError('Add the client’s name.');
+    if (!hostOf(website)) return setError('That website doesn’t look right. Try something like clientname.com.');
+    if (name.trim() !== c.name.trim()) rename(name.trim());
+    close();
     if (moved) rewrite(website.trim());
   }
-  const edit = (i: number, patch: Partial<SiteFinding>) => setItems(cur => cur.map((row, j) => {
-    if (i !== j) return row;
-    const { original } = row;
-    const candidate = { ...row.current, ...patch };
-    const same = (candidate.title ?? '') === (original.title ?? '') && candidate.text === original.text;
-    const source = original.source.startsWith('Edited') ? original.source : ('Edited by you · ' + original.source).slice(0, 120);
-    return { original, current: same ? original : editedBy(candidate, { source }) };
-  }));
-  const tabs: { id: EdTab; label: string }[] = [{ id: 'client', label: 'Client' }, { id: 'found', label: 'What we found' }, { id: 'add', label: 'Add information' }];
-  return <dialog ref={ref} className="ed2" aria-labelledby="ed2-title" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
-    {open && <div className="ed2-inner">
-      <header className="ed2-head"><h2 id="ed2-title">Edit or add information</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={18}/></button></header>
-      <div className="ed2-tabs" role="tablist" aria-label="Sections">{tabs.map(x => <button key={x.id} type="button" role="tab" disabled={busy} id={'ed2-tab-' + x.id} aria-selected={tab === x.id} aria-controls={'ed2-panel-' + x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>{x.label}{x.id === 'found' && <small>{items.length}</small>}</button>)}</div>
-      <div className="ed2-panel" role="tabpanel" id={'ed2-panel-' + tab} aria-labelledby={'ed2-tab-' + tab}>
-        {tab === 'client' && <div className="ed2-client">
-          <label className="ed2-field"><span>Client name</span><input value={name} maxLength={100} onChange={e => { setName(e.target.value); setError(''); }}/></label>
-          <label className="ed2-field"><span>Website</span><input value={website} maxLength={300} inputMode="url" onChange={e => { setWebsite(e.target.value); setError(''); }}/><small>Changing the website reads the new site again.</small></label>
-        </div>}
-        {tab === 'found' && <>
-          {items.length ? <ol className="ed2-found">{items.map(({ current: f }, i) => { const Icon = icons[f.icon] ?? PenLine; return <li key={i} className={editAt === i ? 'editing' : ''}>
-            <span className="st-f-ico" aria-hidden="true"><Icon size={16}/></span>
-            {editAt === i ? <div className="ed2-edit">
-              <label className="ed2-field"><span>Title</span><input value={f.title ?? ''} maxLength={80} aria-label={'Finding ' + (i + 1) + ' title'} onChange={e => edit(i, { title: e.target.value })}/></label>
-              <label className="ed2-field"><span>Detail</span><textarea rows={2} maxLength={300} value={f.text} aria-label={'Finding ' + (i + 1)} onChange={e => edit(i, { text: e.target.value })}/></label>
-              <button type="button" className="btn-ghost sm" onClick={() => setEditAt(-1)}>Done</button>
-            </div> : <div className="ed2-read"><strong>{f.title ?? f.text}</strong>{f.title && <span>{f.text}</span>}
-              <small>{originLabel(f, added.includes(f))}{i < 5 ? ' · shown' : ''}</small>
-              <FindingEvidence finding={f}/></div>}
-            {editAt !== i && <div className="ed2-acts">
-              <button type="button" className="icon-btn" aria-label={'Edit finding ' + (i + 1)} title="Edit" onClick={() => setEditAt(i)}><PenLine size={15}/></button>
-              <button type="button" className="icon-btn" aria-label={'Remove finding ' + (i + 1)} title="Remove" onClick={() => { setItems(cur => cur.filter((_, j) => j !== i)); setEditAt(-1); }}><Trash2 size={15}/></button>
-            </div>}
-          </li>; })}</ol> : <p className="muted">No findings from the website. Add what you know under Add information.</p>}
-          <p className="ed2-note">The first five appear on the summary. Sources open in a new tab.</p>
-        </>}
-        {tab === 'add' && <ContextInput editor client={{ ...c, ...context, name }} onBusy={setBusy}
-          update={patch => setContext(current => ({ ...current, ...patch }))}/>}
-        {error && <p className="field-error" role="alert">{error}</p>}
-      </div>
-      <footer className="ed2-foot"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button><button type="button" className="btn-primary" disabled={busy || !dirty} onClick={submit}>Save changes</button></footer>
-    </div>}
-  </dialog>;
+  return <form className="found39-identity" onSubmit={submit} noValidate>
+    <label className="ed2-field"><span>Client name</span><input value={name} maxLength={100} autoFocus onChange={e => { setName(e.target.value); setError(''); }}/></label>
+    <label className="ed2-field"><span>Website</span><input value={website} maxLength={300} inputMode="url" onChange={e => { setWebsite(e.target.value); setError(''); }}/><small>A new website is read again.</small></label>
+    {error && <p className="field-error" role="alert">{error}</p>}
+    <div className="actions"><button className="btn-ghost sm" disabled={!changed}>Save</button><button type="button" className="btn-link sm" onClick={close}>Cancel</button></div>
+  </form>;
 }
 
-/* ---------- Opportunities ---------- */
+/* ---------- The idea ---------- */
 
-const firstSentence = (x: string) => (x.match(/^.*?[.!?](\s|$)/)?.[0] ?? x).trim();
-const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
-
-/**
- * One opportunity at a time: a horizontal picker, one sentence, the application’s starting state, and three actions whose
- * emphasis follows what the person has done: experience it, then understand why, then continue.
- */
-function OpportunitiesStep({ draft, update, ai, pending, next, moreContext }: { draft: Draft; update: Update; ai?: DraftAi; pending: () => number; next: (e?: { detail?: number }) => void; moreContext: () => void }) {
+function useIdeas(draft: Draft, update: Update, ai?: DraftAi, on = true) {
   const c = draft.client;
   const { options, strong } = useMemo(() => optionsFor(c), [c]);
-  const thin = useMemo(() => evidenceStrength(c) === 'thin', [c]);
   // D32: the model may reorder the evidence-backed options (display only); it can't add one (no evidence, no recommendation).
   const evidenceKey = contextKey(c);
-  const rank = useDraftAi(ai, 'ranking', evidenceKey, { when: strong && options.length > 1 });
-  const order = rank?.order ?? [];
-  const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
-  const aiOrdered = strong && options.length > 1 && order.length > 0;
-  const ids = (aiOrdered ? [...options].sort((a, b) => at(a.template.id) - at(b.template.id)) : options).map(m => m.template.id);
+  const rank = useDraftAi(ai, 'ranking', evidenceKey, { when: on && strong && options.length > 1 });
+  const { aiOrdered, ids } = useMemo(() => ideaOrder(c, rank?.order ?? []), [c, rank]);
   const shownIds = templateById(draft.templateId) && !ids.includes(draft.templateId) ? [...ids, draft.templateId] : ids;
-  const [explore, setExplore] = useState(false);
-  const [full, setFull] = useState(false);
-  const win = useRef<HTMLDivElement>(null);
-  /** True while the shown opportunity is the one picked automatically (nobody chose or tried one yet). */
+  /** True while the shown idea is the one picked automatically (nobody chose or tried one yet). */
   const auto = useRef(!templateById(draft.templateId));
   useEffect(() => {
+    if (!on) return;
     const id = templateById(draft.templateId) ? draft.templateId : ids[0];
     if (id && (id !== draft.templateId || draft.selected?.length !== 1 || draft.selected[0] !== id)) update({ templateId: id, selected: [id] });
-  }, []);
+  }, [on]);
   // When the AI order arrives before anyone has chosen, show its first option.
   useEffect(() => {
     if (aiOrdered && auto.current && ids[0] !== draft.templateId && !draft.playground?.[draft.templateId]) update({ templateId: ids[0], selected: [ids[0]] });
     if (aiOrdered) auto.current = false;
   }, [aiOrdered]);
   const t = templateById(draft.templateId) ?? templateById(ids[0]);
-  if (!t) return null;
   const show = (id: string) => { auto.current = false; if (id !== draft.templateId) update({ templateId: id, selected: [id] }); };
-  const caps = capsOf(draft, t);
-  const frame = framingFor(t, caps);
-  const saved = draft.playground?.[t.id];
-  const tried = savedTraces(saved).some(tr => !tr.failed && tr.steps.some(step => step.status === 'ok'));
-  const whySeen = Boolean(draft.progress?.[t.id]?.viewed?.includes('how'));
-  const focus = !tried ? 'experience' : !whySeen ? 'why' : 'continue';
-  const demo = demoClientFor(c);
-  const markWhy = () => { update(d => { const p = d.progress?.[t.id] ?? { viewed: [], done: [] }; return p.viewed.includes('how') ? {} : { progress: { ...d.progress, [t.id]: { ...p, viewed: [...p.viewed, 'how'] } } }; }); };
-  const btn = (k: typeof focus) => (focus === k ? 'btn-primary' : 'btn-ghost') + ' st-act';
-  return <section className="st-opp" style={{ ['--hue' as string]: t.hue }}>
-    <h1>{strong ? <>Here’s what you could offer {c.name}.</> : <>The closest fits for {c.name}.</>}</h1>
-    {!strong ? <p className="st-opp-note">Nothing on the website points clearly to one solution, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit or add information</button></p>
-      : thin && <p className="st-opp-note">The website says little about this, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit or add information</button></p>}
-    {aiOrdered && <p className="st-opp-ai"><span className="st-stamp ai-ordered"><Sparkles size={13} aria-hidden="true"/> {AI_ORDERED}</span></p>}
-    <div className="st-pick" role="radiogroup" aria-label="Opportunities">
-      {shownIds.map(id => { const tt = templateById(id)!; const on = id === t.id; return <button key={id} type="button" role="radio" aria-checked={on} className={'st-opt' + (on ? ' on' : '')} tabIndex={on ? 0 : -1} onKeyDown={e => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-        e.preventDefault();
-        const at = shownIds.indexOf(id), target = e.key === 'Home' ? 0 : e.key === 'End' ? shownIds.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + shownIds.length) % shownIds.length;
-        show(shownIds[target]);
-        const buttons = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=radio]');
-        buttons?.[target]?.focus();
-      }} onClick={() => show(id)}>{framingFor(tt, capsOf(draft, tt)).name}</button>; })}
-    </div>
-    <div className="st-showcase" key={t.id}>
-      <div className="st-product-copy">
-        <h2>{frame.name}</h2>
-        <p className="st-what">For {c.name}, {lowerFirst(firstSentence(frame.outcome))}</p>
-        <div className="st-actions">
-          <button type="button" className={btn('experience')} onClick={() => setFull(true)}><Play size={15} aria-hidden="true"/> Experience the product</button>
-          <button type="button" className={btn('why')} onClick={() => setExplore(true)}>Why this solution?</button>
-        </div>
-        <CapabilitySuggestions ai={ai} t={t} caps={caps} clientName={c.name} evidenceKey={evidenceKey} onAdd={id => update(d => ({ caps: { ...d.caps, [t.id]: [...new Set([...capsOf(d, t), id])] }, aiCaps: { ...d.aiCaps, [t.id]: [...new Set([...(d.aiCaps?.[t.id] ?? []), id])] } }))}/>
-      </div>
-      <div className="st-preview">
-        <AppPreview t={t} client={demo} clientName={c.name} caps={caps} windowRef={win}/>
-        <button type="button" className="st-preview-hit" onClick={() => setFull(true)} aria-label={'Explore the product: ' + frame.name}><span className="st-preview-hint" aria-hidden="true"><Play size={14}/> Explore the product</span></button>
-      </div>
-    </div>
-    <div className="st-continue"><button type="button" className={btn('continue')} onClick={next}>Continue <ArrowRight size={18} aria-hidden="true"/></button></div>
-    <Experience open={full} onClose={() => setFull(false)} t={t} client={demo} clientName={c.name} caps={caps} saved={saved} origin={() => win.current?.getBoundingClientRect()}
-      onSave={s => update(d => ({ playground: { ...d.playground, [t.id]: s } }))}
-      onRun={() => { if (draft.firstRunMs === undefined) update(d => d.firstRunMs === undefined ? { firstRunMs: (d.activeMs || 0) + pending() } : {}); }}/>
-    <Explore open={explore} onClose={() => setExplore(false)} onExplored={markWhy} client={c} t={t} caps={caps} aiCaps={draft.aiCaps?.[t.id]} onCaps={next => update(d => ({ caps: { ...d.caps, [t.id]: next }, aiCaps: { ...d.aiCaps, [t.id]: (d.aiCaps?.[t.id] ?? []).filter(id => next.includes(id)) } }))}
-      problem={draft.problems?.[t.id] || undefined} onAlternative={id => show(id)}/>
-  </section>;
+  return { t, shownIds, strong, aiOrdered, show, evidenceKey, setDraft: (fn: (d: Draft) => Partial<Draft>) => update(fn) };
 }
 
-/** D32: optional capabilities the model suggests from the evidence; each is turned on only when the agency adds it. */
-function CapabilitySuggestions({ ai, t, caps, clientName, evidenceKey, onAdd }: { ai?: DraftAi; t: Template; caps: string[]; clientName: string; evidenceKey: string; onAdd: (id: string) => void }) {
-  const answer = useDraftAi(ai, 'configuration', t.id + '|' + evidenceKey, { body: { templateId: t.id } });
-  const dismissed = useDismissed();
-  const off = answer?.templateId === t.id ? t.capabilities.filter(cap => !cap.core && !caps.includes(cap.id) && answer.capabilities.includes(cap.id) && !dismissed.has(t.id + ':' + cap.id)) : [];
-  if (!off.length) return null;
-  return <AiSuggestions title={'Worth adding for ' + clientName} note="Suggested from what we know about the client. You can change it later in Why this solution?">
-    {off.map(cap => <AiItem key={cap.id} label={cap.name} acceptLabel="Add" detail={cap.detail} onAccept={() => onAdd(cap.id)} onDismiss={() => dismissed.add(t.id + ':' + cap.id)}>{cap.name}</AiItem>)}
-  </AiSuggestions>;
-}
-
-/* ---------- Final reveal ---------- */
-
-function RevealStep({ draft, save, account, variant }: { draft: Draft; save: (d: SaveDetails) => Promise<void>; account?: SaveAccount; variant: 'onboarding' | 'workspace' }) {
+/** The idea as a landing page. Locked for visitors: Continue, Unlock and See other ideas all open the same sign-up dialog. */
+function IdeaStep({ draft, ideas, ai, locked, variant, shift, moreContext, onContinue }: { draft: Draft; ideas: ReturnType<typeof useIdeas>; ai?: DraftAi; locked: boolean; variant: 'onboarding' | 'workspace'; shift?: string; moreContext: () => void; onContinue: () => void; openSignUp: () => void }) {
   const c = draft.client;
-  const signedIn = variant === 'workspace' || Boolean(account?.signedIn);
-  const [open, setOpen] = useState(variant === 'onboarding' && Boolean(account?.signedIn || account?.error));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(account?.error ?? '');
-  const [agencyName, setAgencyName] = useState(account?.agency ?? '');
-  const [owner, setOwner] = useState(account?.owner || account?.name || '');
-  const t = templateById(keptTemplates(draft)[0])!;
+  const t = ideas.t!;
   const caps = capsOf(draft, t);
-  const name = framingFor(t, caps).name;
-  const ran = hasRun(draft.playground?.[t.id]);
-  async function finish(details: SaveDetails) {
-    if (busy) return;
-    setBusy(true); setError('');
-    try { await save(details); } catch (e) { setError((e as Error).message || 'Couldn’t save. Try again.'); setBusy(false); }
-  }
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!agencyName.trim()) return setError('Add your agency’s name.');
-    finish({ agency: agencyName.trim(), owner: owner.trim() });
-  }
-  const primary = () => variant === 'workspace' ? finish({ agency: '', owner: '' }) : setOpen(true);
-  const keep = c.sample ? 'Sign in to start with a real client: the sample business isn’t saved.' : `Keep ${c.name}, what you learned, the ${name} and everything you tried, then refine, prepare and sell it.`;
-  return <section className="st-reveal" style={{ ['--hue' as string]: t.hue }}>
-    <h1>{c.sample ? 'That’s how a preview comes together.' : 'Your first AI solution preview is ready.'}</h1>
-    <div className="rv-object"><ProductEmblem t={t} caps={caps} ran={ran} client={c.name} accent={brandFor(c.site)?.primary}/>
-      {!ran && <span className="rv-prepared">Prepared preview · not run</span>}</div>
-    <div className="rv-copy">
-      <p className="rv-id"><strong>{c.name}</strong> · {name}{c.sample ? ' · sample' : ''}</p>
-      <p className="rv-line">{c.sample ? 'Now try it with one of your clients.' : 'Now, make it client-ready.'}</p>
-      <button className="btn-primary st-cta" disabled={busy} aria-busy={busy} onClick={primary}>{c.sample ? 'Start with a real client' : 'Continue with this opportunity'} <ArrowRight size={19}/></button>
-      {variant === 'workspace' && error && <p className="field-error" role="alert">{error}</p>}
-      <p className="st-assure">{variant === 'workspace' ? (c.sample ? 'Nothing from the sample is saved.' : 'Save it to refine, prepare and sell it to your client.') : 'Sign in to refine, prepare and sell it to your client.'}</p>
-    </div>
-    {variant === 'onboarding' && <Dialog open={open} onClose={() => setOpen(false)} className="signin" title={signedIn ? 'One last thing' : 'Sign in to continue'}>
-      {!signedIn ? <div className="g-start">
-        <p className="muted">{keep}</p>
-        <button className="btn-google xl block" onClick={() => account?.signIn()}><GoogleMark/> Continue with Google</button>
-        {error && <p className="field-error" role="alert">{error}</p>}
-        <p className="fine">We use your Google name and email only to create your workspace.</p>
-      </div> : <form onSubmit={submit} className="g-form" noValidate>
-        {account?.email && <p className="muted">Signed in as {account.email}.</p>}
-        <label className="mini-field"><span>Agency name</span><input autoFocus value={agencyName} maxLength={120} onChange={e => { setAgencyName(e.target.value); setError(''); }}/></label>
-        <label className="mini-field"><span>Owner’s name</span><input value={owner} maxLength={120} onChange={e => setOwner(e.target.value)}/></label>
-        {error && <p className="field-error" role="alert">{error}</p>}
-        <div className="actions"><button className="btn-primary lg block" disabled={busy}>{busy ? 'Creating your workspace…' : c.sample ? 'Create my workspace' : 'Continue to the project'} <ArrowRight size={16}/></button></div>
-      </form>}
-    </Dialog>}
+  const shown = ideaFor(t, c, draft.contextFindings);
+  const written = useDraftAi(ai, 'idea', t.id + '|' + shown.key, { body: { templateId: t.id }, when: shown.by !== 'ai' });
+  useEffect(() => {
+    if (written?.key === shown.key && written.templateId === t.id) ideas.setDraft(d => ({ client: { ...d.client, ideas: { ...d.client.ideas, [t.id]: { key: written.key, copy: written.copy, by: 'ai' } } } }));
+  }, [written]);
+  const thin = useMemo(() => evidenceStrength(c) === 'thin', [c]);
+  const others = ideas.shownIds.filter(id => id !== t.id);
+  const note = !ideas.strong || thin ? <p className="notice lp-note"><Info size={15} aria-hidden="true"/> <span>{!ideas.strong ? 'Nothing on the website points clearly to one idea' : 'The website says little about this'}, so confirm the need with {c.name} first. <button type="button" className="btn-link sm" onClick={moreContext}>Edit what we understand</button></span></p> : undefined;
+  return <>
+    {shift && <p className="idea-shift lp-shift" role="status"><Info size={15} aria-hidden="true"/> {shift}</p>}
+    <IdeaLanding key={t.id} copy={shown.copy} by={shown.by} t={t} demo={demoClientFor(c)} clientName={c.name} caps={caps} moreIdeas={others.length}
+      ready={variant === 'workspace' ? `Your idea for ${c.name} is ready` : undefined}
+      stamp={<>{ideas.aiOrdered && <span className="st-stamp ai-ordered">{AI_ORDERED}</span>}{note}</>}
+      primary={{ label: variant === 'workspace' ? 'Keep this idea' : 'Continue with this idea', onClick: onContinue }}
+      more={locked ? { locked: true, unlock: onContinue } : { locked: false, content: ideaMore({ t, caps, clientName: c.name, others, pick: ideas.show }) }}/>
+  </>;
+}
+
+/* ---------- Keeping the idea ---------- */
+
+/** After sign-in (or straight away in the workspace): the idea is kept and opens in the project. */
+function SaveStep({ draft, save, account, variant, back, fill }: { draft: Draft; save: (d: SaveDetails) => Promise<void>; account?: SaveAccount; variant: 'onboarding' | 'workspace'; back: () => void; fill?: string }) {
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
+  useEffect(() => {
+    if (started.current === attempt) return;
+    started.current = attempt;
+    setError('');
+    save(variant === 'workspace' ? { agency: '', owner: '' } : { agency: fill || agencyName(account), owner: (account?.owner || account?.name || '').trim() })
+      .catch(e => setError((e as Error).message || 'Couldn’t keep it. Try again.'));
+  }, [attempt]);
+  return <section className="lp-save" aria-live="polite">
+    <h1>{error ? 'We couldn’t keep this idea yet' : `Keeping your idea for ${draft.client.name}…`}</h1>
+    {error ? <>
+      <p className="field-error" role="alert">{error}</p>
+      <div className="actions center"><button type="button" className="btn-primary" onClick={() => setAttempt(a => a + 1)}>Try again</button>
+        <button type="button" className="btn-link" onClick={back}>Back to the idea</button></div>
+    </> : <p className="lede">{account?.email && variant === 'onboarding' ? `Signed in as ${account.email}. ` : ''}It opens in your workspace in a moment.</p>}
   </section>;
 }
-
-export function GoogleMark() {
-  return <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>;
-}
-

@@ -28,6 +28,7 @@ export function IntakeRoute() {
   if (loadError) return <main className="page narrow" id="main"><h1>We couldn’t load this client</h1><p className="lede">{loadError}</p><button className="btn-primary" onClick={() => load(true)}>Try again</button></main>;
   if (!draft || (!step && draft.stage === 'save')) return <main className="page-loading" id="main" aria-busy="true">Loading…</main>;
 
+  if (step === 'why') return <Navigate to="/clients/new/opportunities" replace/>;
   const asked = step && draftStages.includes(step as DraftStage) ? step as DraftStage : undefined;
   if (step && !asked) return <Navigate to={pathFor(draft.stage)} replace/>;
   const wanted = asked ?? 'client';
@@ -48,7 +49,7 @@ export function IntakeRoute() {
   }
   return <>
     <Onboarding sync={sync} key="intake" variant="workspace" draft={draft} agency={data?.state.agency ?? {}} stage={stage} go={go} setDraft={setDraft} save={save} readSite={intakeApi.readSite} ai={intakeApi.ai} replace={replace}/>
-    <SyncStatus sync={sync} retry={flush} onRestart={() => setDiscard(true)} canRestart={stage !== 'client' || Boolean(draft.client.name || draft.client.website)} restartLabel="Discard"/>
+    {(stage !== 'reading' || sync === 'error') && <SyncStatus sync={sync} retry={flush} onRestart={() => setDiscard(true)} canRestart={stage !== 'client' || Boolean(draft.client.name || draft.client.website)} restartLabel="Discard"/>}
     <Dialog open={discard} onClose={() => setDiscard(false)} title="Discard this client?">
       <p className="muted">What you entered for this client will be cleared. Your saved clients and solutions stay as they are.</p>
       <div className="actions"><button className="btn-primary" onClick={async () => {

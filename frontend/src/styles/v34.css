@@ -78,7 +78,7 @@
 @keyframes ty34-blink { 50% { opacity: 0; } }
 
 /* The researcher: two expressions in one seamless 9s loop. The base styles are the conclusion (looking down, smiling). */
-.st-findings-composition { grid-template-columns: minmax(0, 1fr) 184px; }
+
 .rs.rz { width: 184px; height: 209px; }
 .rz * { transform-box: view-box; }
 .rz .rz-turn { transform-origin: 110px 150px; transform: rotate(4deg) translate(1px, 1.5px); animation: rz-turn 9s cubic-bezier(.45, 0, .25, 1) infinite; }
@@ -99,7 +99,7 @@
 @keyframes rz-mouth-b { 0%, 40%, 97%, 100% { opacity: 0; } 47%, 89% { opacity: 1; } }
 @keyframes rz-blush { 0%, 38%, 100% { opacity: .2; } 50%, 86% { opacity: .34; } }
 @keyframes rz-glow { 0%, 38%, 100% { opacity: 0; } 50%, 86% { opacity: .38; } }
-@media (max-width: 800px) { .st-findings-composition { grid-template-columns: minmax(0, 1fr) 124px; } .rs.rz { width: 124px; height: 141px; } }
+@media (max-width: 800px) { .rs.rz { width: 124px; height: 141px; } }
 @media (max-width: 520px) { .rs.rz { display: none; } .st-findings li { grid-template-columns: 38px minmax(0, 1fr); column-gap: 14px; } .p27-know .st-findings li { grid-template-columns: 38px minmax(0, 1fr) auto; } .st-f-ico { width: 38px; height: 38px; } }
 
 /* ---------- 3 · Opportunities: the selected option ---------- */

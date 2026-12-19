@@ -26,6 +26,7 @@ const Settings = named(() => import('../screens/workspace/Settings'), 'Settings'
 const Help = named(() => import('../screens/workspace/Help'), 'Help');
 const Templates = named(() => import('../screens/workspace/Templates'), 'Templates');
 const TemplateDetail = named(() => import('../screens/workspace/Templates'), 'TemplateDetail');
+const ResumeRoute = named(() => import('./ResumeRoute'), 'ResumeRoute');
 const Loading = () => <div className="page-loading" aria-busy="true">Loading…</div>;
 
 function ScrollToTop() {
@@ -61,6 +62,7 @@ function AppRoutes() {
     <Route path="/start/:step" element={<OnboardingRoute/>}/>
     <Route element={<WorkspaceLayout sections={SECTIONS}/>}>
       <Route path="/home" element={<Home/>}/>
+      <Route path="/resume" element={<ResumeRoute/>}/>
       <Route path="/clients" element={<Clients/>}/>
       <Route path="/clients/add" element={<AddClient/>}/>
       <Route path="/clients/:clientId" element={<ClientDetail key={location.pathname}/>}/>

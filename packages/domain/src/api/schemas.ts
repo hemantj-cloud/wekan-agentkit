@@ -35,6 +35,16 @@ export const SiteReadSchema = z.object({
   sources: z.array(z.object({ label: str(200), url: str(2000) })).max(6).optional(),
 });
 
+const ParaSchema = z.object({ headline: str(200), subtext: str(600), bold: str(300).optional() });
+export const PointSchema = ParaSchema.extend({ icon: SiteFindingSchema.shape.icon, source: str(120).optional(), by: SiteFindingSchema.shape.by, finding: z.number().int().min(0).max(20).optional() });
+export const IdeaCopySchema = z.object({
+  aiType: z.enum(['AI assistant', 'AI agent', 'AI workflow']), headline: str(200), description: str(600),
+  problem: ParaSchema.extend({ stat: z.object({ value: str(20), text: str(300), source: str(200) }).optional() }), solution: ParaSchema,
+  steps: z.array(z.object({ actor: str(40), kind: z.enum(['customer', 'ai', 'staff']), text: str(300) })).min(1).max(6),
+  beforeAfter: z.array(z.object({ label: str(80), before: str(80), after: str(40), isEstimate: z.boolean() })).min(1).max(5),
+  does: z.array(str(120)).max(4), doesnt: z.array(str(120)).max(4),
+});
+
 const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative().max(intakeLimits.fileBytes), type: str(120), text: str(intakeLimits.characters).optional() });
 export const ClientSchema = z.object({
   id: str(64), name: str(120), website: str(300), told: z.array(str(500)).max(20), note: str(5000),
@@ -45,6 +55,8 @@ export const ClientSchema = z.object({
   links: z.array(str(300)).max(10).optional(),
   linkPages: z.array(z.object({ url: str(300), text: str(intakeLimits.characters) })).max(intakeLimits.links).optional(),
   nameEdited: z.boolean().optional(), sample: z.boolean().optional(),
+  points: z.object({ key: str(40), items: z.array(PointSchema).max(8), by: z.enum(['ai', 'rules']) }).optional(),
+  ideas: z.record(str(40), z.object({ key: str(40), copy: IdeaCopySchema, by: z.enum(['ai', 'rules']) })).optional(),
 });
 
 const withinContextLimit = (c: z.infer<typeof ClientSchema>) =>
@@ -208,7 +220,7 @@ export const DeleteWorkspaceRequest = z.object({ confirm: str(120) });
  * They validate structure only; every rule (staleness, approval, gates) stays in the domain functions.
  */
 
-export const PhaseSchema = z.enum(['discover', 'sell', 'deliver', 'live']);
+export const PhaseSchema = z.enum(['idea', 'discover', 'sell', 'deliver', 'live']);
 export const DecisionSchema = z.enum(['awaiting', 'changes', 'approved', 'partial', 'declined', 'postponed']);
 export const AssetIdSchema = z.enum(['video', 'demo', 'brief', 'estimate']);
 const money = num(1e9);
@@ -276,6 +288,8 @@ export const ProjectSchema = z.object({
   designed: ScopeConfirmationSchema.optional(), agreement: AgreementSchema.optional(),
   revision: RevisionDraftSchema.optional(), revisions: z.array(RevisionRecordSchema).max(100).optional(), revisionReview: RevisionReviewSchema.optional(),
   origin: z.enum(['onboarding', 'workspace', 'template', 'earlier']).optional(),
+  starting: z.object({ confirmed: iso.optional() }).optional(),
+  lastRoute: str(80).optional(), lastVisit: iso.optional(), welcomed: iso.optional(), sharePrices: z.boolean().optional(),
 }).passthrough();
 export type ProjectDTO = z.infer<typeof ProjectSchema>;
 

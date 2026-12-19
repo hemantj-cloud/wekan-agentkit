@@ -39,85 +39,85 @@ function onboarding(findings: SiteFinding[]) {
   api.getDraft.mockResolvedValue({ ...d, stage: 'extra', updatedAt: new Date(0).toISOString(), client: { ...d.client, ...client(findings), id: '' } });
   return render(<MemoryRouter initialEntries={['/start/extra']}><StatusProvider><Routes><Route path="/start/:step" element={<OnboardingRoute/>}/></Routes></StatusProvider></MemoryRouter>);
 }
-const editor = async () => { fireEvent.click(await screen.findByRole('button', { name: /Edit or add information/ })); return within(await screen.findByRole('dialog')); };
+/** Opens the page's edit mode (once) and one point's in-place editor. */
+const editCard = async (label: string) => {
+  const off = await screen.findByRole('button', { name: /^Something’s off\?/ }).catch(() => undefined);
+  if (off) fireEvent.click(off);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit: ' + label }));
+  return within(document.querySelector<HTMLElement>('.lp-point.editing')!);
+};
+const cardTitles = () => [...document.querySelectorAll('.lp-point h2')].map(s => s.textContent);
+const addNote = (text: string) => {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Know something the website doesn’t say?' }), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+};
 
-describe('onboarding: what we found', () => {
-  test('save requires a real change, resets on reopen and falls back to a note excerpt', async () => {
+describe('onboarding: what we understand', () => {
+  test('a card saves only a real change, Cancel restores it, and an addition can be removed again', async () => {
     onboarding([ai]);
-    const ed = await editor();
-    const save = ed.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+    const card = await editCard(ai.title!);
+    const save = card.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.click(ed.getByRole('button', { name: 'Edit finding 1' }));
-    const title = ed.getByLabelText('Finding 1 title');
+    const title = card.getByRole('textbox', { name: 'Headline' });
     fireEvent.change(title, { target: { value: 'Revised' } });
     expect(save.disabled).toBe(false);
     fireEvent.change(title, { target: { value: ai.title } });
     expect(save.disabled).toBe(true);
-    fireEvent.click(ed.getByRole('tab', { name: 'Add information' }));
-    fireEvent.change(ed.getByRole('textbox', { name: 'Notes about Acme Dental' }), { target: { value: 'We manage inventory.' } });
-    fireEvent.click(ed.getByRole('button', { name: 'Save changes' }));
+    fireEvent.change(title, { target: { value: 'Revised' } });
+    fireEvent.click(card.getByRole('button', { name: 'Cancel' }));
+    expect(cardTitles()).toEqual([ai.title]);
+
+    expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);
+    addNote('We manage inventory.');
     expect(await screen.findByText('Added by you')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText(/Updating the business/)).toBeNull());
-    expect(screen.queryByText(/including what you added|interesting opportunity here/i)).toBeNull();
-    expect(screen.getByRole('button', { name: 'See what you can sell' })).toBeTruthy();
-    const again = await editor();
-    const saveAgain = again.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
-    expect(saveAgain.disabled).toBe(true);
-    fireEvent.click(again.getByRole('tab', { name: 'Add information' }));
-    const notes = again.getByLabelText(/Notes about/);
-    fireEvent.change(notes, { target: { value: 'New' } });
-    expect(saveAgain.disabled).toBe(false);
-    fireEvent.change(notes, { target: { value: 'We manage inventory.' } });
-    expect(saveAgain.disabled).toBe(true);
-    fireEvent.change(notes, { target: { value: '' } });
-    fireEvent.click(saveAgain);
-    expect(screen.queryByText('Added by you')).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/Updating what we understood/)).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: We manage inventory.' }));
+    await waitFor(() => expect(screen.queryByText('Added by you')).toBeNull());
     expect(api.ai).toHaveBeenCalledTimes(1);
   });
 
-  test('saves the context before requesting a summary and preserves a manual correction', async () => {
+  test('saves the context before requesting a summary and keeps a manual correction', async () => {
     api.ai.mockImplementation(async () => {
       expect(api.putDraft.mock.calls.at(-1)?.[0].client.note).toBe('We manage inventory.');
       return { source: 'model', findings: [{ ...ai, title: 'Inventory', source: 'Your notes', text: 'We manage inventory.' }] };
     });
     onboarding([ai, ai2]);
-    const ed = await editor();
-    fireEvent.click(ed.getByRole('button', { name: 'Edit finding 1' }));
-    fireEvent.change(ed.getByLabelText('Finding 1 title'), { target: { value: 'Corrected' } });
-    fireEvent.click(ed.getByRole('tab', { name: 'Add information' }));
-    fireEvent.change(ed.getByLabelText(/Notes about/), { target: { value: 'We manage inventory.' } });
-    fireEvent.click(ed.getByText('Save changes'));
-    expect(await screen.findByText('Your notes · Summarised by AI')).toBeTruthy();
-    const again = await editor();
-    expect(again.getAllByRole('listitem').map(li => li.querySelector('strong')?.textContent)).toEqual(['Corrected', 'Inventory', 'Bookings']);
+    const card = await editCard(ai.title!);
+    fireEvent.change(card.getByRole('textbox', { name: 'Headline' }), { target: { value: 'Corrected' } });
+    fireEvent.click(card.getByRole('button', { name: 'Save' }));
+    addNote('We manage inventory.');
+    await waitFor(() => expect(cardTitles()).toContain('Inventory'));
+    expect(cardTitles()).toEqual(expect.arrayContaining(['Corrected', 'Inventory', 'Bookings']));
+    expect(screen.getByText('Edited by you')).toBeTruthy();
     expect(api.putDraft.mock.calls.at(-1)?.[0].contextFindings[0].title).toBe('Inventory');
   });
 
-  test('AI findings carry the AI label, on the summary and next to their source in the editor', async () => {
+  test('AI findings carry the AI label on the summary', async () => {
     onboarding([ai, ai2]);
     expect(await screen.findByText(/Read live from website · Summarised by AI/)).toBeTruthy();
-    const ed = await editor();
-    expect(ed.getAllByText(`${LABEL} · shown`)).toHaveLength(2);
   });
 
   test('rule-based findings have no AI label', async () => {
     onboarding([rule]);
     expect(await screen.findByText('Read live from website · Rule-based summary')).toBeTruthy();
-    const ed = await editor();
-    fireEvent.click(ed.getByText('View source'));
-    expect(ed.getByRole('link', { name: 'Homepage' })).toBeTruthy();
     expect(screen.queryByText(new RegExp(LABEL, 'i'))).toBeNull();
   });
 
   test('an edited AI finding says "Edited by you" and loses the AI label', async () => {
-    onboarding([ai, rule]);
-    const ed = await editor();
-    expect(ed.getByText(`${LABEL} · shown`)).toBeTruthy();
-    fireEvent.click(ed.getByRole('button', { name: 'Edit finding 1' }));
-    fireEvent.change(ed.getByRole('textbox', { name: 'Finding 1' }), { target: { value: 'Family dental care in three clinics.' } });
-    fireEvent.click(ed.getByRole('button', { name: 'Done' }));
-    expect(ed.getByText('Edited by you · shown')).toBeTruthy();
-    expect(ed.queryByText(new RegExp(LABEL))).toBeNull();
+    onboarding([ai, ai2]);
+    expect(await screen.findByText(new RegExp(LABEL))).toBeTruthy();
+    const card = await editCard(ai.title!);
+    fireEvent.change(card.getByRole('textbox', { name: 'What it means' }), { target: { value: 'Family dental care in three clinics.' } });
+    fireEvent.click(card.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Edited by you')).toBeTruthy();
+    // The stamp no longer covers both points, so the one still in the model's words carries the label itself.
+    const points = [...document.querySelectorAll<HTMLElement>('.lp-point')];
+    const edited = points.find(p => p.textContent!.includes('Edited by you'))!, still = points.find(p => p !== edited)!;
+    expect(within(edited).queryByText(LABEL)).toBeNull();
+    expect(within(still).getByText(LABEL)).toBeTruthy();
+    expect(screen.queryByText(/Read live from website · Summarised by AI/)).toBeNull();
+    const saved = api.putDraft.mock.calls.at(-1)?.[0].client.findings as SiteFinding[];
+    expect(saved[0]).toMatchObject({ text: 'Family dental care in three clinics.', by: 'edited' });
   });
 });
 
@@ -166,6 +166,7 @@ test('retry leaves the rules visible on failure and replaces them on success', a
   api.getDraft.mockResolvedValue({ ...d, stage: 'extra', client: { ...c, id: '' } });
   api.readSite.mockResolvedValueOnce(c.site).mockResolvedValueOnce({ ...site([ai]), summary: 'ai', retryable: false });
   render(<MemoryRouter initialEntries={['/start/extra']}><StatusProvider><Routes><Route path="/start/:step" element={<OnboardingRoute/>}/></Routes></StatusProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: /^Something’s off\?/ }));
   const retry = await screen.findByRole('button', { name: 'Retry AI summary' });
   fireEvent.click(retry);
   expect(await screen.findByText(/Your findings are unchanged/)).toBeTruthy();

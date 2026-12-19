@@ -1,77 +1,87 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
-import { blankDraft, optionsFor, templateById, type Draft } from '@agentkit/domain';
+import { blankDraft, ideaCopyFor, ideaFor, optionsFor, templateById, type Draft } from '@agentkit/domain';
 
-/* D32 (AI_MODE=full) in onboarding: the model reorders the evidence-backed opportunities (labelled) and suggests capabilities
- * the agency adds one at a time. Off, or on a fallback, the screen is the rule-based one. */
+/* D32 (AI_MODE=full) on the idea page: the model reorders the evidence-backed ideas and rewrites the leading idea's copy,
+ * both labelled. Off, or on a fallback, the page is the rule-based one. */
 const ai = vi.hoisted(() => ({ getAiMode: vi.fn(), projectAi: vi.fn() }));
 vi.mock('../../api/ai', () => ai);
 
 const { Onboarding } = await import('../../v34/Onboarding');
 const { resetAi } = await import('../../v34/Ai');
 
-const ALL = ['findings', 'ranking', 'requirements', 'configuration', 'scope-wording', 'brief-intro', 'revision-analysis'];
+const ALL = ['findings', 'understanding', 'idea', 'ranking', 'requirements', 'configuration', 'scope-wording', 'brief-intro', 'revision-analysis'];
 
 function draft(): Draft {
   const d = blankDraft();
   const client = { ...d.client, name: 'Corner Salon', website: 'salon.example', note: 'Customers ask for quotes by email every day.', told: ['operations', 'quotes'] };
-  // Only the core capabilities on, so the optional ones can be suggested.
-  const caps = Object.fromEntries(optionsFor(client).options.map(m => [m.template.id, m.template.capabilities.filter(c => c.core).map(c => c.id)]));
-  return { ...d, stage: 'opportunities', client, caps };
+  return { ...d, stage: 'opportunities', client };
 }
 
-function show(draftAi?: ReturnType<typeof vi.fn>) {
+function show(draftAi?: ReturnType<typeof vi.fn>, signedIn = false) {
   const box = { current: draft() };
   function Host() {
     const [d, setD] = useState(box.current);
     box.current = d;
-    return <MemoryRouter><Onboarding draft={d} agency={{}} stage="opportunities" setDraft={fn => setD(x => fn(x))} go={vi.fn()} save={vi.fn()}
-      readSite={vi.fn()} replace={vi.fn()} ai={draftAi as never}/></MemoryRouter>;
+    return <MemoryRouter><Onboarding draft={d} agency={{}} stage="opportunities" setDraft={fn => setD(x => fn(x))} go={vi.fn()} save={vi.fn()} sync="saved"
+      readSite={vi.fn()} replace={vi.fn()} ai={draftAi as never} account={{ signedIn, logIn: vi.fn() } as never}/></MemoryRouter>;
   }
   render(<Host/>);
   return { get: () => box.current };
 }
 
 const evidenceOrder = () => optionsFor(draft().client).options.map(m => m.template.id);
-const pickerNames = () => within(screen.getByRole('radiogroup', { name: 'Opportunities' })).getAllByRole('radio').map(b => b.textContent);
+const headline = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
   resetAi();
   window.scrollTo = vi.fn() as never;
+  window.IntersectionObserver ??= class { observe() {} disconnect() {} unobserve() {} } as never;
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+  document.body.insertAdjacentHTML('afterbegin', '<div id="topbar-slot"></div>');
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); document.getElementById('topbar-slot')?.remove(); });
 
-describe('onboarding in AI_MODE=full', () => {
-  test('the evidence gives more than one option (precondition)', () => { expect(evidenceOrder().length).toBeGreaterThan(1); });
+describe('the idea page in AI_MODE=full', () => {
+  test('the evidence gives more than one idea (precondition)', () => { expect(evidenceOrder().length).toBeGreaterThan(1); });
 
-  test('AI order: labelled, reorders the picker and shows its first option; capabilities are added one at a time', async () => {
+  test('AI order and AI copy: both labelled; the first idea in the AI order is shown in the AI’s words and kept on the client', async () => {
     ai.getAiMode.mockResolvedValue({ mode: 'full', model: true, tasks: ALL });
     const reversed = [...evidenceOrder()].reverse();
-    const draftAi = vi.fn(async (feature: string, body: { templateId?: string }) => feature === 'ranking'
+    const written = (id: string) => ({ ...ideaCopyFor(templateById(id)!, 'Corner Salon'), headline: 'An ' + ideaCopyFor(templateById(id)!, 'Corner Salon').aiType + ' that keeps quotes moving' });
+    const v = show(vi.fn(async (feature: string, body?: { templateId: string }) => feature === 'ranking'
       ? { feature, source: 'model', order: reversed }
-      : { feature, source: 'model', templateId: body.templateId, capabilities: templateById(body.templateId!)!.capabilities.map(c => c.id) });
-    const v = show(draftAi);
+      : { feature, source: 'model', templateId: body!.templateId, key: ideaFor(templateById(body!.templateId)!, v.get().client, v.get().contextFindings).key, copy: written(body!.templateId) }));
     expect(await screen.findByText('Ordered by AI from the evidence')).toBeTruthy();
     await waitFor(() => expect(v.get().templateId).toBe(reversed[0]));
-    expect(pickerNames()[0]).toBe(screen.getByRole('radio', { checked: true }).textContent);
-    expect(draftAi).toHaveBeenCalledWith('ranking', undefined);
-
-    const block = await screen.findByRole('region', { name: 'Worth adding for Corner Salon' });
-    expect(within(block).getByText('AI suggestion')).toBeTruthy();
-    const add = within(block).getAllByRole('button', { name: /^Add: / })[0];
-    const name = add.getAttribute('aria-label')!.replace('Add: ', '');
-    fireEvent.click(add);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Add: ' + name })).toBeNull());
-    expect((v.get().caps[reversed[0]] ?? []).length).toBeGreaterThan(0);
+    await waitFor(() => expect(headline()).toBe(written(reversed[0]).headline));
+    expect(screen.getByText(/^Written by AI from Corner Salon’s website/)).toBeTruthy();
+    expect(v.get().client.ideas?.[reversed[0]]?.by).toBe('ai');
   });
 
-  test('partial mode: no AI call, the evidence order, no suggestions', async () => {
+  test('signed out, See other ideas is locked and opens the sign-up; signed in, it lists the others in the AI order', async () => {
+    ai.getAiMode.mockResolvedValue({ mode: 'full', model: true, tasks: ALL });
+    const reversed = [...evidenceOrder()].reverse();
+    const draftAi = vi.fn(async (feature: string) => ({ feature, source: feature === 'ranking' ? 'model' : 'fallback', order: reversed }));
+    show(draftAi);
+    await screen.findByText('Ordered by AI from the evidence');
+    fireEvent.click(screen.getByRole('button', { name: 'See other ideas' }));
+    expect(await screen.findByRole('dialog', { name: 'Your first AI solution is ready' })).toBeTruthy();
+    cleanup();
+    resetAi();
+    show(draftAi, true);
+    await screen.findByText('Ordered by AI from the evidence');
+    await waitFor(() => expect(headline()).toBe(ideaCopyFor(templateById(reversed[0])!, 'Corner Salon').headline));
+    fireEvent.click(screen.getByRole('button', { name: 'See other ideas' }));
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(reversed.slice(1).map(id => templateById(id)!.name + templateById(id)!.tagline));
+  });
+
+  test('partial mode without the idea tasks: no AI call, the evidence order, the rule-based copy', async () => {
     ai.getAiMode.mockResolvedValue({ mode: 'partial', model: true, tasks: ['findings'] });
     const draftAi = vi.fn();
     show(draftAi);
@@ -79,16 +89,19 @@ describe('onboarding in AI_MODE=full', () => {
     await new Promise(r => setTimeout(r, 20));
     expect(draftAi).not.toHaveBeenCalled();
     expect(screen.queryByText('Ordered by AI from the evidence')).toBeNull();
-    expect(screen.queryByRole('region', { name: /Worth adding/ })).toBeNull();
+    expect(screen.queryByText(/^Written by AI/)).toBeNull();
+    expect(headline()).toBe(ideaCopyFor(templateById(evidenceOrder()[0])!, 'Corner Salon').headline);
   });
 
-  test('a fallback answer (anonymous AI off, capped, invalid) shows the rule-based screen', async () => {
+  test('a fallback answer (anonymous AI off, capped, invalid) shows the rule-based page', async () => {
     ai.getAiMode.mockResolvedValue({ mode: 'full', model: true, tasks: ALL });
-    const draftAi = vi.fn(async (feature: string) => ({ feature, source: 'fallback', reason: 'anonymous', order: [], templateId: '', capabilities: [] }));
+    const draftAi = vi.fn(async (feature: string) => ({ feature, source: 'fallback', reason: 'anonymous', order: [], templateId: '', key: '', copy: undefined }));
     const v = show(draftAi);
     await waitFor(() => expect(draftAi).toHaveBeenCalledWith('ranking', undefined));
     await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByText('Ordered by AI from the evidence')).toBeNull();
+    expect(screen.queryByText(/^Written by AI/)).toBeNull();
     expect(v.get().templateId).toBe(evidenceOrder()[0]);
+    expect(headline()).toBe(ideaCopyFor(templateById(evidenceOrder()[0])!, 'Corner Salon').headline);
   });
 });

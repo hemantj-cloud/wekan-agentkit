@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowLeft, ArrowRight, BadgeDollarSign, Check, CircleAlert, Hammer, PanelLeft, Search, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, MoreHorizontal } from 'lucide-react';
 import {
-  baseFacts, components, discardUpdate, discoveryQuestions, implementationLocked, legacyPhase, liveRelease, nameOf, openQuestions, perComponent, phaseLabel, phaseOutcome, phaseSteps, phases,
-  projectNext, recordChange, reviewLabel, reviewOf, reviewPhase, revisionOpen, runningInProduction, stepDone, syncEffort, templateById,
-  type Client, type Config, type MutationDTO, type Phase, type Project, type ReviewStep, type Template, type Work, type Workspace,
+  accessReady, baseFacts, components, discardUpdate, discoveryQuestions, implementationLocked, latestProposal, legacyPhase, liveRelease, nameOf, navStages, perComponent, phaseSteps, phases,
+  recordChange, rememberRoute, resumeRoute, reviewLabel, reviewOf, reviewPhase, runningInProduction, stageFor, stageName, stageOfRoute, stageStatus, syncEffort, templateById,
+  type Client, type Config, type MutationDTO, type Phase, type Project, type ReviewStep, type StageId, type Template, type Work, type Workspace,
 } from '@agentkit/domain';
 import { useWorkspace } from '../../app/WorkspaceContext';
 import { NotFoundPage } from '../workspace/parts';
@@ -12,6 +12,9 @@ import { Discover } from '../../v34/Discover';
 import { Sell } from '../../v34/Sell';
 import { Deliver } from '../../v34/Deliver';
 import { Live } from '../../v34/Live';
+import { ProjectIdea } from '../../v34/ProjectIdea';
+import { Dialog, Menu, PrimarySlot, useMedia, type MenuItem } from '../../v34/ui';
+import { deleteProject as deleteProjectApi } from '../../api/projects';
 
 export type Nav = { c?: string; focus?: string };
 export type Edit = (fn: (s: Workspace) => void) => void;
@@ -40,19 +43,22 @@ export type PW = P & { w: Work; t: Template };
 /** Step pages, filled in by the stage milestones (Discovery M36, Proposal M37, Implementation M38, Operations M39). */
 export const stepPages: Partial<Record<Phase, Record<string, ComponentType<P>>>> = {};
 
-const icon: Record<Phase, LucideIcon> = { discover: Search, sell: BadgeDollarSign, deliver: Hammer, live: Activity };
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 export const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-/** Steps that need a chosen solution. */
-const needsSolution = (ph: Phase, step: string) => ph !== 'discover' || step === 'scope';
+/** A query string with bare flags (`?welcome`, not `?welcome=`). */
+const qs = (q: URLSearchParams) => q.toString() ? '?' + q.toString().replace(/=(&|$)/g, '$1') : '';
+const runTabs: Record<string, string> = { overview: 'Overview', activity: 'Activity', versions: 'Versions', settings: 'Settings' };
 
-function useMedia(q: string) {
-  const [on, setOn] = useState(() => matchMedia(q).matches);
-  useEffect(() => { const m = matchMedia(q); const f = () => setOn(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
-  return on;
+/** Until Build is one checklist, its page shows the delivery step the solution is at. */
+function deliverySub(w: Work, t: Template) {
+  if (!accessReady(t, w) && !liveRelease(w)) return 'setup';
+  const s = stageFor(w);
+  return s === 'test' ? 'test' : s === 'preview' ? 'review' : s === 'deploy' ? 'deploy' : s === 'verify' || s === 'maintain' ? 'verify' : 'build';
 }
+/** Until Run's tabs are rebuilt, each opens the page that held its content. */
+const liveSub: Record<string, string> = { overview: 'overview', activity: 'monitoring', versions: 'versions', settings: 'configuration' };
 
-/** `/projects/:id/:phase/:step`: the project in its four stages (v34 `Project.tsx`). */
+/** `/projects/:id/:phase/:step`: the project in its six stages. The bare project path reopens the last page visited. */
 export function ProjectRoute() {
   const { id = '', phase, step } = useParams();
   const [query] = useSearchParams();
@@ -61,8 +67,13 @@ export function ProjectRoute() {
   const p = state.projects?.find(x => x.id === id);
   const client = p && state.clients.find(c => c.id === p.clientId);
   if (!p || !client) return <NotFoundPage title="Project not found" back="/projects" backLabel="All projects"/>;
-  const old = phase ? legacyPhase(phase, step) : undefined;
-  if (old) return <Navigate to={`/projects/${p.id}/${old.phase}/${old.step}` + (query.toString() ? '?' + query : '')} replace/>;
+  if (!phase) { const q = new URLSearchParams(query); q.delete('resumed'); return <Navigate to={`/projects/${p.id}/${resumeRoute(p)}` + qs(q)} replace/>; }
+  const old = legacyPhase(phase, step);
+  if (old) {
+    const q = new URLSearchParams(query);
+    if (old.open) q.set('panel', old.open);
+    return <Navigate to={`/projects/${p.id}/${old.phase}/${old.step}` + qs(q) + (old.hash ? '#' + old.hash : '')} replace/>;
+  }
   return <ProjectView key={p.id} state={state} p={p} client={client} works={components(state, p)} phase={phase} step={step} query={query}/>;
 }
 
@@ -70,22 +81,17 @@ function ProjectView({ state, p, client, works, phase, step, query }: { state: W
   const navigate = useNavigate();
   const { accept, edit: editWs, flush, syncError } = useWorkspace();
   const [error, setError] = useState('');
-  const next = projectNext(state, p);
   const review = reviewOf(state, p);
   const lockedImpl = implementationLocked(state, p);
-  let asked = (phases as string[]).includes(phase ?? '') ? phase as Phase : p.phase;
-  if (asked === 'deliver' && lockedImpl) { asked = 'sell'; step = 'approval'; }
-  /** The requested-changes page sits under Client approval and isn't in the stage list. */
-  const ids = [...phaseSteps[asked].map(s => s.id), ...(asked === 'sell' && revisionOpen(p) ? ['revision'] : [])];
-  const remembered = asked === p.phase && p.step && ids.includes(p.step) ? p.step : undefined;
-  let ph = asked;
-  let st = step && ids.includes(step) ? step : remembered ?? (next.phase === ph ? next.step : ids[0]);
-  if (!works.length && needsSolution(ph, st)) { ph = 'discover'; st = 'solutions'; }
+  let ph: Phase = (phases as string[]).includes(phase ?? '') ? phase as Phase : 'idea';
+  if (ph === 'deliver' && lockedImpl) { ph = 'sell'; step = 'proposal'; }
+  const ids = phaseSteps[ph].map(s => s.id);
+  let st = step && ids.includes(step) ? step : ids[0];
+  if (!works.length && ph !== 'idea') { ph = 'idea'; st = 'idea'; }
+  const stage = stageOfRoute(ph, st);
   const comps = works.map(w => ({ templateId: w.templateId, caps: w.config.capabilities, systems: w.config.systems }));
   const answers = { ...client.answers, ...p.answers };
   const questions = discoveryQuestions(baseFacts(client), answers, comps);
-  const open = openQuestions(baseFacts(client), answers, comps, p.skipped);
-  if (ph === 'discover' && st === 'questions' && !questions.length) st = 'understanding';
   const w = works.find(x => x.id === (query.get('c') ?? p.component)) ?? works[0];
   const t = w && templateById(w.templateId);
 
@@ -125,91 +131,84 @@ function ProjectView({ state, p, client, works, phase, step, query }: { state: W
     catch (e) { setError((e as Error).message); throw e; }
   };
 
-  // Remembers where the agency is, so the project reopens there. Only the position; gates are the server's.
+  // Remembers where the agency is, so the project and the workspace root reopen there. Only the position; gates are the server's.
+  // Every opening counts as a visit (the root opens the project visited last), so the first run always records it.
+  const visited = useRef(false);
   useEffect(() => {
-    if (p.phase === ph && (p.step ?? '') === st && (!w || p.component === w.id)) return;
-    // Sent with the next sync (v34 stores the position with the project); it may name a solution created in the same edit.
-    edit(sx => { const x = sx.projects?.find(y => y.id === p.id); if (x) { x.phase = ph; if (ids.includes(st) && st !== 'revision') x.step = st; if (w) x.component = w.id; } });
+    if (visited.current && p.lastRoute === ph + '/' + st && (!w || p.component === w.id)) return;
+    visited.current = true;
+    edit(sx => { const x = sx.projects?.find(y => y.id === p.id); if (x) { rememberRoute(x, ph, st); if (w) x.component = w.id; } });
   }, [ph, st, w?.id]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [ph, st]);
-  const drawer = useMedia('(max-width: 1100px)');
-  const [hidden, setHidden] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => { setDrawerOpen(false); }, [ph, st, drawer]);
-  useEffect(() => {
-    if (!drawerOpen) return;
-    document.querySelector<HTMLElement>('#project-stages a[aria-current="page"], #project-stages a')?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setDrawerOpen(false); toggle.current?.focus(); } };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
+  const phone = useMedia('(max-width: 767px)');
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const ctx: P = { state, p, client, works, w, t, phase: ph, step: st, query, href, go, act, questions, edit, editP, editClient, changeWork, changeScope, link, mode: 'workspace', flush };
   const keep = new URLSearchParams(query);
   if (!(works.length > 1 && perComponent.includes(st))) keep.delete('c');
-  const canonical = `/projects/${p.id}/${ph}/${st}` + (keep.toString() ? '?' + keep.toString().replace(/=(&|$)/g, '$1') : '');
-  const atNext = next.phase === ph && next.step === st;
+  const canonical = `/projects/${p.id}/${ph}/${st}` + qs(keep);
   const showSwitch = works.length > 1 && perComponent.includes(st);
-  const status = (x: Phase, s: string) => x === 'discover' && s === 'questions' ? questions.length > 0 && !open.length : stepDone(state, p, x, s);
-  const stepLabel = st === 'revision' ? 'Requested changes' : phaseSteps[ph].find(s => s.id === st)?.label ?? '';
-  const navShown = drawer ? drawerOpen : !hidden;
-  const toggleNav = () => { if (drawer) setDrawerOpen(o => !o); else setHidden(h => !h); };
+  const stages = stageStatus(state, p);
   const Page = stepPages[ph]?.[st] ?? StepPending;
+  const latest = latestProposal(p);
+  /** Until Pitch is rebuilt, its page shows the client's reply once the version is shared, and Something changed opens the revision. */
+  const sellSub = st === 'proposal' ? (query.get('panel') === 'changed' || p.revision ? 'revision' : latest?.sharedAt && !p.agreement ? 'approval' : 'proposal') : st;
+  const tabTo = (x: typeof navStages[number]) => href(x.phase, x.steps[0]);
+  const blocked = (id: StageId) => !works.length && id !== 'idea';
+  const menu: MenuItem[] = [
+    { label: 'Something changed', onSelect: () => navigate(href('sell', 'proposal') + (href('sell', 'proposal').includes('?') ? '&' : '?') + 'panel=changed') },
+    p.archived ? { label: 'Resume project', onSelect: () => editP(x => { delete x.archived; }) } : { label: 'Pause project', detail: 'Nothing is deleted', onSelect: () => editP(x => { x.archived = now(); }) },
+    { label: 'Delete project', danger: true, onSelect: () => setConfirmDelete(true) },
+  ];
+  const remove = () => flush().then(() => act(() => deleteProjectApi(p.id))).then(() => navigate('/projects', { replace: true })).catch(() => setConfirmDelete(false));
 
   if (phase !== ph || step !== st) return <Navigate to={canonical} replace/>;
-  return <div className={'project p27' + (navShown && !drawer ? '' : ' stages-off')} style={t ? { ['--hue' as string]: t.hue } : undefined}>
-    <header className="p27-head">
-      <button type="button" ref={toggle} className={'stage-toggle' + (navShown ? ' on' : '')} aria-controls="project-stages" aria-expanded={navShown} onClick={toggleNav} title={navShown ? 'Hide project stages' : 'Show project stages'}>
-        <PanelLeft size={17} aria-hidden="true"/><span className="sr-only">{navShown ? 'Hide project stages' : 'Show project stages'}</span>
-        {!navShown && <span className="stage-now" aria-hidden="true">{phaseLabel[ph]}<small>{stepLabel}</small></span>}
-      </button>
-      <div className="p27-title">
-        <span className="st-fav" aria-hidden="true">{client.name.charAt(0).toUpperCase()}</span>
-        <div><p className="p27-crumbs"><Link className="back" to="/projects"><ArrowLeft size={13} aria-hidden="true"/> Projects</Link><span aria-hidden="true">/</span>
-          <Link className="p27-client" to={'/clients/' + client.id}>{client.name}</Link></p>
-          <p className="p27-name">{works.length ? p.name : 'New project'}</p></div>
+  return <PrimarySlot.Provider value={slot}><div className={'project p27 pv39 stage-' + stage} style={t ? { ['--hue' as string]: t.hue } : undefined}>
+    <header className="pbar">
+      <div className="pbar-start">
+        <Link className="pbar-back" to="/projects"><ArrowLeft size={15} aria-hidden="true"/> Projects</Link>
+        <p className="pbar-title"><strong>{client.name}</strong>{works.length > 0 && w && <span>{nameOf(w)}</span>}</p>
       </div>
-      {!atNext && !p.archived && !(next.phase === 'live' && ph === 'live') && <Link className="ph-next" to={href(next.phase, next.step)}><small>Next</small><strong>{next.label}</strong><ArrowRight size={15} aria-hidden="true"/></Link>}
+      {phone ? <label className="pbar-select"><span>Stage:</span>
+          <select value={stage} onChange={e => { const x = navStages.find(y => y.id === e.target.value)!; navigate(tabTo(x)); }}>
+            {navStages.map(x => <option key={x.id} value={x.id} disabled={blocked(x.id)}>{x.label}{stages[x.id].done ? ' ✓' : ''}</option>)}
+          </select></label>
+        : <nav className="pbar-tabs" aria-label="Project stages"><ol>
+          {navStages.map(x => { const s = stages[x.id]; const active = x.id === stage;
+            const cls = (active ? 'on' : '') + (s.done ? ' done' : '') + (!s.reached ? ' later' : '');
+            return <li key={x.id} className={cls}>
+              {blocked(x.id) ? <span aria-disabled="true">{x.label}</span>
+                : <Link to={tabTo(x)} aria-current={active ? 'page' : undefined}>{x.label}{s.done && <Check size={13} className="pbar-done" aria-hidden="true"/>}</Link>}
+            </li>; })}
+        </ol></nav>}
+      <div className="pbar-end">
+        <Menu label="More project actions" items={menu} className="pbar-more"><MoreHorizontal size={18} aria-hidden="true"/></Menu>
+        <div className="pbar-primary" ref={setSlot}/>
+      </div>
     </header>
     {(error || syncError) && <p className="banner" role="alert">{error || syncError + ' Your last change wasn’t saved; the page shows what is stored.'}</p>}
-    {p.archived && <p className="notice"><CircleAlert size={15}/> Archived on {fmtDate(p.archived)}. Nothing was deleted.</p>}
-    <div className="project-body">
-      {drawer && drawerOpen && <button type="button" className="stage-scrim" aria-label="Close project stages" onClick={() => setDrawerOpen(false)}/>}
-      <nav id="project-stages" className={'phase-nav p27-nav' + (drawer ? ' drawer' : '')} aria-label="Project stages" hidden={!navShown}><ol>
-        {phases.map(x => { const Icon = icon[x]; const active = x === ph; const doneAll = phaseSteps[x].length > 0 && x !== 'live' && phaseSteps[x].every(s => status(x, s.id));
-          const target = x === next.phase ? next.step : x === 'live' ? 'overview' : phaseSteps[x].find(s => !status(x, s.id))?.id ?? phaseSteps[x][0].id;
-          const waiting = x === 'deliver' && lockedImpl;
-          const locked = (!works.length && x !== 'discover') || waiting;
-          return <li key={x} className={(active ? 'active' : '') + (doneAll ? ' done' : '') + (locked ? ' locked' : '')}>
-            {locked ? <span className="pn-stage" aria-disabled="true" title={waiting ? 'Waiting for approval of the revised proposal' : phaseOutcome[x] + ' · Choose a solution first'}><Icon size={16} aria-hidden="true"/><span>{phaseLabel[x]}</span></span>
-              : <Link to={href(x, target)} aria-current={active ? 'step' : undefined} title={phaseOutcome[x]}><Icon size={16} aria-hidden="true"/><span>{phaseLabel[x]}</span>{doneAll && !active && <Check size={14} className="pn-done" aria-label="Done"/>}</Link>}
-            {active && <ul>{phaseSteps[x].map(s => {
-              const done = status(x, s.id) && s.id !== st;
-              const skip = x === 'discover' && s.id === 'questions' && !questions.length;
-              const blocked = !works.length && needsSolution(x, s.id);
-              return <li key={s.id} className={(done ? 'done' : '') + (x === 'live' && ['analytics', 'monitoring', 'usage'].includes(s.id) ? ' group-end' : '')}>
-                {skip ? <span className="pn-skip" title="Nothing needed clarifying">{s.label}<small>Not needed</small></span>
-                  : blocked ? <span className="pn-skip">{s.label}</span>
-                  : <Link to={href(x, s.id)} aria-current={s.id === st || (st === 'revision' && s.id === 'approval') ? 'page' : undefined}>{s.label}{done && <Check size={12} aria-label="Done"/>}</Link>}
-              </li>; })}</ul>}
-          </li>; })}
-      </ol></nav>
-      <div className="phase-main">
-        {w?.updating && ph !== 'live' && <p className="notice draft-note"><CircleAlert size={15}/> You’re preparing a new version. Live v{w.updating.from} keeps serving {client.name} until the new one is deployed and verified.
-          <button type="button" className="btn-link sm" onClick={() => { const id = w.id; changeWork(id)(x => { discardUpdate(x); }); go('live', 'overview'); }}>Discard the update</button></p>}
-        {review?.next && (ph === 'discover' || ph === 'sell') && st !== 'revision' && <RevisionTrail steps={review.steps} kinds={review.kinds} version={review.version} at={review.steps.some(y => y.id === st) ? st as ReviewStep : undefined} href={s => href(reviewPhase(s), s)}/>}
-        {showSwitch && <div className="comp-switch" role="tablist" aria-label="Solution">
-          {works.map(x => { const xt = templateById(x.templateId)!; return <Link key={x.id} role="tab" aria-selected={x.id === w?.id} to={href(ph, st, { c: x.id })}><span className="swatch" style={{ background: xt.hue }} aria-hidden="true"/>{nameOf(x)}{runningInProduction(x) && <small>live</small>}</Link>; })}
-        </div>}
-        {ph === 'discover' ? <Discover key={st + (st === 'scope' ? w?.id : '')} {...ctx} questions={questions}/>
-          : ph === 'sell' ? <Sell key={st} {...ctx}/>
-          : ph === 'deliver' && w && t ? <Deliver key={st + w.id} {...ctx} w={w} t={t}/>
-          : ph === 'live' && w && t ? <Live key={st + w.id} {...ctx} w={w} t={t} live={Boolean(liveRelease(w))}/>
-          : <Page key={st + (perComponent.includes(st) ? w?.id ?? '' : '')} {...ctx}/>}
-      </div>
+    {p.archived && <p className="notice pv39-paused"><CircleAlert size={15} aria-hidden="true"/> Paused on {fmtDate(p.archived)}. Nothing was deleted. <button type="button" className="btn-link sm" onClick={() => editP(x => { delete x.archived; })}>Resume project</button></p>}
+    {stage === 'run' && <nav className="pv39-subtabs" aria-label="Run"><ul>{navStages.at(-1)!.steps.map(id => <li key={id}><Link to={href('live', id)} aria-current={id === st ? 'page' : undefined}>{runTabs[id]}</Link></li>)}</ul></nav>}
+    <div className="phase-main">
+      {w?.updating && ph !== 'live' && <p className="notice draft-note"><CircleAlert size={15}/> You’re preparing a new version. Live v{w.updating.from} keeps serving {client.name} until the new one is deployed and verified.
+        <button type="button" className="btn-link sm" onClick={() => { const id = w.id; changeWork(id)(x => { discardUpdate(x); }); go('live', 'overview'); }}>Discard the update</button></p>}
+      {review?.next && (ph === 'discover' || ph === 'sell') && sellSub !== 'revision' && <RevisionTrail steps={review.steps} kinds={review.kinds} version={review.version} at={review.steps.some(y => y.id === st) ? st as ReviewStep : undefined} href={s => href(reviewPhase(s), s)}/>}
+      {showSwitch && <div className="comp-switch" role="tablist" aria-label="Solution">
+        {works.map(x => { const xt = templateById(x.templateId)!; return <Link key={x.id} role="tab" aria-selected={x.id === w?.id} to={href(ph, st, { c: x.id })}><span className="swatch" style={{ background: xt.hue }} aria-hidden="true"/>{nameOf(x)}{runningInProduction(x) && <small>live</small>}</Link>; })}
+      </div>}
+      {ph === 'idea' ? (w && t && !query.has('compare') ? <ProjectIdea key={'idea' + w.id} {...ctx} w={w} t={t}/> : <Discover key="idea" {...ctx} step="solutions" questions={questions}/>)
+        : ph === 'discover' ? <Discover key={st + w?.id} {...ctx} questions={questions}/>
+        : ph === 'sell' ? <Sell key={sellSub} {...ctx} step={sellSub}/>
+        : ph === 'deliver' && w && t ? <Deliver key={deliverySub(w, t) + w.id} {...ctx} step={deliverySub(w, t)} w={w} t={t}/>
+        : ph === 'live' && w && t ? <Live key={st + w.id} {...ctx} step={liveSub[st] ?? st} w={w} t={t} live={Boolean(liveRelease(w))}/>
+        : <Page key={st + (perComponent.includes(st) ? w?.id ?? '' : '')} {...ctx}/>}
     </div>
-  </div>;
+    <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Delete ${client.name}’s ${works.length && w ? nameOf(w) : 'project'}?`}>
+      <p className="muted">This removes this project, its scope, prices and pitch versions. {client.name} and their other projects stay. It can’t be undone.</p>
+      <div className="actions"><button type="button" className="btn-danger" onClick={remove}>Delete this project</button><button type="button" className="btn-ghost" autoFocus onClick={() => setConfirmDelete(false)}>Keep it</button></div>
+    </Dialog>
+  </div></PrimarySlot.Provider>;
 }
 
 /** Every project page opens with an outcome headline, and at most one line beneath it. */
@@ -230,14 +229,10 @@ export function RevisionTrail({ steps, kinds, version, at, href }: { steps: { id
   </nav>;
 }
 
-/**
- * A step whose page isn't rebuilt yet. Delivery steps still open in the solution view they had before projects; the
- * others say what the step is for. Replaced step by step in M36–M39.
- */
+/** A page with nothing to show for this project yet. */
 function StepPending({ phase, step }: P) {
-  const label = phaseSteps[phase].find(s => s.id === step)?.label ?? 'Requested changes';
   return <section>
-    <Headline title={label} lede={phaseOutcome[phase]}/>
-    <p className="muted">This step is being rebuilt for projects.</p>
+    <Headline title={stageName[stageOfRoute(phase, step)]}/>
+    <p className="muted">Nothing here yet.</p>
   </section>;
 }

@@ -17,7 +17,10 @@ function skipToMain(e: MouseEvent) {
   main.focus();
 }
 
-/** Top bar shared by every page. Flows render their progress into #topbar-slot. */
+/** A project page, where the project bar takes the top bar's place. */
+export const inProject = (pathname: string) => /^\/projects\/(?!new(\/|$))[^/]+/.test(pathname);
+
+/** Top bar shared by every page except projects, which have their own bar. Flows render their progress into #topbar-slot. */
 export function Shell({ children, publicPage }: { children: ReactNode; publicPage?: boolean }) {
   const online = useOnline();
   const { me } = useAuth();
@@ -26,12 +29,12 @@ export function Shell({ children, publicPage }: { children: ReactNode; publicPag
   const home = me?.workspace ? '/home' : '/';
   return <>
     <a className="skip" href="#main" onClick={skipToMain}>Skip to content</a>
-    <header className="topbar">
+    {!(!publicPage && inProject(pathname)) && <header className="topbar">
       <Link className="wordmark" to={publicPage ? '/' : home} aria-label={PRODUCT_NAME}><WeKanMark/><Brand height={30}/></Link>
       <div className="topbar-slot" id="topbar-slot"/>
       <span className="spacer"/>
       {!publicPage && draftOpen && !pathname.startsWith('/start') && pathname !== '/' && <Link className="btn-link sm" to="/start">Resume onboarding</Link>}
-    </header>
+    </header>}
     {!online && <p className="banner offline" role="status">You’re offline. Changes will save when you reconnect; reading homepages needs a connection.</p>}
     {children}
   </>;

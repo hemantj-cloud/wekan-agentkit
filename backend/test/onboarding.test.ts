@@ -90,7 +90,7 @@ describe('save', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     // v34 Path A: one project per kept opportunity, opened at Discovery.
-    expect(body.redirect).toBe('/projects/' + body.projectId + '/discover/client?welcome');
+    expect(body.redirect).toBe('/projects/' + body.projectId + '/idea/idea?welcome');
     const [ws] = await ctx.db.select().from(workspaces).where(eq(workspaces.ownerUserId, user.id));
     expect(ws.name).toBe('North Studio');
     const cs = await ctx.db.select().from(clients).where(eq(clients.workspaceId, ws.id));
@@ -106,7 +106,7 @@ describe('save', () => {
     expect(again.json().workId).toBe(body.workId);
     expect(again.json().redirect).toBe('/projects/' + body.projectId + '?resumed');
     const ps = await ctx.db.select().from(projects).where(eq(projects.workspaceId, ws.id));
-    expect(ps.map(p => [p.id, p.phase, p.step])).toEqual([[body.projectId, 'discover', 'client']]);
+    expect(ps.map(p => [p.id, p.phase, p.step])).toEqual([[body.projectId, 'idea', 'idea']]);
     expect(await ctx.db.select().from(work).where(eq(work.workspaceId, ws.id))).toHaveLength(1);
 
     const me = (await ctx.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } })).json();

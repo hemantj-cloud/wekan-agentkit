@@ -1,12 +1,13 @@
-import type { Draft, SiteRead, SiteFinding } from '@agentkit/domain';
+import type { Draft, IdeaCopy, Point, SiteRead, SiteFinding } from '@agentkit/domain';
 import { api, ApiError } from './client';
 
 /*
  * A server-side draft (onboarding at /onboarding, the workspace's "add a client" intake at /clients/intake).
  * The screen keeps a local copy for instant typing and this module writes it back, one request at a time.
  */
-export type DraftAiFeature = 'summary' | 'ranking' | 'configuration';
-export type DraftAiPayloads = { summary: { findings: SiteFinding[] }; ranking: { order: string[] }; configuration: { templateId: string; capabilities: string[] } };
+export type DraftAiFeature = 'summary' | 'ranking' | 'configuration' | 'understanding' | 'idea';
+export type DraftAiPayloads = { summary: { findings: SiteFinding[] }; ranking: { order: string[] }; configuration: { templateId: string; capabilities: string[] };
+  understanding: { key: string; points: Point[] }; idea: { key: string; templateId: string; copy: IdeaCopy } };
 export type DraftAiAnswer<F extends DraftAiFeature> = { feature: F; source: 'model' | 'fallback'; reason?: string } & DraftAiPayloads[F];
 export type DraftAi = <F extends DraftAiFeature>(feature: F, body?: unknown) => Promise<DraftAiAnswer<F>>;
 

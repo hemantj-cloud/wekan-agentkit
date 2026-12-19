@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
@@ -117,9 +117,24 @@ export function useMedia(query: string) {
 
 export const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The persistent footer for guided steps, portalled so transformed ancestors can't capture it. Secondary actions first, the one primary action last. */
-/** The floating next step. It steps aside over [data-avoid-dock] content, and while `inline` (the same action placed in the page) is on screen. */
-export function Dock({ children, note, inline }: { children: ReactNode; note?: ReactNode; inline?: RefObject<HTMLElement> }) {
+/**
+ * Inside a project, the slot at the right of the project bar where a page's primary action goes. `undefined` outside a
+ * project; `null` until the bar has rendered.
+ */
+export const PrimarySlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * A page's next step. Inside a project it goes into the project bar (a sticky bottom bar on phones); elsewhere it floats
+ * at the bottom, stepping aside over [data-avoid-dock] content and while `inline` (the same action placed in the page) is
+ * on screen. Secondary actions first, the one primary action last.
+ */
+export function Dock(props: { children: ReactNode; note?: ReactNode; inline?: RefObject<HTMLElement> }) {
+  const slot = useContext(PrimarySlot);
+  if (slot === undefined) return <FloatingDock {...props}/>;
+  return slot ? createPortal(<>{props.note && <span className="pbar-note">{props.note}</span>}{props.children}</>, slot) : null;
+}
+
+function FloatingDock({ children, note, inline }: { children: ReactNode; note?: ReactNode; inline?: RefObject<HTMLElement> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tucked, setTucked] = useState(false);
   useEffect(() => {
@@ -139,6 +154,44 @@ export function Dock({ children, note, inline }: { children: ReactNode; note?: R
   }, []);
   useEffect(() => { ref.current?.toggleAttribute('inert', tucked); }, [tucked]);
   return createPortal(<div ref={ref} className={'step-dock' + (tucked ? ' tucked' : '')} role="region" aria-label="Next step"><div className="step-dock-inner">{note && <span className="step-dock-note">{note}</span>}<span className="spacer"/>{children}</div></div>, document.body);
+}
+
+export type MenuItem = { label: ReactNode; detail?: string; onSelect: () => void; danger?: boolean };
+/**
+ * A button that opens a short list of actions (the ⋯ menu, Download ▾). Arrow keys move between items, Escape closes
+ * and returns focus to the button.
+ */
+export function Menu({ label, items, children, className = '', align = 'end' }: { label: string; items: MenuItem[]; children: ReactNode; className?: string; align?: 'start' | 'end' }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const itemsOf = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  useEffect(() => {
+    if (!open) return;
+    itemsOf()[0]?.focus();
+    const away = (e: PointerEvent) => { if (!list.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false); };
+    addEventListener('pointerdown', away);
+    return () => removeEventListener('pointerdown', away);
+  }, [open]);
+  const close = () => { setOpen(false); button.current?.focus(); };
+  const onKey = (e: KeyboardEvent) => {
+    const all = itemsOf(), at = all.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); all[(at + 1) % all.length]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); all[(at - 1 + all.length) % all.length]?.focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); all[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); all.at(-1)?.focus(); }
+    else if (e.key === 'Tab') setOpen(false);
+  };
+  return <div className={'menu ' + className}>
+    <button ref={button} type="button" className="menu-button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} title={label}
+      onClick={() => setOpen(o => !o)} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}>{children}</button>
+    {open && <div ref={list} id={id} role="menu" aria-label={label} className={'menu-list ' + align} onKeyDown={onKey}>
+      {items.map((x, i) => <button key={i} type="button" role="menuitem" tabIndex={-1} className={x.danger ? 'danger' : undefined} onClick={() => { setOpen(false); button.current?.focus(); x.onSelect(); }}>
+        <span>{x.label}</span>{x.detail && <small>{x.detail}</small>}</button>)}
+    </div>}
+  </div>;
 }
 
 /** Renders into the top bar's slot, so a flow's progress shares the one header row. */

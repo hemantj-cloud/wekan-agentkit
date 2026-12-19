@@ -5,18 +5,22 @@ import type { DraftAi, DraftAiAnswer, DraftAiFeature } from '../api/drafts';
 import { getAiMode, projectAi, type AiAnswer, type AiFeature, type AiModeDTO, type AiPayloads } from '../api/ai';
 
 /** The task id behind each project feature (backend `ai/tasks.ts`), to read `GET /api/ai/mode`. */
-const taskOf: Record<AiFeature | 'chat-intent' | 'advice', string> = { 'chat-intent': 'chat-intent', advice: 'advice', ranking: 'ranking', requirements: 'requirements', configuration: 'configuration', 'scope-wording': 'scope-wording', intro: 'brief-intro', revision: 'revision-analysis' };
+const taskOf: Record<AiFeature | 'chat-intent' | 'advice' | 'understanding' | 'idea', string> = { 'chat-intent': 'chat-intent', advice: 'advice', understanding: 'understanding', idea: 'idea', ranking: 'ranking', requirements: 'requirements', configuration: 'configuration', 'scope-wording': 'scope-wording', intro: 'brief-intro', revision: 'revision-analysis' };
 
 let modeOnce: Promise<AiModeDTO> | undefined;
 /** For tests: forget the cached mode and answers. */
 export const resetAi = () => { modeOnce = undefined; answers.clear(); };
 
+type Feature = AiFeature | DraftAiFeature | 'chat-intent' | 'advice';
+export const aiFeatureOn = (feature: Feature) =>
+  (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => m.tasks.includes(taskOf[feature as keyof typeof taskOf]));
+
 /** Whether a project AI feature is on (AI_MODE=full and a model configured). Off until the server says otherwise. */
-export function useAiFeature(feature: AiFeature | DraftAiFeature | 'chat-intent' | 'advice') {
+export function useAiFeature(feature: Feature) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;
-    (modeOnce ??= getAiMode().catch(() => ({ mode: 'rules', model: false, tasks: [] }) as AiModeDTO)).then(m => { if (live) setOn(m.tasks.includes(taskOf[feature as keyof typeof taskOf])); });
+    aiFeatureOn(feature).then(on => { if (live) setOn(on); });
     return () => { live = false; };
   }, [feature]);
   return on;
@@ -69,6 +73,13 @@ export function useProjectAi<F extends AiFeature>(projectId: string, feature: F,
  * The onboarding draft's AI (D32): one answer per draft feature and input key, asked once per page. Returns nothing while
  * the feature is off, there is no `ai` (tests, older callers), or the model fell back (anonymous off, capped, invalid).
  */
+/** One request per draft feature and key, shared by every screen that asks (a failed one is asked again next time). */
+export function askDraftAi<F extends DraftAiFeature>(ai: DraftAi, feature: F, key: string, body?: unknown) {
+  const id = ['draft', feature, key].join('|');
+  if (!answers.has(id)) answers.set(id, ai(feature, body).catch(e => { answers.delete(id); throw e; }) as Promise<AiAnswer<unknown>>);
+  return answers.get(id)! as unknown as Promise<DraftAiAnswer<F>>;
+}
+
 export function useDraftAi<F extends DraftAiFeature>(ai: DraftAi | undefined, feature: F, key: string, opts: { body?: unknown; when?: boolean } = {}) {
   const on = useAiFeature(feature) && Boolean(ai);
   const [answer, setAnswer] = useState<DraftAiAnswer<F> | undefined>();
@@ -77,9 +88,7 @@ export function useDraftAi<F extends DraftAiFeature>(ai: DraftAi | undefined, fe
     setAnswer(undefined);
     if (!want || !ai) return;
     let live = true;
-    const id = ['draft', feature, key].join('|');
-    if (!answers.has(id)) answers.set(id, ai(feature, opts.body).catch(e => { answers.delete(id); throw e; }) as Promise<AiAnswer<unknown>>);
-    answers.get(id)!.then(a => { if (live) setAnswer(a as unknown as DraftAiAnswer<F>); }, () => { if (live) setAnswer(undefined); });
+    askDraftAi(ai, feature, key, opts.body).then(a => { if (live) setAnswer(a); }, () => { if (live) setAnswer(undefined); });
     return () => { live = false; };
   }, [want, feature, key]);
   return answer?.source === 'model' ? answer : undefined;

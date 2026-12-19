@@ -18,9 +18,9 @@ const intro = { client: 'Salon', agency: 'Agency', solution: 'Booking desk', out
 const signedIn = { workspaceId: undefined as string | undefined };
 
 describe('AI modes (D32)', () => {
-  test('enabled tasks: rules = none, partial = findings only, full = every task', () => {
+  test('enabled tasks: rules = none, partial = findings and the landing copy, full = every task', () => {
     expect(enabledTasks('rules')).toEqual([]);
-    expect(enabledTasks('partial')).toEqual(['findings']);
+    expect(enabledTasks('partial')).toEqual(['findings', 'understanding', 'idea']);
     expect(enabledTasks('full')).toEqual(allTasks.map(t => t.id));
   });
 
@@ -55,7 +55,7 @@ describe('AI modes (D32)', () => {
   });
 
   test('GET /api/ai/mode: the mode and the tasks that can call the model (none without a model)', async () => {
-    for (const [mode, provider, tasks] of [['full', fakeProvider({}), allTasks.map(t => t.id)], ['partial', fakeProvider({}), ['findings']], ['rules', fakeProvider({}), []], ['full', undefined, []]] as const) {
+    for (const [mode, provider, tasks] of [['full', fakeProvider({}), allTasks.map(t => t.id)], ['partial', fakeProvider({}), ['findings', 'understanding', 'idea']], ['rules', fakeProvider({}), []], ['full', undefined, []]] as const) {
       const app = buildServer({ db: ctx.db, env: { ...testEnv(), AI_MODE: mode, AI_ANON_ENABLED: '1' }, readSite: async () => fakeSite(), aiProvider: provider });
       await app.ready();
       try {

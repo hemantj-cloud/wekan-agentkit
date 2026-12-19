@@ -28,7 +28,7 @@ describe('projects (M33)', () => {
     const one = await a('GET', '/api/projects/' + ps[0].id);
     expect(one.status).toBe(200);
     expect(one.body.client.name).toBe('Corner Salon');
-    expect(one.body.next.phase).toMatch(/discover|sell|deliver|live/);
+    expect(one.body.next.phase).toMatch(/idea|discover|sell|deliver|live/);
   });
 
   test('a solution stored before projects gets one on read, and keeps it once written', async () => {
@@ -82,7 +82,7 @@ describe('projects (M33)', () => {
   test('a new project for another template; the same template reopens its project', async () => {
     const made = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'approved-actions' });
     expect(made.status).toBe(200);
-    expect(made.body.redirect).toBe('/projects/' + made.body.projectId + '/discover/questions');
+    expect(made.body.redirect).toBe('/projects/' + made.body.projectId + '/idea/idea');
     expect(projectsOf(made.body)).toHaveLength(2);
     const again = await a('POST', '/api/projects', { clientId: A.clientId, templateId: 'approved-actions' });
     expect(again.body.projectId).toBe(made.body.projectId);
