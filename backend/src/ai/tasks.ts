@@ -2,6 +2,7 @@ import { websitePassages } from '../services/passages';
 import { z } from 'zod';
 import { findingClaimProblem, introProblem, proseProblem, wordingProblem } from './guardrails';
 import { systemPrompt as sys, unknownAdvice } from './voice';
+import { ideaTask, understandingTask } from './landing';
 import {
   capabilitiesFor, discover, evidenceFor, evidenceOverlaps, readText, templateById, type Area, type ClientFacts, type Match, type SiteFinding, type SiteRead, type Template,
 } from '@agentkit/domain';
@@ -350,5 +351,5 @@ export const adviceTask: Task<AdviceInput, string> = {
   fallback: () => '',
 };
 
-export const allTasks = [chatIntentTask, adviceTask, findingsTask, summaryTask, rankingTask, requirementsTask, configurationTask, scopeWordingTask, revisionTask, introTask];
+export const allTasks = [chatIntentTask, adviceTask, findingsTask, summaryTask, rankingTask, requirementsTask, configurationTask, scopeWordingTask, revisionTask, introTask, understandingTask, ideaTask];
 export const templateOf = (id: string) => templateById(id);

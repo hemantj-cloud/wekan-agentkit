@@ -452,7 +452,7 @@ test('saving gives every kept opportunity its own project: one solution per proj
   const s = k.emptyWorkspace();
   const d = { ...k.blankDraft(), client: { ...k.blankClient(), name: 'Maple', website: 'mapleandmain.example' }, templateId: 'database-connector', selected: ['database-connector', 'approved-actions', 'operations-desk'], playground: { 'database-connector': { key: 'k', data: {} } } };
   const dest = k.saveDraft(s, d);
-  assert.match(dest, /^projects\/.+\/discover\/client\?welcome$/, 'a saved draft opens on the client details it already knows');
+  assert.match(dest, /^projects\/.+\/idea\/idea\?welcome$/, 'a saved draft opens on the idea that was just kept');
   assert.equal(s.projects.length, 3, 'three solutions, three projects for one client');
   assert.ok(s.projects.every(p => p.componentIds.length === 1 && p.clientId === s.clients[0].id));
   const first = s.projects.find(p => dest.includes(p.id));
@@ -469,23 +469,23 @@ test('a project resumes at its next action, and a scope change after the agreeme
   const c = k.upsertClient(s, { ...k.blankClient(), name: 'Lakeshore Medical Supply', website: 'lakeshore.example' });
   const p = k.createProject(s, c.id, ['database-connector']);
   const at = () => [k.projectNext(s, p).phase, k.projectNext(s, p).step];
-  assert.deepEqual(at(), ['discover', 'client']);
-  p.clientConfirmed = 'now';
-  assert.equal(at()[0], 'discover');
-  assert.ok(['questions', 'understanding'].includes(at()[1]), 'questions come before the understanding, and only while some are open');
-  p.problemConfirmed = 'now';
-  assert.deepEqual(at(), ['discover', 'solutions']);
-  p.solutionsConfirmed = 'now';
-  assert.deepEqual(at(), ['discover', 'scope'], 'scoping stays inside Discover');
+  assert.deepEqual([p.phase, p.step], ['idea', 'idea'], 'a new project starts on its idea');
+  assert.deepEqual(at(), ['idea', 'idea']);
+  assert.equal(k.projectNext(s, p).label, 'Finalize the idea');
+  k.finalizeIdea(p);
+  assert.ok(p.starting.confirmed && p.solutionsConfirmed, 'finalizing is the agency’s decision, recorded once');
+  assert.deepEqual(at(), ['discover', 'scope'], 'Idea → Scope when the idea is finalized');
   p.designed = { at: 'now', scope: k.scopeFingerprint(s, p) };
-  assert.deepEqual(at(), ['sell', 'economics']);
+  assert.deepEqual(at(), ['sell', 'economics'], 'Scope → Price when the scope is set');
   k.generateProposal(s, p);
-  assert.deepEqual(at(), ['sell', 'proposal']);
+  assert.deepEqual(at(), ['sell', 'proposal'], 'Price → Pitch when the price is set');
+  assert.equal(k.projectNext(s, p).label, 'Pitch it to Lakeshore Medical Supply');
   k.shareProposal(p);
-  assert.deepEqual(at(), ['sell', 'approval']);
-  assert.equal(k.projectNext(s, p).label, 'Waiting for Lakeshore Medical Supply’s decision');
+  assert.deepEqual(at(), ['sell', 'proposal']);
+  assert.equal(k.projectNext(s, p).label, 'Waiting on Lakeshore Medical Supply');
+  assert.equal(k.projectNext(s, p).waiting, true);
   k.recordDecision(s, p, 'approved', { evidence: 'Email' });
-  assert.deepEqual(at(), ['deliver', 'setup'], 'delivery starts with setup and access');
+  assert.deepEqual(at(), ['deliver', 'build'], 'Pitch → Build when they’re in; Build is one page');
   assert.equal(p.agreement.proposal, 1);
   assert.equal(k.agreementStale(s, p), false);
   const w = s.work[0];
@@ -710,7 +710,7 @@ test('a saved draft carries its configuration and refined problem into the works
   const d = { ...k.blankDraft(), client: c, templateId: 'quote-desk', caps: { 'quote-desk': k.defaultCapabilities(tpl).filter(x => x !== 'attach') }, problems: { 'quote-desk': 'Quotes take days.' } };
   const dest = k.saveDraft(s, d);
   const w = s.work[0];
-  assert.match(dest, /^projects\/.+\/discover/);
+  assert.match(dest, /^projects\/.+\/idea\/idea/);
   assert.ok(!w.config.capabilities.includes('attach'));
   assert.equal(w.problem, 'Quotes take days.');
   assert.equal(s.projects[0].problem, 'Quotes take days.');
@@ -844,30 +844,33 @@ test('rule values read naturally, and the brief and estimate are built from the 
   assert.ok(pdf.size > 500);
 });
 
-test('a project runs through four stages, Discover → Sell → Deliver → Live, and old links map forward', () => {
-  assert.deepEqual(k.phases, ['discover', 'sell', 'deliver', 'live']);
-  for (const ph of k.phases) assert.ok(k.phaseOutcome[ph] && k.phaseSteps[ph].length, ph + ' has an outcome and steps');
-  assert.deepEqual(k.phaseSteps.discover.map(x => x.id), ['client', 'questions', 'understanding', 'solutions', 'scope']);
-  assert.deepEqual(k.phaseSteps.sell.map(x => x.id), ['economics', 'proposal', 'approval']);
-  assert.deepEqual(k.phaseSteps.deliver.map(x => x.id), ['setup', 'build', 'test', 'review', 'deploy', 'verify']);
-  assert.deepEqual(k.phaseSteps.live.map(x => x.id), ['overview', 'analytics', 'versions', 'monitoring', 'configuration', 'access', 'usage', 'history']);
-  assert.deepEqual(k.legacyPhase('design', 'preview'), { phase: 'discover', step: 'solutions' });
+test('a project runs through six stages, Idea → Scope → Price → Pitch → Build → Run, and old links map forward', () => {
+  assert.deepEqual(k.navStages.map(x => x.label), ['Idea', 'Scope', 'Price', 'Pitch', 'Build', 'Run']);
+  assert.deepEqual(k.navStages.map(x => x.phase + '/' + x.steps.join(',')), ['idea/idea', 'discover/scope', 'sell/economics', 'sell/proposal', 'deliver/build', 'live/overview,activity,versions,settings']);
+  for (const x of k.navStages) for (const st of x.steps) assert.equal(k.stageOfRoute(x.phase, st), x.id, x.phase + '/' + st + ' belongs to ' + x.id);
+  assert.deepEqual(k.phases, ['idea', 'discover', 'sell', 'deliver', 'live']);
+  assert.deepEqual(k.legacyPhase('idea', 'discovery'), { phase: 'idea', step: 'idea', open: 'found' }, 'Discovery opens as a panel on the idea');
+  assert.deepEqual(k.legacyPhase('idea', 'prototype'), { phase: 'idea', step: 'idea', open: 'try' }, 'the prototype opens as the Try dialog');
+  assert.deepEqual(k.legacyPhase('idea', 'why'), { phase: 'idea', step: 'idea', hash: 'how-it-works' });
+  assert.equal(k.legacyPhase('idea', 'idea'), undefined);
+  for (const old of ['client', 'questions', 'understanding', 'solutions', 'context', 'problem']) assert.deepEqual(k.legacyPhase('discover', old), { phase: 'idea', step: 'idea' }, 'v34 Discovery ' + old);
+  assert.deepEqual(k.legacyPhase('design', 'preview'), { phase: 'idea', step: 'idea' });
   assert.deepEqual(k.legacyPhase('design', 'integrations'), { phase: 'discover', step: 'scope' });
-  assert.deepEqual(k.legacyPhase('discover', 'context'), { phase: 'discover', step: 'client' });
-  assert.deepEqual(k.legacyPhase('discover', 'problem'), { phase: 'discover', step: 'understanding' });
-  for (const old of ['build', 'test', 'review', 'deploy', 'verify']) assert.deepEqual(k.legacyPhase(old, ''), { phase: 'deliver', step: old }, 'the eight-phase ' + old);
-  assert.deepEqual(k.legacyPhase('deliver', 'preview'), { phase: 'deliver', step: 'review' });
+  for (const old of ['build', 'test', 'review', 'deploy', 'verify']) assert.deepEqual(k.legacyPhase(old, ''), { phase: 'deliver', step: 'build' }, 'the eight-phase ' + old);
+  for (const old of ['setup', 'test', 'review', 'deploy', 'verify', 'preview']) assert.deepEqual(k.legacyPhase('deliver', old), { phase: 'deliver', step: 'build' }, 'deliver/' + old);
   assert.deepEqual(k.legacyPhase('deliver', 'earnings'), { phase: 'sell', step: 'economics' });
   assert.deepEqual(k.legacyPhase('deliver', 'maintain'), { phase: 'live', step: 'overview' });
-  assert.deepEqual(k.legacyPhase('manage', 'logs'), { phase: 'live', step: 'monitoring' });
-  assert.deepEqual(k.legacyPhase('manage', 'billing'), { phase: 'live', step: 'usage' });
-  assert.deepEqual(k.legacyPhase('manage'), { phase: 'live', step: 'overview' });
+  assert.deepEqual(k.legacyPhase('sell', 'approval'), { phase: 'sell', step: 'proposal' });
+  assert.deepEqual(k.legacyPhase('sell', 'revision'), { phase: 'sell', step: 'proposal', open: 'changed' });
   assert.deepEqual(k.legacyPhase('sell', 'agree'), { phase: 'sell', step: 'proposal' });
   assert.deepEqual(k.legacyPhase('sell', 'kit'), { phase: 'sell', step: 'proposal' });
+  for (const [old, now] of [['analytics', 'activity'], ['monitoring', 'activity'], ['configuration', 'settings'], ['access', 'settings'], ['usage', 'versions'], ['history', 'versions']]) assert.deepEqual(k.legacyPhase('live', old), { phase: 'live', step: now }, 'live/' + old);
+  assert.deepEqual(k.legacyPhase('manage', 'logs'), { phase: 'live', step: 'activity' });
+  assert.deepEqual(k.legacyPhase('manage', 'billing'), { phase: 'live', step: 'versions' });
+  assert.deepEqual(k.legacyPhase('manage'), { phase: 'live', step: 'overview' });
   assert.equal(k.legacyPhase('sell', 'economics'), undefined, 'current locations are left alone');
-  assert.deepEqual(k.stageAt('preview'), { phase: 'deliver', step: 'review' });
-  assert.equal(k.stepStage('review'), 'preview');
-  assert.ok(k.perComponent.includes('setup') && !k.perComponent.includes('economics'), 'pricing is per project, setup per solution');
+  assert.deepEqual(k.stageAt('preview'), { phase: 'deliver', step: 'build' });
+  assert.ok(k.perComponent.includes('build') && !k.perComponent.includes('economics'), 'pricing is per project, the build per solution');
   const s = k.emptyWorkspace();
   const c = k.upsertClient(s, { ...k.blankClient(), name: 'Lakeshore Medical Supply', website: 'lakeshore.example' });
   const p = k.createProject(s, c.id, ['database-connector']);
@@ -879,7 +882,7 @@ test('a project runs through four stages, Discover → Sell → Deliver → Live
   k.normalizeWorkspace(s);
   assert.deepEqual([p.phase, p.step], ['discover', 'scope'], 'a stored Design phase opens in Discover');
   assert.deepEqual([q.phase, q.step], ['live', 'versions']);
-  assert.deepEqual([r.phase, r.step], ['discover', 'client'], 'an unknown phase starts at the beginning');
+  assert.deepEqual([r.phase, r.step], ['idea', 'idea'], 'an unknown phase starts at the idea');
 });
 
 test('discovery questions are generated from what is unknown and stop when no answer would change anything', () => {
@@ -949,7 +952,7 @@ test('only an approval of the latest shared version records the agreement; a lat
   k.shareProposal(p);
   k.recordDecision(s, p, 'changes', { note: 'Lower setup' });
   assert.equal(p.agreement, undefined);
-  assert.equal(k.projectNext(s, p).label, 'Revise the proposal');
+  assert.equal(k.projectNext(s, p).label, 'Waiting on ' + s.clients[0].name, 'requested changes record nothing in the next action');
   k.recordDecision(s, p, 'approved', { evidence: 'Email, 3 Dec' });
   assert.ok(k.approved(s, p));
   assert.equal(k.latestProposal(p).decision.evidence, 'Email, 3 Dec');
@@ -1049,7 +1052,7 @@ test('a rejected proposal put on hold or closed keeps the project, its solutions
   assert.ok(!j.archived, 'on hold stays among active projects');
   assert.equal(j.agreement, undefined);
   assert.equal(k.approved(s, j), false, 'a rejected proposal never opens delivery');
-  assert.deepEqual([k.projectNext(s, j).phase, k.projectNext(s, j).step], ['sell', 'approval']);
+  assert.deepEqual([k.projectNext(s, j).phase, k.projectNext(s, j).step], ['sell', 'proposal']);
   // Closed: declined and archived; nothing is deleted
   j.archived = new Date().toISOString();
   assert.equal(s.projects.length, count);
@@ -1070,7 +1073,7 @@ test('requested changes record the note and never progress to delivery; the revi
   k.recordDecision(s, p, 'changes', { note: 'Spanish replies before go-live' });
   assert.equal(p.agreement, undefined);
   assert.equal(k.approved(s, p), false);
-  assert.deepEqual([k.projectNext(s, p).phase, k.projectNext(s, p).step], ['sell', 'approval']);
+  assert.deepEqual([k.projectNext(s, p).phase, k.projectNext(s, p).step], ['sell', 'proposal']);
   assert.equal(k.phaseDone(s, p).sell, false);
   works[0].estimate = { ...works[0].estimate, setupPrice: k.projectTotals(s, p).setup - 250 };
   const v2 = k.generateProposal(s, p);

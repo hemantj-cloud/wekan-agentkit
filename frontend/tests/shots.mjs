@@ -61,49 +61,40 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
     if (AXE) await scan(page, label, route);
   }
   await context.close();
-  // The signed-out onboarding steps (v34), walked with a fresh draft: client → failed read → understanding → editor → opportunities
-  // → Experience → Why → reveal → sign-in dialog; .
+  // The signed-out onboarding, walked with a fresh draft: Website → failed read → What we understand (a note added, the
+  // composer) → the idea page (walkthrough playing, scrolled with the floating bar) → the sign-up dialog.
   if (all && AXE) {
     const anon = await browser.newContext({ viewport });
     const p = await anon.newPage();
     await p.goto(BASE + '/');
     await scan(p, label, '/ (signed out)');
     await p.getByLabel(/Enter your client’s website/).fill('axe-check.invalid');
-    await p.getByRole('button', { name: /Find opportunities/ }).click();
+    await p.getByRole('button', { name: /See what we find/ }).click();
     await p.getByRole('heading', { name: /We couldn’t read/ }).waitFor({ timeout: 30_000 });
     await scan(p, label, '/start/reading (failed read)');
     await p.getByRole('button', { name: /^Continue/ }).click();
     await p.waitForURL(/extra/);
     await p.waitForTimeout(1500);
     await scan(p, label, '/start/extra');
-    await p.getByRole('button', { name: /Edit or add information/ }).click();
+    await p.getByRole('textbox', { name: 'Know something the website doesn’t say?' }).fill('Customers ask for quotes by email every day.');
+    await p.getByRole('button', { name: 'Add', exact: true }).click();
     await p.waitForTimeout(500);
-    await scan(p, label, '/start/extra (editor)');
-    await p.keyboard.press('Escape');
-    await p.locator('.st-know-foot button.btn-primary').click();
+    await scan(p, label, '/start/extra (added)');
+    await p.waitForFunction(() => !document.querySelector('.lp-know-foot button.btn-primary')?.disabled, null, { timeout: 30_000 }).catch(() => {});
+    await p.locator('.lp-know-foot button.btn-primary').click();
     await p.waitForURL(/opportunities/);
     await p.waitForTimeout(1500);
     await scan(p, label, '/start/opportunities');
-    await p.getByRole('button', { name: /Experience the product/ }).click();
-    await p.waitForTimeout(1200);
-    await scan(p, label, '/start/opportunities (Experience)');
-    await p.getByRole('button', { name: /Let’s begin/ }).click().catch(() => {});
-    await p.waitForTimeout(1200);
-    await scan(p, label, '/start/opportunities (Experience, product)');
-    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: /^Play the walkthrough/ }).click();
+    await p.waitForTimeout(1500);
+    await scan(p, label, '/start/opportunities (walkthrough playing)');
+    await p.locator('#lp-limits').scrollIntoViewIfNeeded();
     await p.waitForTimeout(600);
-    await p.getByRole('button', { name: /Why this solution\?/ }).click();
-    await p.waitForTimeout(1200);
-    await scan(p, label, '/start/opportunities (Why)');
-    await p.keyboard.press('Escape');
-    await p.waitForTimeout(600);
-    await p.locator('.st-continue button').click();
-    await p.waitForURL(/save/);
-    await p.waitForTimeout(1800);
-    await scan(p, label, '/start/save');
-    await p.getByRole('button', { name: /Continue with this opportunity/ }).click();
-    await p.waitForTimeout(600);
-    await scan(p, label, '/start/save (sign-in)');
+    await scan(p, label, '/start/opportunities (floating bar)');
+    await p.locator('.lp-float .btn-primary').click();
+    await p.getByRole('dialog').waitFor();
+    await p.waitForTimeout(400);
+    await scan(p, label, '/start/opportunities (sign-up)');
     await anon.close();
   }
 }

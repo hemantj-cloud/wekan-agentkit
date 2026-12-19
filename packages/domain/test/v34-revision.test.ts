@@ -93,7 +93,7 @@ test('confirming applies the changes at once, then the agency reviews solution â
   assert.notEqual(np.designed.scope, k.scopeFingerprint(next, np), 'the scope confirmation needs review');
   assert.deepEqual(np.revisionReview.steps, ['solutions', 'scope', 'economics', 'proposal']);
   assert.equal(np.revision, undefined); assert.equal(np.revisions.length, 1);
-  assert.equal(k.projectNext(next, np).label, 'Review the revised solution');
+  assert.equal(k.projectNext(next, np).label, 'Set the changed scope');
   assert.equal(k.reviewBlocks(next, np, 'economics'), 'solutions', 'economics waits for the solution and scope');
   assert.equal(k.reviewBlocks(next, np, 'scope'), 'solutions', 'the scope waits for the solution');
   // Confirming the scope before the solution doesn't count: steps complete in order.

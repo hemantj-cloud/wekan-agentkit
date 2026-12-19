@@ -318,7 +318,7 @@ function Solutions({ state, p, client, works, edit, editP, go, link, changeScope
         const pr = s.projects?.find(y => y.id === p.id);
         const existed = new Set((s.projects ?? []).map(y => y.id));
         const np = createProject(s, client.id, [t.id], 'workspace', id => ({ caps: caps[id] }));
-        if (!existed.has(np.id)) { np.clientConfirmed = pr?.clientConfirmed; np.problemConfirmed = pr?.problemConfirmed; np.problem = pr?.problem; np.solutionsConfirmed = now(); np.step = 'scope'; if (saved) np.playground = { [t.id]: saved }; }
+        if (!existed.has(np.id)) { np.clientConfirmed = pr?.clientConfirmed; np.problemConfirmed = pr?.problemConfirmed; np.problem = pr?.problem; np.solutionsConfirmed = now(); np.phase = 'discover'; np.step = 'scope'; if (saved) np.playground = { [t.id]: saved }; }
         target = np.id;
       });
       if (target) { navigate(link('projects/' + target + '/discover/scope')); window.scrollTo({ top: 0 }); }

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CircleAlert, Clock, PauseCircle } from 'lucide-react';
 import { useWorkspace } from '../../app/WorkspaceContext';
-import { PhaseDots, ProjectRowItem, projectHref, projectRows } from './Projects';
+import { PhaseDots, ProjectRowItem, projectRows } from './Projects';
 
 /**
  * v34 Home: projects in the order they need attention. Shared proposals waiting for the client's decision show under
@@ -26,9 +26,9 @@ export function Home() {
   const list = (xs: typeof rows) => <ul className="rows">{xs.map(x => <ProjectRowItem key={x.p.id} x={x}/>)}</ul>;
   return <section className="page home">
     <div className="page-head"><div><h1>{top ? 'What’s next' : waiting.length ? 'Waiting on clients' : running.length ? 'Everything is running' : 'Nothing needs you right now'}</h1></div></div>
-    {top && <Link className="next-card" to={projectHref(top)}>
+    {top && <Link className="next-card" to={'/projects/' + top.p.id + '/' + top.n.phase + '/' + top.n.step}>
       <span className="swatch" style={{ background: top.hue }} aria-hidden="true"/>
-      <span className="grow"><small>{top.client} · {top.p.name || 'New project'}</small><strong>{top.n.label}</strong><PhaseDots phase={top.n.phase}/></span>
+      <span className="grow"><small>{top.client} · {top.p.name || 'New project'}</small><strong>{top.n.label}</strong><PhaseDots stage={top.stage}/></span>
       <span className="btn-primary">Continue <ArrowRight size={16}/></span></Link>}
     {alerts.filter(x => x !== top).length > 0 && <><h2 className="section-title"><CircleAlert size={15} aria-hidden="true"/> Needs attention</h2>{list(alerts.filter(x => x !== top))}</>}
     {waiting.length > 0 && <><h2 className="section-title"><Clock size={15} aria-hidden="true"/> Waiting on clients</h2>{list(waiting)}</>}

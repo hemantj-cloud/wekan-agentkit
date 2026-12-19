@@ -118,7 +118,7 @@ describe('clients', () => {
     expect((await b('GET', '/api/clients/intake')).body.draft.client.name).toBe('');
     const saved = await a('POST', '/api/clients/intake/save');
     expect(saved.status).toBe(200);
-    expect(saved.body.redirect).toBe('/projects/' + saved.body.projectId + '/discover/client?welcome');
+    expect(saved.body.redirect).toBe('/projects/' + saved.body.projectId + '/idea/idea?welcome');
     expect(saved.body.workspace.projects.find((p: { id: string }) => p.id === saved.body.projectId).origin).toBe('workspace');
     expect(saved.body.workspace.clients.some((c: { name: string }) => c.name === 'River Spa')).toBe(true);
     expect((await a('GET', '/api/clients/intake')).body.draft.client.name).toBe('');

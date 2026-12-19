@@ -73,51 +73,39 @@ const viewport = { width: 1440, height: 900 };
   await page.keyboard.press('Enter');
   await page.waitForURL(/extra/);
   await settle(page);
-  // The editor: open with Enter, Escape closes it and returns focus.
-  const edit = await tabTo(page, byName(/Edit or add information/), 40, 'understanding');
-  check(Boolean(edit), 'understanding: “Edit or add information” reachable');
-  if (edit) {
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(400);
-    check(await page.evaluate(() => Boolean(document.activeElement?.closest('dialog[open]'))), 'editor takes focus');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    check(await page.evaluate(() => !document.querySelector('dialog[open]')), 'Escape closes the editor');
+  // The composer: type a note and add it with Ctrl+Enter, without the mouse.
+  const box = await tabTo(page, f => f.tag === 'textarea' && /website doesn’t say/.test(f.name), 40, 'understanding');
+  check(Boolean(box), 'What we understand: the composer is reachable');
+  if (box) {
+    await page.keyboard.type('Customers ask for quotes by email every day.');
+    await page.keyboard.press('Control+Enter');
+    check(await page.locator('.cmp-flash').filter({ hasText: /^Added\./ }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'What we understand: Ctrl+Enter adds the note');
   }
+  await page.waitForFunction(() => !document.querySelector('.lp-know-foot button.btn-primary')?.disabled, null, { timeout: 30_000 }).catch(() => {});
   const see = await tabTo(page, primary, 40, 'understanding');
   check(Boolean(see), 'understanding: primary action reachable');
   await page.keyboard.press('Enter');
   await page.waitForURL(/opportunities/);
   await settle(page);
-  // The picker is a radio group (arrow keys); Experience opens and Escape closes it.
-  const exp = await tabTo(page, byName(/Experience the product/), 60, 'opportunities');
-  check(Boolean(exp), 'opportunities: “Experience the product” reachable');
-  if (exp) {
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(800);
-    const begin = await tabTo(page, byName(/Let’s begin/), 20, 'experience');
-    check(Boolean(begin), 'Experience: “Let’s begin” reachable');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(500);
-  }
-  const cont = await tabTo(page, byName(/^Continue/), 80, 'opportunities');
-  check(Boolean(cont), 'opportunities: Continue reachable');
+  // The walkthrough plays from the keyboard; Continue opens the sign-up dialog, which keeps focus and gives it back on Escape.
+  const play = await tabTo(page, byName(/^Play the walkthrough/), 40, 'idea');
+  check(Boolean(play), 'idea: the walkthrough plays from the keyboard');
+  if (play) await page.keyboard.press('Enter');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('.lp-hero h1').focus();
+  const cont = await tabTo(page, byName(/^Continue with this idea/), 40, 'idea');
+  check(Boolean(cont), 'idea: Continue reachable');
   await page.keyboard.press('Enter');
-  await page.waitForURL(/\/start\/save/, { timeout: 10_000 }).catch(() => {});
-  await settle(page);
-  check(/\/start\/save/.test(page.url()), 'onboarding reaches the reveal by keyboard');
-  const go = await tabTo(page, byName(/Continue with this opportunity/), 80, 'save');
-  check(Boolean(go), 'reveal: “Continue with this opportunity” reachable');
-  if (go) {
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(600);
-    const inDialog = await page.evaluate(() => Boolean(document.activeElement?.closest('dialog[open]')));
-    check(inDialog, 'sign-in dialog takes focus');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    check(await page.evaluate(() => !document.querySelector('dialog[open]')), 'Escape closes the dialog');
-  }
-  await page.screenshot({ path: `${OUT}/onboarding-save.png` });
+  await page.getByRole('dialog').waitFor({ timeout: 5000 }).catch(() => {});
+  check(Boolean(await tabTo(page, byName(/Continue with Google/), 10, 'sign-up')), 'sign-up: “Continue with Google” reachable');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  check(await page.evaluate(() => Boolean(document.activeElement?.closest('dialog'))), 'sign-up: Tab stays in the dialog');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check(/^Continue with this idea/.test((await focused(page))?.name ?? ''), 'sign-up: Escape closes it and focus returns to Continue');
+  const unlock = await tabTo(page, byName(/^Unlock for more details/), 80, 'idea');
+  check(Boolean(unlock), 'idea: “Unlock for more details” reachable');
+  await page.screenshot({ path: `${OUT}/onboarding-idea.png` });
   await context.close();
 }
 

@@ -9,7 +9,7 @@ button, input, textarea, select { font-family: inherit; }
 .account-chip { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .account-chip img { width: 24px; height: 24px; border-radius: 50%; }
 .sync-bar { position: fixed; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 12px; z-index: 30; }
-@media (max-width: 640px) { .sync-bar { left: 12px; bottom: 84px; } }
+@media (max-width: 640px) { .sync-bar { position: static; padding: 4px 16px 16px; } }
 /* Sidebar sign-out (agentkit addition: real sessions need a way out from every workspace page). */
 .sidebar-signout { display: inline-flex; align-items: center; gap: 6px; margin: 20px 10px 0; color: var(--muted, #6b6a66); white-space: nowrap; }
 @media (max-width: 880px) { .sidebar-signout { margin: 0 0 0 auto; } }
@@ -57,7 +57,7 @@ button, input, textarea, select { font-family: inherit; }
 .big-note textarea:focus-visible { border-color: var(--cta); box-shadow: 0 0 0 4px var(--cta-ring); outline: none; }
 
 /* v34 dims completed project steps to 62% opacity, which fails WCAG 1.4.3 on the muted text; the check mark already says done (M36). */
-.phase-nav ul li.done a { opacity: 1; }
+
 /* M39 icon rail: sign-out sits under the rail toggle as an icon with a tooltip. */
 @media (min-width: 881px) {
   .shell.rail .sidebar-signout { width: 44px; height: 40px; justify-content: center; margin: 8px 0 0; padding: 0; gap: 0; position: relative; }
@@ -81,8 +81,6 @@ button, input, textarea, select { font-family: inherit; }
 .ai-sugg .fine { margin: 0; }
 .ai-ordered { gap: 5px; color: var(--mark-ink); }
 /* Onboarding (D32): the order stamp sits centred over the picker; suggestions follow the two actions. */
-.onboarding .st-opp-ai { display: flex; justify-content: center; margin: 0 0 var(--s-3); }
-.st-product-copy .ai-sugg { margin: var(--s-5) 0 0; text-align: left; }
 
 /* Staff desks (Phase 2b, M45): the approver on approval cards, records, bar charts and the host's context line. Tokens only. */
 .w-approver, .app-modal-approver { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0; color: var(--mark-ink); font-size: var(--fs-caption); }

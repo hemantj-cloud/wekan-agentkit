@@ -2,48 +2,40 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Archive, ArrowLeft, ArrowRight, Check, Plus, Search } from 'lucide-react';
 import {
-  components, decisionOf, findClient, hostOf, inferName, latestProposal, phaseLabel, phases, projectNext, runningInProduction, templateById,
-  type Phase, type Workspace,
+  components, findClient, hostOf, inferName, navStages, projectNext, resumeRoute, runningInProduction, stageIds, stageName, stageOfRoute, templateById,
+  type StageId, type Workspace,
 } from '@agentkit/domain';
 import { useWorkspace } from '../../app/WorkspaceContext';
 import { ApiError } from '../../api/client';
 import { createProject } from '../../api/projects';
-
-const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-const phaseRank: Record<Phase, number> = { live: 0, deliver: 1, sell: 2, discover: 3 };
 
 /** Projects in the order they need attention: problems first, then the closest to going live. Running ones last (v34 `projectRows`). */
 export function projectRows(state: Workspace, archived = false) {
   return (state.projects ?? []).filter(p => Boolean(p.archived) === archived).map(p => {
     const works = components(state, p);
     const n = projectNext(state, p);
+    const stage = stageOfRoute(n.phase, n.step);
     const running = works.length > 0 && works.every(runningInProduction) && n.phase === 'live' && n.label === 'Running smoothly';
-    const x = latestProposal(p);
-    const requested = works.flatMap(w => Object.entries(w.config.connections).filter(([, v]) => v === 'requested').map(([k]) => templateById(w.templateId)?.integrations.find(i => i.id === k)?.name ?? k));
-    const d = decisionOf(x);
-    const hold = !p.archived && n.phase === 'sell' && n.step === 'approval' && d === 'declined';
-    const waiting = hold && x ? `On hold · proposal v${x.version} declined`
-      : n.phase === 'sell' && n.step === 'approval' && x?.sharedAt && (d === 'awaiting' || d === 'postponed')
-      ? `Proposal v${x.version} · ${d === 'postponed' ? 'postponed' : 'shared ' + fmt(x.sharedAt)}${x.decision?.followUp ? ' · follow up ' + fmt(x.decision.followUp) : ''}`
-      : n.phase === 'deliver' && requested.length ? 'Access requested: ' + requested.join(', ') : undefined;
+    const waiting = n.waiting ? n.label : undefined;
     const alert = n.phase === 'live' && !running;
-    const blocked = !hold && /^Fix|declined/i.test(n.label);
+    const blocked = /^Fix/i.test(n.label);
     const client = state.clients.find(c => c.id === p.clientId)?.name ?? 'Client';
-    return { p, n, running, waiting, hold, alert, blocked, rank: running ? 9 : phaseRank[n.phase], client, hue: works[0] ? templateById(works[0].templateId)!.hue : 'var(--line)' };
+    return { p, n, stage, running, waiting, hold: false, alert, blocked, rank: running ? 9 : navStages.length - stageIds.indexOf(stage), client, hue: works[0] ? templateById(works[0].templateId)!.hue : 'var(--line)' };
   }).sort((x, y) => x.rank - y.rank || y.p.updatedAt.localeCompare(x.p.updatedAt));
 }
 export type ProjectRow = ReturnType<typeof projectRows>[number];
-export const projectHref = (x: ProjectRow) => '/projects/' + x.p.id + '/' + x.n.phase + '/' + x.n.step;
+/** A project opens where the agency left it. */
+export const projectHref = (x: ProjectRow) => '/projects/' + x.p.id + '/' + resumeRoute(x.p);
 
-export function PhaseDots({ phase, live }: { phase: Phase; live?: boolean }) {
-  const at = phases.indexOf(phase);
-  return <span className={'p7' + (live ? ' live' : '')} role="img" aria-label={live ? 'Live' : phaseLabel[phase] + ', stage ' + (at + 1) + ' of ' + phases.length}>
-    {phases.map((x, i) => <i key={x} className={i < at || live ? 'done' : i === at ? 'now' : ''}/>)}</span>;
+export function PhaseDots({ stage, live }: { stage: StageId; live?: boolean }) {
+  const at = stageIds.indexOf(stage);
+  return <span className={'p7' + (live ? ' live' : '')} role="img" aria-label={live ? 'Live' : stageName[stage] + ', stage ' + (at + 1) + ' of ' + stageIds.length}>
+    {stageIds.map((x, i) => <i key={x} className={i < at || live ? 'done' : i === at ? 'now' : ''}/>)}</span>;
 }
 
 export const ProjectRowItem = ({ x }: { x: ProjectRow }) => <li>
   <Link to={projectHref(x)}><span className="swatch" style={{ background: x.hue }} aria-hidden="true"/><span className="grow"><strong>{x.p.name || 'New project'}</strong><small>{x.client}</small></span>
-    <PhaseDots phase={x.n.phase} live={x.running}/><span className="muted">{x.running ? 'Running' : x.waiting ?? phaseLabel[x.n.phase] + ' · ' + x.n.label}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>;
+    <PhaseDots stage={x.stage} live={x.running}/><span className="muted">{x.running ? 'Running' : x.waiting ?? stageName[x.stage] + ' · ' + x.n.label}</span><ArrowRight size={16} aria-hidden="true"/></Link></li>;
 
 /* ---------------- /projects ---------------- */
 
@@ -55,9 +47,9 @@ export function Projects() {
   const rows = projectRows(state, archived);
   const [q, setQ] = useState('');
   const wanted = query.get('stage');
-  const filter = (phases as string[]).includes(wanted ?? '') ? wanted as Phase : undefined;
+  const filter = (stageIds as string[]).includes(wanted ?? '') ? wanted as StageId : undefined;
   const term = q.trim().toLowerCase();
-  const shown = rows.filter(x => (!filter || x.n.phase === filter) && (!term || (x.p.name + ' ' + x.client).toLowerCase().includes(term)));
+  const shown = rows.filter(x => (!filter || x.stage === filter) && (!term || (x.p.name + ' ' + x.client).toLowerCase().includes(term)));
   const archivedCount = (state.projects ?? []).filter(p => p.archived).length;
   return <section className="page">
     <div className="page-head"><div><h1>{archived ? 'Archived projects' : 'Projects'}</h1></div><div className="actions"><Link className="btn-ghost" to="/projects/new"><Plus size={16}/> New project</Link></div></div>
@@ -65,10 +57,10 @@ export function Projects() {
       <label className="search"><Search size={15} aria-hidden="true"/><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects or clients" aria-label="Search projects"/></label>
       <nav className="stage-filter" aria-label="Filter by stage">
         <Link to={'/projects' + (archived ? '?archived' : '')} aria-current={!filter ? 'page' : undefined}>All <small>{rows.length}</small></Link>
-        {phases.map(ph => { const n = rows.filter(x => x.n.phase === ph).length; return <Link key={ph} to={'/projects?stage=' + ph + (archived ? '&archived' : '')} aria-current={filter === ph ? 'page' : undefined}>{phaseLabel[ph]} <small>{n}</small></Link>; })}
+        {navStages.map(({ id, label }) => { const n = rows.filter(x => x.stage === id).length; return <Link key={id} to={'/projects?stage=' + id + (archived ? '&archived' : '')} aria-current={filter === id ? 'page' : undefined}>{label} <small>{n}</small></Link>; })}
       </nav></div>}
     {shown.length ? <ul className="rows">{shown.map(x => <ProjectRowItem key={x.p.id} x={x}/>)}</ul>
-      : rows.length ? <p className="muted">{term ? `Nothing matches “${q.trim()}”.` : `No projects in ${phaseLabel[filter!]}.`}</p>
+      : rows.length ? <p className="muted">{term ? `Nothing matches “${q.trim()}”.` : `No projects in ${stageName[filter!]}.`}</p>
       : archived ? <p className="muted">No archived projects.</p>
       : <div className="empty"><p>No projects yet.</p><Link className="btn-primary" to="/projects/new">New project</Link></div>}
     {(archivedCount > 0 || archived) && <p className="fine"><Link className="btn-link sm" to={archived ? '/projects' : '/projects?archived'}>{archived ? <><ArrowLeft size={13}/> Active projects</> : <><Archive size={13}/> Archived ({archivedCount})</>}</Link></p>}

@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { capabilitiesFor, clientFacts, findingsFor, intakeSources, intakeExcerpts, templateById, TemplateIdSchema, type Draft } from '@agentkit/domain';
+import { capabilitiesFor, clientFacts, findingsFor, fromWebsite, ideaCopyFor, intakeSources, intakeExcerpts, pointsFor, templateById, TemplateIdSchema, understoodFindings, findingsKey, type Draft } from '@agentkit/domain';
 import { badRequest } from '../errors';
 import { configurationTask, rankingTask, summaryTask, withCore, type Task } from '../ai/tasks';
+import { ideaTask, understandingTask } from '../ai/landing';
 import type { Ai, AiContext, AiResult } from '../ai/service';
 
 /**
@@ -11,7 +12,7 @@ import type { Ai, AiContext, AiResult } from '../ai/service';
  * included) and the rule checks are the AI service's. Nothing is saved: ordering is display-only and capabilities are
  * suggestions the agency accepts one at a time.
  */
-export const DRAFT_AI_FEATURES = ['summary', 'ranking', 'configuration'] as const;
+export const DRAFT_AI_FEATURES = ['summary', 'ranking', 'configuration', 'understanding', 'idea'] as const;
 const ConfigurationBody = z.object({ templateId: TemplateIdSchema });
 
 export async function draftAi(ai: Ai | undefined, draft: Draft, feature: string, body: unknown, ctx: AiContext) {
@@ -26,6 +27,23 @@ export async function draftAi(ai: Ai | undefined, draft: Draft, feature: string,
     if (!sources.length) return { feature, source: 'fallback', findings: [] };
     const r = await run(summaryTask, { name: client.name, existing: client.findings ?? findingsFor(facts), sources });
     return { feature, source: r.source, reason: r.reason, findings: r.output.length ? r.output : intakeExcerpts(client) };
+  }
+  // What we understand and the idea page are written from the website's findings only; the agency's words stay as written.
+  if (feature === 'understanding') {
+    const findings = understoodFindings(client, draft.contextFindings);
+    const key = findingsKey(findings, client.name);
+    const web = findings.filter(fromWebsite);
+    if (!web.length) return { feature, source: 'fallback', key, points: [] };
+    const r = await run(understandingTask, { name: client.name, findings: web.map(({ title, text, quote, icon, source, by }) => ({ title, text, quote, icon, source, by })) });
+    return { feature, source: r.source, reason: r.reason, key, points: r.output };
+  }
+  if (feature === 'idea') {
+    const { templateId } = ConfigurationBody.parse(body ?? {});
+    const t = templateById(templateId)!;
+    const shown = pointsFor(client, draft.contextFindings);
+    const points = shown.items.filter(p => p.by === 'ai' || p.by === 'rules').map(({ headline, subtext }) => ({ headline, subtext }));
+    const r = await run(ideaTask, { name: client.name, solution: t.name, base: ideaCopyFor(t, client.name), points });
+    return { feature, source: r.source, reason: r.reason, key: shown.key, templateId: t.id, copy: r.output };
   }
   if (feature === 'ranking') {
     const r = await run(rankingTask, { facts });

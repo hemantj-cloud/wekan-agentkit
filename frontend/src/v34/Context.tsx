@@ -4,9 +4,9 @@ import { intakeLimits, clientDocuments, type Client, type ClientFile } from '@ag
 import { api } from '../api/client';
 import { DocumentError, formats, readDocument } from './readDocument';
 
-const sensitive = /\b(?:password|passwd|api[ _-]?key|secret|token|ssn)\s*[:=]\s*\S+|\b(?:sk-[a-z0-9_-]{12,}|bearer\s+\S{8,}|-----BEGIN .*PRIVATE KEY-----)|\b\d{3}-\d{2}-\d{4}\b/i;
-const warning = 'This may contain private information. Remove passwords, keys and personal identifiers before adding it.';
-const total = (c: Client) => clientDocuments(c).reduce((n, f) => n + (f.text?.length ?? 0), 0);
+export const sensitive = /\b(?:password|passwd|api[ _-]?key|secret|token|ssn)\s*[:=]\s*\S+|\b(?:sk-[a-z0-9_-]{12,}|bearer\s+\S{8,}|-----BEGIN .*PRIVATE KEY-----)|\b\d{3}-\d{2}-\d{4}\b/i;
+export const warning = 'This may contain private information. Remove passwords, keys and personal identifiers before adding it.';
+export const total = (c: Client) => clientDocuments(c).reduce((n, f) => n + (f.text?.length ?? 0), 0);
 export const contextKey = (c: Client) => JSON.stringify([c.name, c.site?.at, c.note, clientDocuments(c), c.answers, c.told]);
 
 type Props = {

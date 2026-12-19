@@ -6,7 +6,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { walk } from './onboarding.e2e.mjs';
+import { walk, signUpGate } from './onboarding.e2e.mjs';
 const SIGNIN = process.env.E2E_SIGNIN === '1';
 let signedInSid;
 let savedClient = 'Stripe';
@@ -40,37 +40,32 @@ for (const [label, viewport] of VIEWPORTS) {
   check(/Sell AI solutions to your clients/.test(await page.locator('h1').innerText()), label + ': v34 start screen');
   const shot = name => page.screenshot({ path: `${OUT}/${label}-${name}.png` });
   await shot('01-client');
-  await walk(page, { at: '/start', check, label, site: SITE, tour: true, shot: n => shot('0' + n) });
-  check(!(await overflow(page)), label + ': the reveal has no horizontal overflow');
+  await walk(page, { at: '/start', check, label, site: SITE, shot: n => shot('0' + n) });
+  check(!(await overflow(page)), label + ': the idea page has no horizontal overflow');
+  await signUpGate(page, { check, label, shot: n => shot('07-' + n) });
+  check(!/\b(sign[ -]?(in|up)|register)\b/i.test(await page.locator('main').innerText()), label + ': the idea page never says sign in, sign up or register');
   // Refresh keeps progress (server-side draft). One retry on a network error (seen intermittently from this machine to Vercel).
   await page.reload({ timeout: 45_000 }).catch(e => { if (!/ERR_|Timeout/.test(e.message)) throw e; return page.reload({ timeout: 45_000 }); });
-  await page.waitForURL(/\/start\/save/);
-  check(true, label + ': refresh stays on the reveal');
-  check(await page.getByText('Prepared preview · not run').waitFor({ timeout: 5000 }).then(() => true).catch(() => false), label + ': a preview nobody ran says so');
-  await page.getByRole('button', { name: /Continue with this opportunity/ }).click();
-  await page.waitForTimeout(500);
-  const g = page.getByRole('button', { name: /Continue with Google/ });
-  check(await g.isVisible(), label + ': the reveal asks for Google sign-in');
-  await shot('07-signin');
+  await page.waitForURL(/\/start\/opportunities/);
+  check(await page.locator('.lp-hero h1').waitFor({ timeout: 15_000 }).then(() => true, () => false), label + ': refresh stays on the idea');
+  check(await page.locator('.lp-locked').count() === 1, label + ': signed out, More on this idea is locked');
   if (SIGNIN && label === 'desktop') {
     const sid = (await context.cookies()).find(c => c.name === 'wk_sid')?.value;
     // Start from an empty test user: an earlier E2E_KEEP=1 run leaves its workspace behind, and reusing it breaks the solution steps.
     execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', '--cleanup'], { cwd: '../backend' });
     execFileSync('npx', ['tsx', '--env-file=.env', 'scripts/e2e-signin.ts', sid], { cwd: '../backend' });
-    await page.goto(BASE + '/start/save');
-    // The save dialog may already be open (it resumes after sign-in); open it only if it isn't.
-    const agency = page.getByLabel('Agency name');
-    await agency.waitFor({ timeout: 5000 }).catch(async () => { await page.getByRole('button', { name: /Continue with this opportunity/ }).click(); });
-    await agency.fill('E2E Studio');
-    await page.getByRole('button', { name: /Continue to the project/ }).click();
-    // Path A: the project opens at Discovery with nothing re-asked.
-    const opened = await page.waitForURL(/\/projects\/[^/]+\/discover\/client/, { timeout: 30_000 }).then(() => true).catch(() => false);
-    check(opened, 'save: Path A opens the project at Discovery (' + page.url() + ')');
+    // Back from Google: the same idea, unlocked; Continue keeps it and opens the project, with nothing asked.
+    await page.goto(BASE + '/start/opportunities');
+    check(await page.locator('.lp-open').waitFor({ timeout: 15_000 }).then(() => true, () => false) && await page.locator('.lp-locked').count() === 0, 'save: signed in, the same idea opens unlocked');
+    await page.locator('.lp-hero').getByRole('button', { name: /^Continue with this idea/ }).click();
+    const opened = await page.waitForURL(/\/projects\/[^/]+\/idea/, { timeout: 30_000 }).then(() => true).catch(() => false);
+    check(opened, 'save: Path A opens the project at Idea (' + page.url() + ')');
     await page.waitForTimeout(1500);
-    // Inside a project the sidebar is the icon rail, so the agency name is in its label (title), not in the visible text.
+    // A project has no sidebar (its bar replaces it), so the agency name is read on Home.
     const saved = await page.request.get(BASE + '/api/workspace').then(r => r.json()).catch(() => ({}));
-    const label = await page.locator('a.ws-name').getAttribute('title').catch(() => '');
-    check(saved.workspace?.name === 'E2E Studio' && /E2E Studio/.test(label ?? ''), 'save: workspace loaded from the database');
+    await page.goto(BASE + '/home');
+    const label = await page.locator('a.ws-name').getAttribute('title', { timeout: 15_000 }).catch(() => '') || await page.locator('a.ws-name').innerText().catch(() => '');
+    check(saved.workspace?.name === 'E2E Founder' && /E2E Founder/.test(label ?? ''), 'save: the workspace is named from the Google account');
     savedClient = await page.evaluate(() => fetch('/api/workspace').then(r => r.json()).then(b => b.workspace.clients[0]?.name)) ?? savedClient;
     console.log('note: saved client is ' + savedClient);
     await page.screenshot({ path: `${OUT}/${label}-08-home.png` });
@@ -91,19 +86,19 @@ for (const [label, viewport] of VIEWPORTS) {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto(BASE + '/');
   await page.getByLabel(/Enter your client’s website/).fill('unread-clinic-e2e.invalid');
-  await page.getByRole('button', { name: /Find opportunities/ }).click();
+  await page.getByRole('button', { name: /See what we find/ }).click();
   const failed = page.getByRole('heading', { name: /We couldn’t read unread-clinic-e2e\.invalid/ });
   check(await failed.waitFor({ timeout: 30_000 }).then(() => true).catch(() => false), label + ': unreadable site says so (no guess)');
   await page.screenshot({ path: `${OUT}/${label}-empty-01-unread.png` });
   await page.getByRole('button', { name: /^Continue/ }).click();
   await page.waitForURL(/\/start\/extra/, { timeout: 30_000 });
   check(/We couldn’t read unread-clinic-e2e\.invalid/.test(await page.locator('main h1').innerText()), label + ': understanding asks what to know instead of inventing findings');
-  await page.locator('.st-know-foot button.btn-primary').click();
+  await page.locator('.lp-know-foot button.btn-primary').click();
   await page.waitForURL(/\/start\/opportunities/);
   await page.waitForTimeout(1000);
-  const heading = await page.locator('main h1').innerText();
+  const eyebrow = await page.locator('.lp-crumb').evaluate(e => e.textContent ?? '');
   const text = await page.locator('main').innerText();
-  check(/The closest fits for/.test(heading), label + ': no recommendation, only “closest fits” (' + heading.replace(/\s+/g, ' ') + ')');
+  check(/Closest fit \d+ of \d+/.test(eyebrow), label + ': no recommendation, only a “closest fit” (' + eyebrow.replace(/\s+/g, ' ') + ')');
   check(/confirm the need/.test(text), label + ': empty state asks to confirm the need');
   check(!(await overflow(page)), label + ': empty state has no horizontal overflow');
   await page.screenshot({ path: `${OUT}/${label}-empty-02-opportunities.png`, fullPage: true });

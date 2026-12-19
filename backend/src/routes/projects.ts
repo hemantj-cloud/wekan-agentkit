@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
-  CreateProjectRequest, MutationResponse, PatchProjectRequest, SyncProjectRequest, blankClient, createProject, hostOf, inferName, upsertClient, deleteProject, phaseSteps, projectNext, templateById,
+  CreateProjectRequest, MutationResponse, PatchProjectRequest, SyncProjectRequest, blankClient, createProject, hostOf, inferName, upsertClient, deleteProject, phaseSteps, projectNext, resumeRoute, templateById,
   type Project, type Workspace,
 } from '@agentkit/domain';
 import type { Deps } from '../server';
@@ -17,8 +17,8 @@ export function projectIn(s: Workspace, id: string): Project {
   return p;
 }
 
-/** The path a project opens at: its stage and step, or where the domain says the work waits. */
-export const projectPath = (s: Workspace, p: Project) => { const n = projectNext(s, p); return '/projects/' + p.id + '/' + n.phase + '/' + n.step; };
+/** The path a project opens at: the last page the agency was on there, or its idea. */
+export const projectPath = (_s: Workspace, p: Project) => '/projects/' + p.id + '/' + resumeRoute(p);
 
 export function projectRoutes(app: FastifyInstance, { db }: Deps) {
   const idOf = (req: FastifyRequest) => (req.params as { id: string }).id;
@@ -31,8 +31,8 @@ export function projectRoutes(app: FastifyInstance, { db }: Deps) {
   });
 
   /**
-   * A new project (v34 `NewProject`): for an existing client or a new one, optionally from a template. The client details were
-   * just confirmed, so Discovery opens at Questions; a template already in a project for this client reopens that project.
+   * A new project (v34 `NewProject`): for an existing client or a new one, optionally from a template. It opens on the Idea
+   * stage; a template already in a project for this client reopens that project where it was left.
    */
   app.post('/api/projects', async req => {
     const body = CreateProjectRequest.parse(req.body);
@@ -52,7 +52,7 @@ export function projectRoutes(app: FastifyInstance, { db }: Deps) {
       const p = createProject(s, c.id, body.templateId ? [body.templateId] : [], body.templateId ? 'template' : 'workspace', seed);
       p.clientConfirmed ??= new Date().toISOString();
       const fresh = !existed.has(p.id);
-      const redirect = !fresh ? projectPath(s, p) + '?resumed' : '/projects/' + p.id + '/discover/questions';
+      const redirect = !fresh ? projectPath(s, p) + '?resumed' : '/projects/' + p.id + '/idea/idea';
       return { clientId: c.id, projectId: p.id, redirect };
     });
     return respond(ws, state, result);

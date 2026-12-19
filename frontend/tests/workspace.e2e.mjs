@@ -1,6 +1,6 @@
 /*
  * Signed-in workspace checks, run by e2e.mjs for each viewport after the onboarding save.
- * The workspace holds what the e2e onboarding saved: "E2E Studio" with the client read from SITE (its name inferred from the homepage) and one project.
+ * The workspace holds what the e2e onboarding saved: "E2E Founder" with the client read from SITE (its name inferred from the homepage) and one project.
  */
 /** Unique per run, so names never collide with data a kept (E2E_KEEP=1) run left behind. */
 const RUN = Date.now().toString(36).slice(-5);
@@ -17,7 +17,7 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
   await settle();
   const home = await page.locator('main').innerText();
   check(/What’s next/.test(home) && CLIENT.test(home), `${label}: home shows What’s next for the saved solution`);
-  check(/E2E Studio/.test((await page.locator('.ws-name').getAttribute('title')) ?? '') && (label === 'mobile' || /E2E Studio/.test(await page.locator('.sidebar').innerText())), `${label}: sidebar shows the agency name from the API`);
+  check(/E2E Founder/.test((await page.locator('.ws-name').getAttribute('title')) ?? '') && (label === 'mobile' || /E2E Founder/.test(await page.locator('.sidebar').innerText())), `${label}: sidebar shows the agency name from the API`);
   check(await ctaCount() === 1, `${label}: home has one primary action`);
   await noOverflow('home');
   await shot('home');
@@ -95,10 +95,10 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     // A different site from the onboarding client keeps this run independent.
     const { walk } = await import('./onboarding.e2e.mjs');
     await walk(page, { at: '/clients/new', check, label: 'intake', site: process.env.SITE2 ?? 'vercel.com', shot: n => shot('intake-' + n) });
-    check(/\/clients\/new\/save/.test(page.url()), 'intake: reached the reveal without sign-in');
-    await page.getByRole('button', { name: /Continue with this opportunity/ }).click();
-    const opened = await page.waitForURL(/\/projects\/[^/]+\/discover\/client/, { timeout: 30_000 }).then(() => true).catch(() => false);
-    check(opened, 'intake: opens the new project at Discovery (' + page.url() + ')');
+    check(/\/clients\/new\/opportunities/.test(page.url()) && await page.locator('.lp-open').count() === 1, 'intake: the idea opens unlocked in the workspace');
+    await page.locator('.lp-hero').getByRole('button', { name: /^Keep this idea/ }).click();
+    const opened = await page.waitForURL(/\/projects\/[^/]+\/idea/, { timeout: 30_000 }).then(() => true).catch(() => false);
+    check(opened, 'intake: opens the new project at Idea (' + page.url() + ')');
     await page.goto(BASE + '/clients');
     await settle();
     check(/Vercel/i.test(await page.locator('main').innerText()), 'intake: saved client appears in the list');
@@ -271,7 +271,7 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     await page.getByRole('button', { name: 'Delete workspace' }).click();
     const del = page.getByRole('button', { name: 'Delete everything' });
     check(await del.isDisabled(), 'account: delete stays disabled until the name is typed');
-    await page.getByLabel('Workspace name').fill('E2E Studio');
+    await page.getByLabel('Workspace name').fill('E2E Founder');
     await shot('account-delete');
     await del.click();
     await page.waitForURL(u => !/\/settings/.test(u.pathname), { timeout: 30_000 });

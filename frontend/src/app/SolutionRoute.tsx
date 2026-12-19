@@ -7,7 +7,7 @@ const fromSlug = (slug?: string): Stage | undefined => slug === 'economics' ? 'e
 
 /**
  * `/solutions/:workId/:stage` from before projects (M38): opens the same step in the solution's project, e.g.
- * `/solutions/w1/deploy` → `/projects/p1/deliver/deploy`. Links and bookmarks keep working.
+ * `/solutions/w1/deploy` → `/projects/p1/deliver/build`. Links and bookmarks keep working.
  */
 export function SolutionRoute() {
   const { workId = '', stage: slug } = useParams();

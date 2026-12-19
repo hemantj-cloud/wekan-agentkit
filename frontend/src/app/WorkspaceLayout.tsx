@@ -4,6 +4,7 @@ import { FolderKanban, Home as HomeIcon, LayoutGrid, LifeBuoy, LogOut, PanelLeft
 import { useMedia, useUiPref } from '../v34/ui';
 import { useAuth } from '../auth/AuthProvider';
 import { WorkspaceProvider, useWorkspace } from './WorkspaceContext';
+import { inProject } from './Shell';
 
 const nav = [
   { to: '/home', label: 'Home', icon: HomeIcon, match: ['/home'] },
@@ -36,20 +37,18 @@ function Frame({ sections }: { sections: string[] }) {
   const name = data?.state.name ?? me?.workspace?.name ?? '';
   const owner = data?.owner ?? me?.workspace?.owner ?? '';
   const ready = (path: string) => sections.includes(path);
-  // v34 (M39): the sidebar collapses to an icon rail; the choice is remembered separately inside projects and elsewhere.
-  const inProject = /^\/projects\/(?!new)[^/]+/.test(pathname);
+  // The sidebar collapses to an icon rail (remembered); inside a project it gives way to the project bar.
+  const project = inProject(pathname);
   const phone = useMedia('(max-width: 880px)');
   const tablet = useMedia('(max-width: 1100px)');
-  const [projectPref, setProjectPref] = useUiPref<'rail' | 'full'>('nav-in-project');
-  const [elsewherePref, setElsewherePref] = useUiPref<'rail' | 'full'>('nav');
-  const chosen = inProject ? projectPref : elsewherePref;
-  const rail = !phone && (chosen ? chosen === 'rail' : inProject || tablet);
-  const toggleRail = () => (inProject ? setProjectPref : setElsewherePref)(rail ? 'full' : 'rail');
+  const [pref, setPref] = useUiPref<'rail' | 'full'>('nav');
+  const rail = !phone && (pref ? pref === 'rail' : tablet);
+  const toggleRail = () => setPref(rail ? 'full' : 'rail');
   const tip = (text: string) => rail ? { 'aria-label': text, title: text } : {};
   const item = (n: typeof nav[number] | typeof foot[number]) => { const Icon = n.icon; const active = n.match.some(m => pathname.startsWith(m)); return <li key={n.to}>
     <NavLink to={n.to} aria-current={active ? 'page' : undefined} {...tip(n.label)}><Icon size={17} aria-hidden="true"/><span className="side-label">{n.label}</span></NavLink></li>; };
-  return <div className={'shell' + (rail ? ' rail' : '')}>
-    <aside className="sidebar" id="workspace-nav">
+  return <div className={'shell' + (project ? ' in-project' : rail ? ' rail' : '')}>
+    {!project && <aside className="sidebar" id="workspace-nav">
       {ready('/projects') && <NavLink className="btn-primary side-new" to="/projects/new" end {...tip('New project')}><Plus size={16} aria-hidden="true"/><span className="side-label">New project</span></NavLink>}
       <nav aria-label="Workspace"><ul>{nav.filter(n => ready(n.to)).map(item)}</ul></nav>
       <div className="side-foot">
@@ -60,7 +59,7 @@ function Frame({ sections }: { sections: string[] }) {
         {!phone && <button type="button" className="rail-toggle" aria-controls="workspace-nav" aria-expanded={!rail} onClick={toggleRail} aria-label={rail ? 'Expand navigation' : 'Collapse navigation'} title={rail ? 'Expand navigation' : 'Collapse navigation'}>
           {rail ? <PanelLeftOpen size={17} aria-hidden="true"/> : <PanelLeftClose size={17} aria-hidden="true"/>}<span className="side-label">Collapse</span></button>}
       </div>
-    </aside>
+    </aside>}
     <main className="content" id="main" tabIndex={-1}>
       {error ? <section className="page"><h1>We couldn’t load your workspace</h1><p className="lede">{error}</p><button className="btn-primary" onClick={reload}>Try again</button></section>
         : !data ? <section className="page" aria-busy="true"><p className="muted">Loading your workspace…</p></section>
