@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { bigint, boolean, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -5,13 +6,13 @@ const updated = () => timestamp('updated_at', { withTimezone: true }).notNull().
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
-  googleSub: text('google_sub').notNull(),
+  googleSub: text('google_sub'),
   email: text('email').notNull(),
   name: text('name').notNull().default(''),
   pictureUrl: text('picture_url'),
   createdAt: created(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
-}, t => [uniqueIndex('users_google_sub_idx').on(t.googleSub)]);
+}, t => [uniqueIndex('users_google_sub_idx').on(t.googleSub), uniqueIndex('users_email_idx').on(sql`lower(${t.email})`)]);
 
 /** Server-side sessions. Only the SHA-256 of the cookie value is stored. Anonymous until sign-in. */
 export const sessions = pgTable('sessions', {
@@ -225,3 +226,10 @@ export const aiAlerts = pgTable('ai_alerts', {
   spentUsd: numeric('spent_usd', { precision: 12, scale: 6 }).notNull(),
   createdAt: created(),
 }, t => [primaryKey({ columns: [t.workspaceId, t.period, t.threshold] })]);
+
+export const emailCodes = pgTable('email_codes', {
+  session: text('session').primaryKey().references(() => sessions.idHash, { onDelete: 'cascade' }),
+  digest: text('digest').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});

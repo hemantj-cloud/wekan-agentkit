@@ -1,13 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CircleAlert, Globe, Info, Lock } from 'lucide-react';
-import { withRetry, templateById, hostOf, intakeExcerpts, inferName, blankClient, capabilitiesFor, demoClientFor, optionsFor, evidenceStrength, pointsFor, ideaFor, fromWebsite,
+import { websiteFacts, rankedFor, topics, type Para, templateById, hostOf, intakeExcerpts, inferName, blankClient, capabilitiesFor, demoClientFor, optionsFor, evidenceStrength, pointsFor, ideaFor,
   contextChange, ideaShift, type Template, type SiteFinding, type SiteRead, type Agency, type Client, type Draft, type DraftStage } from '@agentkit/domain';
 import { contextKey } from './Context';
 import { EnquiryToOutcome, Researcher } from './Stationery';
 import { Brand } from '../screens/Brand';
 import { Menu, TopbarSlot, reduceMotion } from './ui';
-import { SummaryStamp, RetrySummary, commonOrigin } from './FindingSources';
-import { editedBy } from './aiLabel';
 import { AI_ORDERED, aiFeatureOn, askDraftAi, useDraftAi } from './Ai';
 import { Composer, type Added } from './Composer';
 import { IdeaLanding, PointCards, ReadingLine, SignUpDialog } from './Landing';
@@ -23,13 +21,13 @@ const SampleTools = import.meta.env.DEV ? lazy(() => import('../dev/SampleTools'
 
 export type SaveDetails = { agency: string; owner: string };
 /** Who is keeping the idea: anonymous visitors continue with Google from the sign-up dialog; the workspace is named from their account. */
-export type SaveAccount = { signedIn: boolean; email?: string; name?: string; agency?: string; owner?: string; signIn: () => void; logIn: () => void; error?: string };
+export type SaveAccount = { signedIn: boolean; flush?: () => Promise<void>; email?: string; name?: string; agency?: string; owner?: string; signIn: () => void; logIn: () => void; error?: string };
 type Update = (patch: Partial<Draft> | ((d: Draft) => Partial<Draft>)) => void;
 export type Go = (s: DraftStage, options?: { replace?: boolean }) => void;
 type Props = {
   draft: Draft; agency: Agency; stage: DraftStage; sync?: Sync; setDraft: (fn: (d: Draft) => Draft, immediate?: boolean) => void; go: Go; save: (details: SaveDetails) => Promise<void>;
   /** Reads the homepage on the server (onboarding or the workspace intake endpoint). */
-  readSite: (website: string, signal?: AbortSignal, retry?: boolean) => Promise<SiteRead>;
+  readSite: (website: string, signal?: AbortSignal, retry?: boolean, refresh?: boolean) => Promise<SiteRead>;
   /** Replaces the local draft with the server's. */
   replace: (d: Draft) => void;
   account?: SaveAccount;
@@ -66,7 +64,7 @@ export function Onboarding({ draft, stage, sync, setDraft, go, save, readSite, r
   const pending = useElapsedTime(ms => setDraft(d => ({ ...d, activeMs: (d.activeMs || 0) + ms })), stage);
   /** The changed-idea notice, from an addition on What we understand that moved the leading idea. */
   const [shift, setShift] = useState<string>();
-  const [signUp, setSignUp] = useState(false);
+  const [signUp, setSignUp] = useState(Boolean(account?.error));
   const locked = variant === 'onboarding' && !account?.signedIn;
   useEffect(() => {
     heading.current?.querySelector('h1')?.setAttribute('tabindex', '-1');
@@ -98,7 +96,7 @@ export function Onboarding({ draft, stage, sync, setDraft, go, save, readSite, r
       onContinue={cont} openSignUp={() => setSignUp(true)}/>}
     {stage === 'save' && !signedOutSave && <SaveStep draft={draft} save={save} account={account} variant={variant} back={() => go('opportunities')} fill={sample?.agency}/>}
     {locked && ideas.t && onIdea && <SignUpDialog open={signUp || (signedOutSave && Boolean(account?.error))} onClose={() => { setSignUp(false); if (signedOutSave) go('opportunities', { replace: true }); }}
-      copy={ideaFor(ideas.t, draft.client, draft.contextFindings).copy} clientName={draft.client.name} signIn={() => account?.signIn()} error={account?.error}/>}
+      flush={account?.flush} signIn={() => account?.signIn()} error={account?.error}/>}
   </main>;
 }
 
@@ -109,7 +107,7 @@ function LandingBar({ stage, client, ideas, locked, variant, account, openSignUp
   const others = ideas?.shownIds.filter(id => id !== ideas.t?.id) ?? [];
   const index = ideas?.t ? ideas.shownIds.indexOf(ideas.t.id) + 1 : 0;
   return <div className="lp-bar">
-    {ideas?.t && <p className="lp-crumb"><span aria-hidden="true">/</span> <strong>{client.name}</strong> · {ideas.strong ? 'Idea' : 'Closest fit'} {index} of {ideas.shownIds.length}</p>}
+    {ideas?.t && <p className="lp-crumb"><strong>{client.name}</strong> · Idea {index} of {ideas.shownIds.length}</p>}
     <span className="lp-bar-end">
       {dev}
       {ideas?.t && others.length > 0 && (locked
@@ -172,7 +170,7 @@ const WRITE_CAP_MS = 12_000;
 async function writePoints(d: Draft, ai?: DraftAi): Promise<Client['points']> {
   const c = d.client;
   const shown = pointsFor(c, d.contextFindings);
-  const website = shown.from.filter(f => f && fromWebsite(f)).length;
+  const website = websiteFacts(c).length;
   const needsSummary = !d.contextFindings && intakeExcerpts(c).length > 0;
   if (!ai || needsSummary || !website || shown.by === 'ai' || !(await aiFeatureOn('understanding'))) return undefined;
   const a = await askDraftAi(ai, 'understanding', shown.key);
@@ -181,17 +179,19 @@ async function writePoints(d: Draft, ai?: DraftAi): Promise<Client['points']> {
 
 /** The evidence-backed ideas, in the model's order when there is one (display only, D32). */
 function ideaOrder(c: Client, order: string[]) {
-  const { options, strong } = optionsFor(c);
+  const options = rankedFor(c).recommended;
+  const strong = options.length > 0;
   const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
   const aiOrdered = strong && options.length > 1 && order.length > 0;
-  const ids = (aiOrdered ? [...options].sort((a, b) => at(a.template.id) - at(b.template.id)) : options).map(m => m.template.id);
+  const ids = (aiOrdered ? [...options].sort((a, b) => at(a.template.id) - at(b.template.id)) : options).slice(0, 3).map(m => m.template.id);
   return { options, strong, aiOrdered, ids };
 }
 
 /** Asks for the order and the leading idea's copy while What we understand is read, so the idea page opens on its final words. */
 async function warmIdea(d: Draft, ai: DraftAi) {
   const c = d.client;
-  const { options, strong } = optionsFor(c);
+  const options = rankedFor(c).recommended;
+  const strong = options.length > 0;
   let order: string[] = [];
   if (strong && options.length > 1 && await aiFeatureOn('ranking')) {
     const r = await askDraftAi(ai, 'ranking', contextKey(c)).catch(() => undefined);
@@ -239,7 +239,7 @@ function ReadingStep({ draft, readSite, ai, sync, setDraft, updateClient, next, 
       window.setTimeout(() => { if (alive.current) next(); }, reduceMotion() ? 0 : LEAVE_MS);
     };
     const cap = window.setTimeout(leave, WRITE_CAP_MS);
-    writePoints(draft, ai).then(points => { if (points && alive.current) setDraft(d => ({ ...d, client: { ...d.client, points }, updatedAt: new Date().toISOString() }), true); })
+    writePoints(draft, ai).then(points => { if (points && alive.current) setDraft(d => pointsFor(d.client).key !== points.key || d.client.points?.items.some(p => p.by === 'edited') ? d : ({ ...d, client: { ...d.client, points }, updatedAt: new Date().toISOString() }), true); })
       .catch(() => {}).finally(() => { clearTimeout(cap); leave(); });
   }, [stored]);
   if (failed) return <section className="st-read" aria-live="polite"><div className="proc-card" role="status">
@@ -275,29 +275,26 @@ function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite,
     ai('summary').then(r => finish(r.findings.length ? r.findings : excerpts), () => finish(excerpts));
     return () => { live = false; };
   }, [needsSummary, ready, ai, excerpts, setDraft]);
-  const website = shown.from.filter((f): f is SiteFinding => Boolean(f && fromWebsite(f))).length;
-  const written = useDraftAi(ai, 'understanding', shown.key, { when: ready && !needsSummary && website > 0 && shown.by !== 'ai' });
+  const website = websiteFacts(c).length;
+  const hasEdits = shown.items.some(p => p.by === 'edited');
+  const written = useDraftAi(ai, 'understanding', shown.key, { when: ready && !needsSummary && website > 0 && !hasEdits && shown.by !== 'ai' });
   useEffect(() => {
-    if (written?.key === shown.key && written.points.length) setDraft(d => ({ ...d, client: { ...d.client, points: { key: written.key, items: written.points, by: 'ai' } }, updatedAt: new Date().toISOString() }), true);
+    if (written?.key === shown.key && written.points.length === 4) setDraft(d => {
+      if (pointsFor(d.client).key !== written.key || d.client.points?.items.some(p => p.by === 'edited')) return d;
+      const points = { key: written.key, items: written.points, by: 'ai' as const };
+      return { ...d, client: { ...d.client, points }, updatedAt: new Date().toISOString() };
+    }, true);
   }, [written]);
   useEffect(() => {
     if (ai && ready && !needsSummary && (shown.by === 'ai' || website === 0)) warmIdea(draft, ai).catch(() => {});
   }, [ai, ready, needsSummary, shown.key, shown.by]);
   const { strong } = useMemo(() => optionsFor(c), [c]);
-  const origin = shown.by === 'ai' ? 'Summarised by AI' : commonOrigin(shown.from.filter((f): f is SiteFinding => Boolean(f)), []);
-
-  /** An edited point corrects the finding it came from; it's the agency's words from then on. */
-  function correct(i: number, patch: { headline: string; subtext: string }) {
-    const original = shown.from[i];
-    if (!original) return;
-    const source = /^(Edited|Corrected) by you/.test(original.source) ? original.source : ('Edited by you · ' + original.source).slice(0, 120);
-    const edited = editedBy({ ...original, title: patch.headline, text: patch.subtext || patch.headline }, { source });
+  function correct(i: number, patch: Para) {
     setDraft(d => {
-      const ctx = d.contextFindings ?? [];
-      const inContext = ctx.includes(original);
-      const base = d.client.findings ?? shown.from.filter((f): f is SiteFinding => Boolean(f && fromWebsite(f)));
-      return { ...d, contextFindings: inContext ? ctx.map(f => f === original ? edited : f) : d.contextFindings,
-        client: { ...d.client, findings: inContext ? d.client.findings : [edited, ...base.filter(f => f !== original && f.text !== original.text)].slice(0, 6) }, updatedAt: new Date().toISOString() };
+      const current = pointsFor(d.client);
+      if (current.key !== shown.key || current.items.length !== 4) return d;
+      const items = current.items.map((p, j) => j === i ? { ...p, ...patch, by: 'edited' as const } : p);
+      return { ...d, client: { ...d.client, points: { key: current.key, items, by: current.by }, ideas: undefined }, updatedAt: new Date().toISOString() };
     }, true);
   }
   function add(patch: Partial<Client>, what: Added) {
@@ -311,24 +308,38 @@ function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite,
     return contextChange(c, after, what);
   }
   const edit = (patch: Partial<Client>) => setDraft(d => ({ ...d, client: { ...d.client, ...patch }, contextFindings: undefined, updatedAt: new Date().toISOString() }), true);
+  const [retrying, setRetrying] = useState(false);
+  const [failure, setFailure] = useState('');
   async function retry() {
-    const site = await readSite(c.website, undefined, true);
-    if (site.status !== 'read') return false;
-    setDraft(d => d.client.website === c.website && d.client.site?.at === site.at
-      ? { ...d, client: withRetry(d.client, site), updatedAt: new Date().toISOString() } : d, true);
-    return site.summary === 'ai';
+    setRetrying(true);
+    setFailure('');
+    try {
+      const site = c.site?.retryable ? await readSite(c.website, undefined, true) : await readSite(c.website, undefined, false, true);
+      setDraft(d => d.client.website === c.website ? { ...d, client: { ...d.client, site }, updatedAt: new Date().toISOString() } : d, true);
+      if (site.status !== 'read') setFailure('We still couldn’t read that page. Try another public link.');
+    } catch (e) { setFailure((e as Error).message); }
+    finally { setRetrying(false); }
   }
-  const empty = !shown.items.length;
-  // A page that opened with nothing to show stays in edit mode once something is added, until Done editing.
-  useEffect(() => { if (empty) setEditing(true); }, [empty]);
+  const labels = { offer: 'what the business sells', buyers: 'who buys it', experience: 'how customers use it', purchase: 'how customers buy it' };
+  const missing = topics.filter(topic => !shown.items.some(p => p.topic === topic)).map(k => labels[k]);
+  if (!strong) missing.push('a task that one of the available ideas can help with');
+  const empty = missing.length > 0;
   return <section className="lp-know">
-    <div className="lp-client"><span className="lp-logo" aria-hidden="true">{(c.name || hostOf(c.website)).charAt(0).toUpperCase()}</span>
-      <p><strong>{c.name}</strong><span>{hostOf(c.website)}</span></p><SummaryStamp site={c.site} origin={origin}/></div>
     {identity && <IdentityEditor client={c} close={() => setIdentity(false)} rename={name => setDraft(d => ({ ...d, client: { ...d.client, name, nameEdited: true }, updatedAt: new Date().toISOString() }), true)} rewrite={rewrite}/>}
-    <h1>{read || !empty ? <>What we understand about {c.name}</> : <>We couldn’t read {hostOf(c.website)}. What should we know about {c.name}?</>}</h1>
-    {!empty ? <PointCards points={shown.items} editing={editing} disabled={needsSummary} labelAi={!origin} save={correct}/>
-      : <p className="st-empty">{read ? `The website didn’t say much about how ${c.name} works.` : 'Add a few lines about the business, a document or a link.'} What you add shapes the idea.</p>}
-    {editing && <RetrySummary site={c.site} retry={retry} disabled={needsSummary || !ready}/>}
+    {empty ? <>
+      <h1>{read ? `We need more information about ${c.name}` : `We couldn’t read ${hostOf(c.website)}`}</h1>
+      <p>Add a supporting public link or retry the website read. We still need evidence of</p>
+      <ul>{missing.map(m => <li key={m}>{m}</li>)}</ul>
+      {!c.sample && <button className="btn-ghost" disabled={retrying || !ready} onClick={retry}>{retrying ? 'Reading…' : 'Retry website read'}</button>}
+      {failure && <p role="alert">{failure}</p>}
+    </> : <>
+      <h1>What we understand about {c.name}</h1>
+      <p className="lp-sub">How their business works, in four points.</p>
+      <PointCards points={shown.items} editing={editing} disabled={needsSummary} save={correct}/>
+      <details className="fine"><summary>Sources{shown.items.some(p => p.by === 'ai') && ' · Summarised by AI'}</summary>
+        {shown.items.map(p => <p key={p.topic}><a href={p.evidence.url}>{p.evidence.excerpt}</a>{p.by === 'edited' && ' · Edited by you'}</p>)}
+      </details>
+    </>}
     {needsSummary && <p className="fine" role="status">Updating what we understand…</p>}
     {(editing || empty) && <div className="lp-edit">
       <Composer client={c} add={add} edit={edit} disabled={needsSummary} fill={fill}/>
@@ -336,7 +347,7 @@ function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite,
     </div>}
     <div className="lp-know-foot">
       {!empty && <button type="button" className="btn-link sm lp-off" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done editing' : <>Something’s off? <u>Edit</u></>}</button>}
-      <button className="btn-primary lg" disabled={needsSummary} onClick={next}>{strong ? `See what you can sell ${c.name}` : `See the closest fits for ${c.name}`} <ArrowRight size={19}/></button>
+      {!empty && <button className="btn-primary lg" disabled={needsSummary} onClick={next}>See what you can sell {c.name} <ArrowRight size={19}/></button>}
     </div>
   </section>;
 }
@@ -367,25 +378,26 @@ function IdentityEditor({ client: c, close, rename, rewrite }: { client: Client;
 
 function useIdeas(draft: Draft, update: Update, ai?: DraftAi, on = true) {
   const c = draft.client;
-  const { options, strong } = useMemo(() => optionsFor(c), [c]);
+  const { options, strong } = useMemo(() => ideaOrder(c, []), [c]);
   // D32: the model may reorder the evidence-backed options (display only); it can't add one (no evidence, no recommendation).
   const evidenceKey = contextKey(c);
   const rank = useDraftAi(ai, 'ranking', evidenceKey, { when: on && strong && options.length > 1 });
   const { aiOrdered, ids } = useMemo(() => ideaOrder(c, rank?.order ?? []), [c, rank]);
-  const shownIds = templateById(draft.templateId) && !ids.includes(draft.templateId) ? [...ids, draft.templateId] : ids;
+  const supported = rankedFor(c).recommended.some(m => m.template.id === draft.templateId);
+  const shownIds = supported && !ids.includes(draft.templateId) ? [...ids.slice(0, 2), draft.templateId] : ids;
   /** True while the shown idea is the one picked automatically (nobody chose or tried one yet). */
-  const auto = useRef(!templateById(draft.templateId));
+  const auto = useRef(!supported);
   useEffect(() => {
     if (!on) return;
-    const id = templateById(draft.templateId) ? draft.templateId : ids[0];
+    const id = supported ? draft.templateId : ids[0];
     if (id && (id !== draft.templateId || draft.selected?.length !== 1 || draft.selected[0] !== id)) update({ templateId: id, selected: [id] });
   }, [on]);
   // When the AI order arrives before anyone has chosen, show its first option.
   useEffect(() => {
-    if (aiOrdered && auto.current && ids[0] !== draft.templateId && !draft.playground?.[draft.templateId]) update({ templateId: ids[0], selected: [ids[0]] });
-    if (aiOrdered) auto.current = false;
-  }, [aiOrdered]);
-  const t = templateById(draft.templateId) ?? templateById(ids[0]);
+    if (on && aiOrdered && auto.current && ids[0] !== draft.templateId && !draft.playground?.[draft.templateId]) update({ templateId: ids[0], selected: [ids[0]] });
+    if (on && aiOrdered) auto.current = false;
+  }, [on, aiOrdered]);
+  const t = templateById(supported ? draft.templateId : ids[0]);
   const show = (id: string) => { auto.current = false; if (id !== draft.templateId) update({ templateId: id, selected: [id] }); };
   return { t, shownIds, strong, aiOrdered, show, evidenceKey, setDraft: (fn: (d: Draft) => Partial<Draft>) => update(fn) };
 }
@@ -398,7 +410,11 @@ function IdeaStep({ draft, ideas, ai, locked, variant, shift, moreContext, onCon
   const shown = ideaFor(t, c, draft.contextFindings);
   const written = useDraftAi(ai, 'idea', t.id + '|' + shown.key, { body: { templateId: t.id }, when: shown.by !== 'ai' });
   useEffect(() => {
-    if (written?.key === shown.key && written.templateId === t.id) ideas.setDraft(d => ({ client: { ...d.client, ideas: { ...d.client.ideas, [t.id]: { key: written.key, copy: written.copy, by: 'ai' } } } }));
+    if (written?.key === shown.key && written.templateId === t.id) ideas.setDraft(d => {
+      if (d.templateId !== t.id || ideaFor(t, d.client).key !== written.key) return {};
+      const entry = { key: written.key, copy: written.copy, by: 'ai' as const };
+      return { client: { ...d.client, ideas: { ...d.client.ideas, [t.id]: entry } } };
+    });
   }, [written]);
   const thin = useMemo(() => evidenceStrength(c) === 'thin', [c]);
   const others = ideas.shownIds.filter(id => id !== t.id);

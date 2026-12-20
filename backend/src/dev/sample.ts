@@ -20,7 +20,7 @@ export const sampleRead = (): SiteRead => ({
   siteName: SAMPLE_NAME, title: 'Sample business: medical-surgical supplies for care providers',
   description: 'Medical supplies, clinical programs and supply chain services for hospitals, health systems, physician offices and post-acute care.',
   headings: ['Shop medical-surgical products', 'Supply chain services', 'Contract pricing for health systems', 'Product catalogue and spec sheets', 'Careers'],
-  excerpt: 'Browse the product catalogue by category, check stock levels and download product specifications. Account teams build quotes for health systems from their contract price lists. Purchase orders and approvals are managed through each customer account.',
+  excerpt: 'We supply medical products. We serve hospitals and clinics. Hospitals can order by phone. Browse the product catalogue by category, check stock levels and download product specifications. Account teams build quotes for health systems from their contract price lists. Purchase orders and approvals are managed through each customer account.',
   findings: [
     { icon: 'business', title: 'What the business does', text: 'Medical supplies, clinical programs and supply chain services for hospitals, health systems, physician offices and post-acute care.', source },
     { icon: 'catalogue', title: 'A large catalogue with stock to check', text: 'Customers browse products by category, check stock levels and download product specifications.', source },

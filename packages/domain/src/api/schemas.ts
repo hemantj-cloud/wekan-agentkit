@@ -1,3 +1,4 @@
+import { cases, topics, ideaProblem, pointProblem } from '../landing';
 import { z } from 'zod';
 import { intakeLimits } from '../model';
 import { templateIds } from '../catalogue';
@@ -35,15 +36,18 @@ export const SiteReadSchema = z.object({
   sources: z.array(z.object({ label: str(200), url: str(2000) })).max(6).optional(),
 });
 
-const ParaSchema = z.object({ headline: str(200), subtext: str(600), bold: str(300).optional() });
-export const PointSchema = ParaSchema.extend({ icon: SiteFindingSchema.shape.icon, source: str(120).optional(), by: SiteFindingSchema.shape.by, finding: z.number().int().min(0).max(20).optional() });
+const EvidenceSchema = z.object({ url: str(2000).url().regex(/^https?:\/\//i), excerpt: str(600).min(1) });
+const ParaSchema = z.object({ headline: str(200), subtext: str(600), bold: str(300).min(1) });
+export const PointSchema = ParaSchema.extend({ topic: z.enum(topics), evidence: EvidenceSchema, icon: SiteFindingSchema.shape.icon, source: str(120).optional(), by: SiteFindingSchema.shape.by, finding: z.number().int().min(0).max(100) }).refine(p => !pointProblem(p, ''));
 export const IdeaCopySchema = z.object({
+  evidence: EvidenceSchema.optional(),
+  whatIf: z.array(z.object({ category: z.enum(cases), question: str(200), answer: str(400), bold: str(300) })).length(3),
   aiType: z.enum(['AI assistant', 'AI agent', 'AI workflow']), headline: str(200), description: str(600),
   problem: ParaSchema.extend({ stat: z.object({ value: str(20), text: str(300), source: str(200) }).optional() }), solution: ParaSchema,
   steps: z.array(z.object({ actor: str(40), kind: z.enum(['customer', 'ai', 'staff']), text: str(300) })).min(1).max(6),
-  beforeAfter: z.array(z.object({ label: str(80), before: str(80), after: str(40), isEstimate: z.boolean() })).min(1).max(5),
+  beforeAfter: z.array(z.object({ label: str(80), before: str(80), after: str(40), count: z.enum(['customer', 'ai', 'staff']) })).min(1).max(5),
   does: z.array(str(120)).max(4), doesnt: z.array(str(120)).max(4),
-});
+}).refine(c => !ideaProblem(c, ''));
 
 const ClientFileSchema = z.object({ name: str(260), size: z.number().nonnegative().max(intakeLimits.fileBytes), type: str(120), text: str(intakeLimits.characters).optional() });
 export const ClientSchema = z.object({
@@ -55,8 +59,8 @@ export const ClientSchema = z.object({
   links: z.array(str(300)).max(10).optional(),
   linkPages: z.array(z.object({ url: str(300), text: str(intakeLimits.characters) })).max(intakeLimits.links).optional(),
   nameEdited: z.boolean().optional(), sample: z.boolean().optional(),
-  points: z.object({ key: str(40), items: z.array(PointSchema).max(8), by: z.enum(['ai', 'rules']) }).optional(),
-  ideas: z.record(str(40), z.object({ key: str(40), copy: IdeaCopySchema, by: z.enum(['ai', 'rules']) })).optional(),
+  points: z.object({ key: str(40), items: z.array(PointSchema).length(4).refine(items => items.every((p, i) => p.topic === topics[i])), by: z.enum(['ai', 'rules']) }).optional().catch(undefined),
+  ideas: z.record(str(40), z.object({ key: str(40), copy: IdeaCopySchema, by: z.enum(['ai', 'rules']) })).optional().catch(undefined),
 });
 
 const withinContextLimit = (c: z.infer<typeof ClientSchema>) =>
@@ -92,7 +96,7 @@ export const DraftSchema = z.object({
 /** The client sends the whole draft; the server validates, clamps activeMs growth and enforces the stage guard. */
 export const PutDraftRequest = z.object({ draft: DraftSchema, activeMsDelta: z.number().min(0).max(60_000).default(0) });
 export const DraftResponse = z.object({ draft: DraftSchema });
-export const SiteReadRequest = z.object({ retry: z.boolean().optional(), url: str(300).min(1) });
+export const SiteReadRequest = z.object({ refresh: z.boolean().optional(), retry: z.boolean().optional(), url: str(300).min(1) });
 export const SiteReadResponse = z.object({ site: SiteReadSchema });
 export const SaveRequest = z.object({ agencyName: str(120).trim().min(1), ownerName: str(120).trim().default('') });
 export const SaveResponse = z.object({ workspaceId: z.string(), clientId: z.string().nullable(), workId: z.string().nullable(), projectId: z.string().nullable().optional(), redirect: z.string() });

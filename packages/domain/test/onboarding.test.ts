@@ -16,9 +16,10 @@ describe('allowedStage', () => {
     d.client.site = { status: 'failed', at: new Date().toISOString() };
     expect(allowedStage(d, 'extra')).toBe(false);
     d.client.name = 'Acme';
-    expect(allowedStage(d, 'opportunities')).toBe(true);
+    expect(allowedStage(d, 'opportunities')).toBe(false);
     expect(allowedStage(d, 'save')).toBe(false);
-    d.templateId = 'leads';
+    d.templateId = 'operations-desk';
+    d.client.site = { status: 'read', at: '', excerpt: 'We sell tools. We serve clinics. Clinics can check stock levels. Clinics order by phone.' };
     expect(allowedStage(d, 'save')).toBe(true);
   });
 });

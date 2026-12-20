@@ -96,7 +96,7 @@ export async function run({ page, label, BASE, OUT, check, overflow, SITE = 'str
     const { walk } = await import('./onboarding.e2e.mjs');
     await walk(page, { at: '/clients/new', check, label: 'intake', site: process.env.SITE2 ?? 'vercel.com', shot: n => shot('intake-' + n) });
     check(/\/clients\/new\/opportunities/.test(page.url()) && await page.locator('.lp-open').count() === 1, 'intake: the idea opens unlocked in the workspace');
-    await page.locator('.lp-hero').getByRole('button', { name: /^Keep this idea/ }).click();
+    await page.locator('.lp-float').getByRole('button', { name: /^Keep this idea/ }).click();
     const opened = await page.waitForURL(/\/projects\/[^/]+\/idea/, { timeout: 30_000 }).then(() => true).catch(() => false);
     check(opened, 'intake: opens the new project at Idea (' + page.url() + ')');
     await page.goto(BASE + '/clients');

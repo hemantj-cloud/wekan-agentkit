@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { capabilitiesFor, clientFacts, findingsFor, fromWebsite, ideaCopyFor, intakeSources, intakeExcerpts, pointsFor, templateById, TemplateIdSchema, understoodFindings, findingsKey, type Draft } from '@agentkit/domain';
+import { capabilitiesFor, clientFacts, findingsFor, websiteFacts, ideaFor, ideaCopyFor, intakeSources, intakeExcerpts, pointsFor, templateById, TemplateIdSchema,  type Draft } from '@agentkit/domain';
 import { badRequest } from '../errors';
 import { configurationTask, rankingTask, summaryTask, withCore, type Task } from '../ai/tasks';
 import { ideaTask, understandingTask } from '../ai/landing';
@@ -30,20 +30,24 @@ export async function draftAi(ai: Ai | undefined, draft: Draft, feature: string,
   }
   // What we understand and the idea page are written from the website's findings only; the agency's words stay as written.
   if (feature === 'understanding') {
-    const findings = understoodFindings(client, draft.contextFindings);
-    const key = findingsKey(findings, client.name);
-    const web = findings.filter(fromWebsite);
-    if (!web.length) return { feature, source: 'fallback', key, points: [] };
-    const r = await run(understandingTask, { name: client.name, findings: web.map(({ title, text, quote, icon, source, by }) => ({ title, text, quote, icon, source, by })) });
+    const web = websiteFacts(client);
+    const { key } = pointsFor(client);
+    const r = await run(understandingTask, { name: client.name, findings: web.slice(0, 20) });
     return { feature, source: r.source, reason: r.reason, key, points: r.output };
   }
   if (feature === 'idea') {
     const { templateId } = ConfigurationBody.parse(body ?? {});
     const t = templateById(templateId)!;
     const shown = pointsFor(client, draft.contextFindings);
-    const points = shown.items.filter(p => p.by === 'ai' || p.by === 'rules').map(({ headline, subtext }) => ({ headline, subtext }));
-    const r = await run(ideaTask, { name: client.name, solution: t.name, base: ideaCopyFor(t, client.name), points });
-    return { feature, source: r.source, reason: r.reason, key: shown.key, templateId: t.id, copy: r.output };
+    const publicPoints = shown.items.filter(p => p.by === 'ai' || p.by === 'rules');
+    const points = publicPoints.map(({ headline, subtext }) => ({ headline, subtext }));
+    const { key } = ideaFor(t, client);
+    const base = ideaCopyFor(t, client.name, publicPoints);
+    if (!points.length) return { feature, source: 'fallback', key, templateId: t.id, copy: base };
+    const r = await run(ideaTask, { name: client.name, solution: t.name, base, points });
+    const finding = (r.output.problem as { finding?: number }).finding;
+    const evidence = finding === undefined ? base.evidence : publicPoints[finding]?.evidence;
+    return { feature, source: r.source, reason: r.reason, key, templateId: t.id, copy: { ...r.output, evidence } };
   }
   if (feature === 'ranking') {
     const r = await run(rankingTask, { facts });

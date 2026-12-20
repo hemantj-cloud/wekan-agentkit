@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import { allowedStage, withRetry, blankClient, blankDraft, normalizeWorkspace, hostOf, mapLegacyDraft, normalizeDraft, saveDraft, DraftSchema, type Draft, type SiteRead, type Workspace } from '@agentkit/domain';
 import type { Db } from '../db/client';
-import { onboardingDrafts, workspaces } from '../db/schema';
+import { onboardingDrafts, users, workspaces } from '../db/schema';
 import { conflict, notFound, unauthorized } from '../errors';
 import type { Session, SessionUser } from '../auth/session';
 import { loadWorkspace, mutate, persistChanges } from './workspace';
@@ -90,8 +90,10 @@ const redirectFor = (projectId: string | null | undefined, clientId: string | nu
 
 /** Turns the draft into the user's workspace, client and solution. Idempotent: a repeated save returns the first result. */
 export async function saveOnboarding(db: Db, session: Session, user: SessionUser | undefined, details: { agencyName: string; ownerName: string }): Promise<SaveResult> {
-  if (!user) throw unauthorized('Sign in with Google to save your workspace.');
+  if (!user) throw unauthorized('Sign in to save your workspace.');
   return db.transaction(async tx => {
+    // Serialize concurrent saves from separate verified sessions for the same owner.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
     const [already] = await tx.select().from(onboardingDrafts)
       .where(and(eq(onboardingDrafts.userId, user.id), isNull(onboardingDrafts.workspaceId)))
       .orderBy(desc(onboardingDrafts.updatedAt)).limit(1);

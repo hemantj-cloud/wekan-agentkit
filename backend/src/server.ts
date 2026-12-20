@@ -1,3 +1,4 @@
+import { emailRoutes } from './auth/email';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
@@ -34,6 +35,7 @@ export type Deps = {
   env: Env;
   /** Injected in tests to avoid real network calls. */
   readSite?: (url: string) => Promise<SiteRead>;
+  sendCode?: (email: string, code: string) => Promise<void>;
   googleFetch?: typeof fetch;
   /** Mutations allowed per session per minute (lowered in tests). */
   mutationLimit?: number;
@@ -106,7 +108,7 @@ export function buildServer(deps: Deps) {
     return { ok: dbState === 'up', db: dbState, version: VERSION };
   });
 
-  /* ---------- auth ---------- */
+  emailRoutes(app, deps, secure);
   app.get('/api/auth/me', async (req) => {
     const session = await readSession(db, req);
     const user = await userFor(db, session);
@@ -137,8 +139,15 @@ export function buildServer(deps: Deps) {
     if (!state || !q.code) return fail('signin_failed');
     try {
       const profile = await exchange(google, q.code, state.verifier, deps.googleFetch);
-      const [user] = await db.insert(users).values({ googleSub: profile.sub, email: profile.email, name: profile.name, pictureUrl: profile.picture })
-        .onConflictDoUpdate({ target: users.googleSub, set: { email: profile.email, name: profile.name, pictureUrl: profile.picture, lastLoginAt: new Date() } }).returning();
+      const fields = { email: profile.email.toLowerCase(), name: profile.name, pictureUrl: profile.picture, lastLoginAt: new Date() };
+      const [user] = await db.transaction(async tx => {
+        const existing = await tx.update(users).set(fields).where(eq(users.googleSub, profile.sub)).returning();
+        if (existing.length) return existing;
+        await tx.insert(users).values({ googleSub: profile.sub, ...fields }).onConflictDoNothing();
+        return tx.update(users).set({ ...fields, googleSub: profile.sub })
+          .where(sql`lower(users.email) = ${fields.email} and (users.google_sub is null or users.google_sub = ${profile.sub})`).returning();
+      });
+      if (!user) return fail('signin_failed');
       const old = await readSession(db, req);
       await rotateSession(db, reply, old, user.id, secure);
       if (Math.random() < 0.05) sweepExpired(db).catch(() => {});
@@ -193,14 +202,14 @@ export function buildServer(deps: Deps) {
   });
 
   app.post('/api/onboarding/site-read', async (req, reply) => {
-    const { url, retry } = SiteReadRequest.parse(req.body);
+    const { url, retry, refresh } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
     if (!host) throw badRequest('That doesn’t look like a website address.');
     const session = await sessionOf(req, reply);
     await limit(db, 'site:' + session.idHash, 10, 60_000);
     const user = session.userId ? await userFor(db, session) : undefined;
     const [ws] = user ? await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, user.id)) : [];
-    const read = retry ? retryInput((await getOrCreateDraft(db, session)).client, host) : await cachedRead(db, host, deps.readSite ?? readSite);
+    const read = retry ? retryInput((await getOrCreateDraft(db, session)).client, host) : refresh ? await (deps.readSite ?? readSite)(host) : await cachedRead(db, host, deps.readSite ?? readSite);
     const site = await interpret(deps.ai, read, inferName(read, url), { sessionHash: session.idHash, ip: req.ip, userId: user?.id, email: user?.email, workspaceId: ws?.id });
     await attachSite(db, session, site, host, retry);
     return { site };

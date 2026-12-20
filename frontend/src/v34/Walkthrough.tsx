@@ -58,6 +58,13 @@ export function Walkthrough({ t, client, clientName, caps }: { t: Template; clie
           <span className="wt-track" aria-hidden="true"><i style={{ transform: `scaleX(${still ? 1 : fill})` }}/></span><span className="wt-title">{c.title}</span></button></li>; })}</ol>
       {!still && <span className="wt-time">{clock(elapsed)} / {clock(total)}</span>}
     </figcaption>
-    <p className="wt-caption" aria-live="polite">{started && current ? current.caption : 'Play to watch ' + chapters.length + ' steps of the conversation.'}</p>
+    <p className="wt-caption" aria-live="polite">
+      <svg className="lp-guide" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="24" fill="var(--mark-soft)"/>
+        <path d="M8 42Q24 19 40 42Q24 54 8 42M10 27V18A14 14 0 0 1 38 18V27Z" fill="var(--text)"/>
+        <ellipse cx="24" cy="21" rx="11" ry="13" fill="var(--surface)"/>
+        <path d="M12 20Q20 18 24 12Q27 17 36 18Q32 1 19 8Z" fill="var(--text)"/>
+        <path d="M20 21v2m8-2v2m-7 4q3 3 6 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/>
+      </svg>{started && current ? current.caption : 'Play to watch ' + chapters.length + ' steps of the conversation.'}</p>
   </figure>;
 }

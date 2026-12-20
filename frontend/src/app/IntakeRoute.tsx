@@ -32,7 +32,7 @@ export function IntakeRoute() {
   const asked = step && draftStages.includes(step as DraftStage) ? step as DraftStage : undefined;
   if (step && !asked) return <Navigate to={pathFor(draft.stage)} replace/>;
   const wanted = asked ?? 'client';
-  const stage = allowedStage(draft, wanted) ? wanted : allowedStage(draft, draft.stage) ? draft.stage : 'client';
+  const stage = allowedStage(draft, wanted) ? wanted : (wanted === 'opportunities' || wanted === 'save') && allowedStage(draft, 'extra') ? 'extra' : allowedStage(draft, draft.stage) ? draft.stage : 'client';
   if (stage !== wanted) return <Navigate to={pathFor(stage)} replace/>;
 
   const go = (s: DraftStage, options?: { replace?: boolean }) => {

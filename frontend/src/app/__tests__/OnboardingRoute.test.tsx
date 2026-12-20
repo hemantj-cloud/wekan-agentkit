@@ -53,7 +53,7 @@ describe('onboarding step guard', () => {
     const site = { status: 'failed' as const, error: 'unreachable', at: new Date(0).toISOString() };
     api.getDraft.mockResolvedValue(draft({ stage: 'opportunities' }, { name: 'Acme', website: 'acme.example', site }));
     mount('/start/save');
-    await waitFor(() => expect(path()).toBe('/start/opportunities'));
+    await waitFor(() => expect(path()).toBe('/start/extra'));
   });
 
   test('a v18 step link (questions, economics) lands on the draft’s own stage', async () => {

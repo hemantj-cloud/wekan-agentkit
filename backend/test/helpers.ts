@@ -28,7 +28,7 @@ export async function setup(overrides: Partial<Deps> = {}) {
   return { app, db, close: async () => { await app.close(); await pool.end(); } };
 }
 
-export const fakeSite = (): SiteRead => ({ status: 'read', url: 'https://salon.com/', title: 'A salon', description: 'Book an appointment online. Walk-ins welcome.', headings: ['Book an appointment'], excerpt: 'Calls go to voicemail while stylists are with clients. Join our loyalty club.', at: new Date().toISOString() });
+export const fakeSite = (): SiteRead => ({ status: 'read', url: 'https://salon.com/', title: 'A salon', description: 'Book an appointment online. Walk-ins welcome.', headings: ['Book an appointment'], excerpt: 'Calls go to voicemail while stylists are with clients. Join our loyalty club. We sell hair products. We serve local families. Customers can check stock levels. Our database stores orders.', at: new Date().toISOString() });
 
 /** Cookie header from a response's set-cookie, merged into an existing jar. */
 export function jar(prev: string, res: { headers: Record<string, unknown> }) {

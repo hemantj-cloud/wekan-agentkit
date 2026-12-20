@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { demoClientFor, finalizeIdea, ideaFor, optionsFor } from '@agentkit/domain';
+import { demoClientFor, finalizeIdea, ideaFor, rankedFor } from '@agentkit/domain';
 import { IdeaLanding } from './Landing';
 import { ideaMore } from './IdeaMore';
 import { Dock } from './ui';
@@ -10,7 +10,7 @@ import { now, type PW } from '../screens/project/Project';
 export function ProjectIdea({ client, p, t, w, href, go, edit }: PW) {
   const navigate = useNavigate();
   const shown = ideaFor(t, client, client.contextFindings);
-  const others = optionsFor(client).options.map(m => m.template.id).filter(id => id !== t.id);
+  const others = rankedFor(client).recommended.map(m => m.template.id).filter(id => id !== t.id).slice(0, 2);
   const compare = () => { const h = href('idea', 'idea'); navigate(h + (h.includes('?') ? '&' : '?') + 'compare'); };
   function confirm() {
     edit(s => { const pr = s.projects?.find(y => y.id === p.id); if (pr) finalizeIdea(pr, now()); });

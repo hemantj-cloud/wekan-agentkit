@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 /*
  * End-to-end onboarding run against the local stack (frontend :5180 → backend :3100 → Neon agentkit DB).
  * Usage: BASE=http://localhost:5180 SITE=stripe.com node tests/e2e.mjs
@@ -26,7 +27,7 @@ async function overflow(page) {
 }
 
 /** E2E_VIEWPORTS=mobile (or desktop) runs one viewport only. */
-const VIEWPORTS = [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]].filter(([l]) => !process.env.E2E_VIEWPORTS || process.env.E2E_VIEWPORTS.split(',').includes(l));
+const VIEWPORTS = [['desktop', { width: 1440, height: 900 }], ['compact', { width: 1280, height: 720 }], ['mobile', { width: 390, height: 844 }]].filter(([l]) => !process.env.E2E_VIEWPORTS || process.env.E2E_VIEWPORTS.split(',').includes(l));
 for (const [label, viewport] of VIEWPORTS) {
   // A fresh browser per viewport: long runs against Vercel from one browser intermittently hit net::ERR_TIMED_OUT.
   const own = await chromium.launch({ executablePath: chrome, headless: true });
@@ -38,7 +39,12 @@ for (const [label, viewport] of VIEWPORTS) {
 
   await page.goto(BASE + '/');
   check(/Sell AI solutions to your clients/.test(await page.locator('h1').innerText()), label + ': v34 start screen');
-  const shot = name => page.screenshot({ path: `${OUT}/${label}-${name}.png` });
+  const shot = async name => {
+    await page.screenshot({ path: `${OUT}/${label}-${name}.png` });
+    if (!await page.evaluate(() => Boolean(window.axe))) await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
+    const issues = await page.evaluate(async () => (await window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
+    check(!issues.length && !(await overflow(page)), label + ' ' + name + ' axe and overflow ' + JSON.stringify(issues));
+  };
   await shot('01-client');
   await walk(page, { at: '/start', check, label, site: SITE, shot: n => shot('0' + n) });
   check(!(await overflow(page)), label + ': the idea page has no horizontal overflow');
@@ -57,7 +63,7 @@ for (const [label, viewport] of VIEWPORTS) {
     // Back from Google: the same idea, unlocked; Continue keeps it and opens the project, with nothing asked.
     await page.goto(BASE + '/start/opportunities');
     check(await page.locator('.lp-open').waitFor({ timeout: 15_000 }).then(() => true, () => false) && await page.locator('.lp-locked').count() === 0, 'save: signed in, the same idea opens unlocked');
-    await page.locator('.lp-hero').getByRole('button', { name: /^Continue with this idea/ }).click();
+    await page.locator('.lp-float').getByRole('button', { name: /^Continue with this idea/ }).click();
     const opened = await page.waitForURL(/\/projects\/[^/]+\/idea/, { timeout: 30_000 }).then(() => true).catch(() => false);
     check(opened, 'save: Path A opens the project at Idea (' + page.url() + ')');
     await page.waitForTimeout(1500);
@@ -93,13 +99,7 @@ for (const [label, viewport] of VIEWPORTS) {
   await page.getByRole('button', { name: /^Continue/ }).click();
   await page.waitForURL(/\/start\/extra/, { timeout: 30_000 });
   check(/We couldn’t read unread-clinic-e2e\.invalid/.test(await page.locator('main h1').innerText()), label + ': understanding asks what to know instead of inventing findings');
-  await page.locator('.lp-know-foot button.btn-primary').click();
-  await page.waitForURL(/\/start\/opportunities/);
-  await page.waitForTimeout(1000);
-  const eyebrow = await page.locator('.lp-crumb').evaluate(e => e.textContent ?? '');
-  const text = await page.locator('main').innerText();
-  check(/Closest fit \d+ of \d+/.test(eyebrow), label + ': no recommendation, only a “closest fit” (' + eyebrow.replace(/\s+/g, ' ') + ')');
-  check(/confirm the need/.test(text), label + ': empty state asks to confirm the need');
+  check(await page.getByRole('button', { name: 'Retry website read' }).isVisible() && await page.locator('.lp-point').count() === 0, label + ': missing evidence prompts a retry');
   check(!(await overflow(page)), label + ': empty state has no horizontal overflow');
   await page.screenshot({ path: `${OUT}/${label}-empty-02-opportunities.png`, fullPage: true });
   check(errors.length === 0, label + ': empty state has no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
@@ -133,7 +133,7 @@ for (const [label, viewport] of VIEWPORTS) {
 // Workspace screens, signed in as the founder who just saved (local only: production sign-in needs real Google).
 if (signedInSid) {
   try {
-    for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
+    for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['compact', { width: 1280, height: 720 }], ['mobile', { width: 390, height: 844 }]]) {
       const context = await browser.newContext({ viewport });
       await context.addCookies([{ name: 'wk_sid', value: signedInSid, url: BASE }]);
       const page = await context.newPage();

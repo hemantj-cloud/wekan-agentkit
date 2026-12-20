@@ -43,7 +43,7 @@ export function Money({ value, tone }: { value: string; tone?: 'pos' | 'neg' }) 
 }
 
 /** A modal. Escape and the backdrop close it, and focus returns to whatever opened it. `closable` adds a visible Close button. */
-export function Dialog({ open, onClose, title, children, labelledBy, closable, className = '' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; labelledBy?: string; closable?: boolean; className?: string }) {
+export function Dialog({ open, onClose, title, children, labelledBy, closable, cycleFocus, className = '' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; labelledBy?: string; closable?: boolean; cycleFocus?: boolean; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const id = useId();
@@ -58,7 +58,16 @@ export function Dialog({ open, onClose, title, children, labelledBy, closable, c
       if (el?.isConnected) requestAnimationFrame(() => el.focus({ preventScroll: true }));
     }
   }, [open]);
-  return <dialog ref={ref} className={'dialog' + (closable ? ' closable' : '') + (className ? ' ' + className : '')} aria-labelledby={labelledBy ?? id} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
+  function wrapTab(e: KeyboardEvent<HTMLDialogElement>) {
+    if (!cycleFocus || e.key !== 'Tab') return;
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('button:enabled, input:enabled, a[href], [tabindex="0"]')];
+    const first = stops[0], last = stops.at(-1);
+    if (first && last && e.target === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
+  return <dialog ref={ref} onKeyDown={wrapTab} className={'dialog' + (closable ? ' closable' : '') + (className ? ' ' + className : '')} aria-labelledby={labelledBy ?? id} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === ref.current) onClose(); }}>
     {open && <div className="dialog-inner"><h2 id={labelledBy ?? id}>{title}</h2>
       {closable && <button type="button" className="dialog-x" aria-label="Close" title="Close" onClick={onClose}><X size={18} aria-hidden="true"/></button>}
       {children}</div>}

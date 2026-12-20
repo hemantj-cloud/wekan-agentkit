@@ -36,7 +36,7 @@ export function OnboardingRoute() {
   if (step === 'why') return <Navigate to="/start/opportunities" replace/>;
   const asked = (step && draftStages.includes(step as DraftStage) ? step : step ? undefined : 'client') as DraftStage | undefined;
   const wanted = step === undefined ? 'client' : asked ?? draft.stage;
-  const stage = allowedStage(draft, wanted) ? wanted : allowedStage(draft, draft.stage) ? draft.stage : 'client';
+  const stage = allowedStage(draft, wanted) ? wanted : (wanted === 'opportunities' || wanted === 'save') && allowedStage(draft, 'extra') ? 'extra' : allowedStage(draft, draft.stage) ? draft.stage : 'client';
   if (step === 'start' || (step && !asked)) return <Navigate to={pathFor(stage)} replace/>;
   if (stage !== wanted) return <Navigate to={pathFor(stage)} replace/>;
 
@@ -65,7 +65,8 @@ export function OnboardingRoute() {
       account={{
         signedIn: Boolean(me?.user), email: me?.user?.email, name: me?.user?.name,
         agency: me?.workspace?.name, owner: me?.workspace?.owner || me?.user?.name,
-        signIn: () => { flush().finally(() => signIn('/start/save')); },
+        flush,
+        signIn: () => { flush().finally(() => signIn('/start/opportunities')); },
         logIn: () => { flush().finally(() => signIn(location.pathname)); },
         error: signInErrors[params.get('error') ?? ''],
       }}/>

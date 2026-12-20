@@ -126,7 +126,7 @@
 .cmp-add { min-height: 40px; margin-left: var(--s-1); }
 .cmp-staged { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--mark-soft); color: var(--mark-ink); font-size: var(--fs-label); }
 .cmp-reading { margin-right: auto; font-size: var(--fs-label); color: var(--muted); }
-.cmp-flash { margin: 0; min-height: 96px; display: flex; align-items: center; font-weight: 600; color: var(--mark-ink); animation: rise var(--t) var(--spring-soft) both; }
+.cmp-flash { margin: 0; min-height: 96px; display: flex; align-items: center; font-weight: 600; color: var(--text); }
 .cmp-note { margin: var(--s-2) 0 0; font-size: var(--fs-caption); color: var(--muted); }
 .cmp-added { margin-top: var(--s-4); }
 .cmp-count { margin: 0 0 var(--s-2); font-size: var(--fs-label); font-weight: 650; color: var(--muted); }
@@ -384,4 +384,26 @@
   .cmp-flash, .lp-point, .lp-verb, .lp-dots i { animation: none; }
   .lp-reading-line::after { display: none; }
   .wt-track i, .cmp-box, .lp-read, .lp-float { transition: none; }
+}
+
+.lp-points .lp-point:not(.editing) { background: transparent; border: 0; padding: var(--s-3) 0; }
+.lp-know details, .lp-sec details { margin-block: var(--s-4); overflow-wrap: anywhere; }
+.lp-scene { display: grid; gap: var(--s-3); padding: 0; list-style: none; font-size: var(--fs-title); line-height: 1.6; }
+.lp-email { display: grid; gap: var(--s-3); text-align: left; }
+.lp-email p:empty { margin: 0; }
+.lp-video .wt-caption { display: flex; gap: var(--s-3); align-items: center; text-align: left; height: auto; }
+.lp-guide { width: 48px; flex: none; }
+.onboarding .lp-idea { padding-bottom: 140px; }
+html:has(.lp-float) { scroll-padding-bottom: 140px; }
+@media (min-width: 761px) {
+  .lp-idea .lp-locked { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .lp-idea .lp-float { flex-direction: column; gap: var(--s-2); }
+  .lp-idea .lp-float p { display: block; text-align: center; }
+  .lp-idea .lp-float button { width: 100%; }
+  .lp-bar .lp-crumb { display: flex; flex-shrink: 0; gap: var(--s-1); }
+  .lp-crumb strong { max-width: 14vw; overflow: hidden; text-overflow: ellipsis; }
+  .lp-bar:has(.lp-crumb) .ob-dev, .lp-bar:has(.lp-crumb) .lp-bar-end > .btn-link { display: none; }
+  .lp-bar .lp-others-btn { white-space: normal; }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNED_WORDS, aiTypeOf, copyProblem, findingsKey, ideaCopyFor, ideaCopyIds, ideaProblem, pointOf, pointProblem, possessive, statFor, templateIds, templateById, type SiteFinding } from '../src';
+import { blankDraft, DraftSchema, pointsFor, topics, BANNED_WORDS, aiTypeOf, copyProblem, findingsKey, ideaCopyFor, ideaCopyIds, ideaProblem, pointOf, pointProblem, possessive, statFor, templateIds, templateById, type SiteFinding } from '../src';
 
 const names = ['Northwind Supply', 'Harbor Partners', 'Alder & Co', 'Quill'];
 
@@ -32,9 +32,9 @@ describe('idea copy', () => {
     expect(statFor('database-connector')).toBeUndefined();
   });
 
-  it('labels every row that isn’t counted from the template’s own steps as an estimate', () => {
+  it('counts only actions in the example', () => {
     for (const id of templateIds) for (const r of ideaCopyFor(templateById(id)!, 'Quill').beforeAfter) {
-      if (!r.isEstimate) expect(r.before + r.after, `${id}: ${r.label}`).toMatch(/\d/);
+      expect(r.before + r.after, `${id}: ${r.label}`).toMatch(/\d/);
     }
   });
 
@@ -42,7 +42,7 @@ describe('idea copy', () => {
     for (const w of BANNED_WORDS) expect(copyProblem(`It is ${w} today.`, { maxWords: 20 })).toMatch(/banned/);
     expect(copyProblem('The leading firm in town.', { maxWords: 20 })).toMatch(/marketing/);
     expect(copyProblem('one two three four', { maxWords: 3 })).toMatch(/more than 3 words/);
-    expect(copyProblem('Star Health sells cover to families.', { maxWords: 5, name: 'Star Health' })).toBeUndefined();
+    expect(copyProblem('Star Health sells cover to families.', { maxWords: 5, name: 'Star Health' })).toMatch(/words/);
     expect(copyProblem('It answers calls. It books visits. It logs them.', { maxWords: 20, maxSentences: 2 })).toMatch(/sentences/);
   });
 
@@ -64,17 +64,11 @@ describe('points from findings', () => {
   const ai: SiteFinding = { title: 'Hospital beds', text: 'Quill supplies hospital beds to clinics. Clinics order online and get delivery in a week.', source: 'Homepage', icon: 'business', by: 'ai' };
   const edited: SiteFinding = { title: 'Beds', text: 'They rent beds too.', source: 'Edited by you · Homepage', icon: 'business', by: 'edited' };
 
-  it('quotes the website for a rule-based finding', () => {
-    const p = pointOf(rules, 'Quill');
-    expect(p.headline).toBe('Here’s how Quill describes what it offers.');
-    expect(p.subtext).toBe('Their website says: “We supply hospital beds to clinics.”');
+  it('ties each number and bold phrase to its finding', () => {
+    const p = pointOf({ ...rules, url: 'https://quill.example', text: 'We supply 120 beds to clinics.' }, 'Quill');
     expect(pointProblem(p, 'Quill')).toBeUndefined();
-  });
-
-  it('turns a two-sentence finding into a headline and its meaning', () => {
-    const p = pointOf(ai, 'Quill');
-    expect(p.headline).toBe('Quill supplies hospital beds to clinics.');
-    expect(p.subtext).toBe('Clinics order online and get delivery in a week.');
+    expect(pointProblem({ ...p, bold: '' }, 'Quill')).toMatch(/bold/);
+    expect(pointProblem({ ...p, subtext: 'We supply 12 beds to clinics.' }, 'Quill')).toMatch(/number/);
   });
 
   it('keeps the agency’s words as written', () => {
@@ -82,13 +76,46 @@ describe('points from findings', () => {
   });
 
   it('never sells on the understanding page', () => {
-    expect(pointProblem({ icon: 'business', headline: 'Quill has a gap in support.', subtext: 'Calls wait.' }, 'Quill')).toMatch(/doesn’t mention/);
-    expect(pointProblem({ icon: 'business', headline: 'Quill could use AI.', subtext: 'Calls wait.' }, 'Quill')).toMatch(/doesn’t mention/);
+    expect(pointProblem({ icon: 'business', bold: 'Calls', headline: 'Quill has a gap in support.', subtext: 'Calls wait.' }, 'Quill')).toMatch(/doesn’t mention/);
+    expect(pointProblem({ icon: 'business', bold: 'Calls', headline: 'Quill could use AI.', subtext: 'Calls wait.' }, 'Quill')).toMatch(/doesn’t mention/);
   });
 
   it('keys findings so points are rewritten only when they change', () => {
     expect(findingsKey([ai], 'Quill')).toBe(findingsKey([{ ...ai }], 'Quill'));
     expect(findingsKey([ai], 'Quill')).not.toBe(findingsKey([edited], 'Quill'));
     expect(findingsKey([ai], 'Quill').length).toBeLessThan(20);
+  });
+});
+
+describe('landing evidence contract', () => {
+  it('discards obsolete generated copy without losing a saved client or correction', () => {
+    const draft = blankDraft();
+    const client = { ...draft.client, name: 'Quill', website: 'quill.example', note: 'Private context',
+      findings: [{ by: 'edited', title: 'Our offer', text: 'We rent beds.', icon: 'business', source: 'Owner' }],
+      points: { key: 'old', by: 'ai', items: [{ icon: 'business', headline: 'Old', subtext: '' }] } };
+    const restored = DraftSchema.parse({ ...draft, client }).client;
+    expect(restored.points).toBeUndefined();
+    expect(restored.note).toBe(client.note);
+    expect(restored.findings).toEqual(client.findings);
+    restored.site = { status: 'read', at: '', excerpt: 'We sell beds. We serve local clinics. Clinics can check stock levels.' };
+    expect(pointsFor(restored).items.map(p => p.topic)).toEqual(topics.slice(0, 3));
+    restored.linkPages = [{ url: 'https://quill.example/orders', text: 'Clinics can order by phone.' }];
+    const items = pointsFor(restored).items;
+    expect(items.map(p => p.topic)).toEqual(topics);
+    expect(items[3].evidence.url).toEqual(restored.linkPages[0].url);
+  });
+
+  it('rejects a changed measure, an empty subtext and a label', () => {
+    const p = pointOf({ icon: 'business', source: 'Site', url: 'https://quill.example', text: 'We supply 120 beds to clinics.' }, 'Quill');
+    expect(pointProblem({ ...p, headline: 'Quill supplies 120 clinics.' }, 'Quill')).toMatch(/unit/);
+    expect(pointProblem({ ...p, subtext: '' }, 'Quill')).toMatch(/empty/);
+    expect(pointProblem({ ...p, headline: 'Products: hospital beds.' }, 'Quill')).toMatch(/labels/);
+  });
+
+  it('rejects missing boundaries, repeated categories and unsupported counts', () => {
+    const c = ideaCopyFor(templateById('legal-intake')!, 'Quill');
+    expect(ideaProblem({ ...c, whatIf: c.whatIf.slice(1) }, '')).toBeTruthy();
+    expect(ideaProblem({ ...c, whatIf: c.whatIf.map(() => c.whatIf[0]) }, '')).toBeTruthy();
+    expect(ideaProblem({ ...c, beforeAfter: c.beforeAfter.map(r => ({ ...r, after: '15' })) }, '')).toBeTruthy();
   });
 });

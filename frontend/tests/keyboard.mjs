@@ -66,13 +66,12 @@ const viewport = { width: 1440, height: 900 };
   await page.keyboard.press('Enter');
   check(await page.evaluate(() => document.activeElement?.id === 'main'), 'skip link moves focus to main');
   check(Boolean(await tabTo(page, f => f.tag === 'input' && /website/i.test(f.name), 20, 'client')), 'website field reachable');
-  await page.keyboard.type('keyboard-clinic-e2e.invalid');
-  await page.keyboard.press('Enter');
-  await page.getByRole('heading', { name: /We couldn’t read/ }).waitFor({ timeout: 30_000 });
-  check(Boolean(await tabTo(page, byName(/^Continue/), 40, 'reading')), 'failed read: Continue reachable');
+  await page.keyboard.type(process.env.SITE ?? 'stripe.com');
   await page.keyboard.press('Enter');
   await page.waitForURL(/extra/);
   await settle(page);
+  check(Boolean(await tabTo(page, byName(/^Something’s off/), 40, 'understanding')), 'inline editing reachable');
+  await page.keyboard.press('Enter');
   // The composer: type a note and add it with Ctrl+Enter, without the mouse.
   const box = await tabTo(page, f => f.tag === 'textarea' && /website doesn’t say/.test(f.name), 40, 'understanding');
   check(Boolean(box), 'What we understand: the composer is reachable');
@@ -103,8 +102,8 @@ const viewport = { width: 1440, height: 900 };
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check(/^Continue with this idea/.test((await focused(page))?.name ?? ''), 'sign-up: Escape closes it and focus returns to Continue');
-  const unlock = await tabTo(page, byName(/^Unlock for more details/), 80, 'idea');
-  check(Boolean(unlock), 'idea: “Unlock for more details” reachable');
+  const unlock = await tabTo(page, byName(/^Unlock the details/), 80, 'idea');
+  check(Boolean(unlock), 'idea: “Unlock the details” reachable');
   await page.screenshot({ path: `${OUT}/onboarding-idea.png` });
   await context.close();
 }

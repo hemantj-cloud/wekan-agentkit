@@ -3,7 +3,7 @@
 We port the prototype in `Ui-inspiration/` (React + Vite, hash routes, localStorage, sample data) into a production app in `agentkit/`:
 
 - `agentkit/frontend`: the UI, ported one screen and one route at a time, with **no static, sample or demo data**.
-- `agentkit/backend`: a real API on **Neon Postgres**, with server-side sessions and Google sign-in.
+- `agentkit/backend`: a real API on **Neon Postgres**, with server-side sessions and Google or email sign-in.
 - `agentkit/packages/domain`: the product rules, shared by both.
 
 Deployed on Vercel as **https://wekan-agentkit.vercel.app** (frontend) and **https://wekan-agentkit-api.vercel.app** (API). `agentkit.vercel.app` was already taken by another account.
@@ -88,6 +88,7 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M51 | [Text written by the model says so](M51-ai-labels.md) | AI labels on accepted requirements, wording and the proposal opening | Done |
 | M52 | [AI in the product experience](M52-ai-demo-chat.md) | Typed demo messages read by the model, questions answered, paced chat | Done (AI parts need `AI_MODE=full`) |
 | M53 | [Better findings from the website](M53-website-pages.md) | A few more pages read for the AI findings; sample business removed (see M50) | Done |
+| M54 | [Evidence and sign-up in onboarding](M54-onboarding-copy.md) | Four business points, supported ideas, email verification and accessibility | Implemented locally, provider verification pending |
 
 **Void (history only, do not use):** the seven v18/v34 templates, `docs/phase3/Agency_Templates.pdf`, [../templates-expansion/00-plan.md](../templates-expansion/00-plan.md) and M27–M30 ([M27](M27-template-foundations.md), [M28](M28-collections-and-self-service.md), [M29](M29-template-extensions.md), [M30](M30-documents-and-sales.md)). M31 was superseded by M32 and M37.
 
@@ -107,7 +108,9 @@ Plan and comparison: [../v34/00-scope-change.md](../v34/00-scope-change.md). Sou
 | M25 | [Other integrations](M25-other-integrations.md) | R8 | Not started |
 | M26 | [Invoicing](M26-invoicing.md) | R11 | Not started |
 
-**Current pointer:** (2026-12-09) **Phase 2b is merged and live** (PR #7, merge `017bcd7`): the catalogue is the ten Agency Kit templates (D26). A `pg_dump` backup was taken, there were no new migrations, and the template backfill mapped 1 solution and 45 drafts (0 left). API and web are deployed, production e2e passes 46/46, and `/api/ai/mode` is still `partial`. Before that (2026-12-08): M32–M40 live (PR #1). Still open: the PM questions in M44–M47 and PM-REVIEW §6/§8 #13; NitroCloud production access (Phase 3); 2 partly covered v34 journeys (32, 33) in [../v34/m40-journey-map.md](../v34/m40-journey-map.md). **Next:** M43 (AI summaries) or Phase 3, after the PM's answers. The app never names NitroStack or NitroCloud (D23). Technical debt: [../tech-debt.md](../tech-debt.md).
+**Current pointer** (2026-12-20) — [M54](M54-onboarding-copy.md) is implemented locally. Provider checks and release configuration remain.
+
+**Previous release** (2026-12-09) **Phase 2b is merged and live** (PR #7, merge `017bcd7`): the catalogue is the ten Agency Kit templates (D26). A `pg_dump` backup was taken, there were no new migrations, and the template backfill mapped 1 solution and 45 drafts (0 left). API and web are deployed, production e2e passes 46/46, and `/api/ai/mode` is still `partial`. Before that (2026-12-08): M32–M40 live (PR #1). Still open: the PM questions in M44–M47 and PM-REVIEW §6/§8 #13; NitroCloud production access (Phase 3); 2 partly covered v34 journeys (32, 33) in [../v34/m40-journey-map.md](../v34/m40-journey-map.md). **Next:** M43 (AI summaries) or Phase 3, after the PM's answers. The app never names NitroStack or NitroCloud (D23). Technical debt: [../tech-debt.md](../tech-debt.md).
 
 ## Work queue (re-planned 2026-12-08 for the v34 roadmap)
 

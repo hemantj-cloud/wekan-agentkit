@@ -95,13 +95,13 @@ export function clientRoutes(app: FastifyInstance, deps: Deps) {
   });
   app.post('/api/clients/intake/restart', async req => ({ draft: await restartDraft(db, (await intake(req)).scope) }));
   app.post('/api/clients/intake/site-read', async req => {
-    const { url, retry } = SiteReadRequest.parse(req.body);
+    const { url, retry, refresh } = SiteReadRequest.parse(req.body);
     const host = hostOf(url);
     if (!host) throw badRequest('That doesn’t look like a website address.');
     const { ws, user, scope } = await intake(req);
     await limit(db, 'site:ws:' + ws.id, 10, 60_000);
     // Same AI findings as onboarding (D32): the intake is the onboarding journey inside the workspace.
-    const raw = retry ? retryInput((await getOrCreateDraft(db, scope)).client, host) : await read(host);
+    const raw = retry ? retryInput((await getOrCreateDraft(db, scope)).client, host) : refresh ? await (deps.readSite ?? readSite)(host) : await read(host);
     const site = await interpret(deps.ai, raw, inferName(raw, url), { workspaceId: ws.id, userId: user.id, email: user.email, ip: req.ip });
     await attachSite(db, scope, site, host, retry);
     return { site };

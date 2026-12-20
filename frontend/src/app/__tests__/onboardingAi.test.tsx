@@ -53,7 +53,7 @@ describe('the idea page in AI_MODE=full', () => {
   test('AI order and AI copy: both labelled; the first idea in the AI order is shown in the AI’s words and kept on the client', async () => {
     ai.getAiMode.mockResolvedValue({ mode: 'full', model: true, tasks: ALL });
     const reversed = [...evidenceOrder()].reverse();
-    const written = (id: string) => ({ ...ideaCopyFor(templateById(id)!, 'Corner Salon'), headline: 'An ' + ideaCopyFor(templateById(id)!, 'Corner Salon').aiType + ' that keeps quotes moving' });
+    const written = (id: string) => ({ ...ideaCopyFor(templateById(id)!, 'Corner Salon'), headline: 'An ' + ideaCopyFor(templateById(id)!, 'Corner Salon').aiType + ' that keeps quotes moving.' });
     const v = show(vi.fn(async (feature: string, body?: { templateId: string }) => feature === 'ranking'
       ? { feature, source: 'model', order: reversed }
       : { feature, source: 'model', templateId: body!.templateId, key: ideaFor(templateById(body!.templateId)!, v.get().client, v.get().contextFindings).key, copy: written(body!.templateId) }));
