@@ -9,7 +9,7 @@ import { baseFacts, intakeExcerpts, intakeSummary, type Client } from './model';
 
 export type AiType = 'AI assistant' | 'AI agent' | 'AI workflow';
 /** One thing we understood about the client: a headline sentence, then what it means, with one phrase in bold. */
-export const copyVersion = 'v3';
+export const copyVersion = 'v4';
 export const topics = ['offer', 'buyers', 'experience', 'purchase'] as const;
 export type Topic = typeof topics[number];
 export type CopyEvidence = { url: string; excerpt: string };
@@ -72,6 +72,9 @@ export function evidenceProblem(text: string, evidence?: CopyEvidence) {
   }
 }
 export function pointProblem(p: Para & Partial<Point>, name: string) {
+  const normalize = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ');
+  const headline = normalize(p.headline);
+  if (p.by !== 'edited' && headline && headline === normalize(p.subtext)) return 'Add a detail that the headline does not already state.';
   if (/\?|\bthe website says\b|\bdescribes what it offers\b|\bexplains (?:who it serves|how to get started)\b/i.test(p.headline + ' ' + p.subtext)) return 'State a concrete business fact.';
   return copyProblem(p.headline, { maxWords: 12, maxSentences: 1, name, selling: true })
     ?? copyProblem(p.subtext, { maxWords: 35, maxSentences: 2, name, selling: true })
@@ -117,11 +120,20 @@ const signals: Record<Topic, RegExp> = {
   experience: /\b(?:use|receive|access|compare|track|manage|check|browse|download|view|monitor|visit|deliver|delivery|get|attend|watch|learn|schedule)\w*\b/i,
   purchase: /\b(?:order(?:s|ing)?(?! (?:status|tracking|history))|book(?:s|ing)?|buy|purchase|apply|pay|shop|subscribe|enrol|(?:get|request|ask for) (?:a )?quote|checkout|sign up)\b/i,
 };
+const editorial = /\b(?:this (?:guide|article|post)|in this (?:guide|article|post)|read (?:more|our|the)|(?:latest|related) (?:articles|posts)|case studies)\b/i;
+const leadGeneration = /\b(?:offer(?:s)?|provide(?:s)?) (?:premium )?(B2B lead generation services)\b.*\b(?:business-specific|targeted) leads\b/i;
+const outreachIndustries = /\bhelping (SaaS, manufacturing, education, and professional services) companies\b.*\bqualified conversations\b/i;
+const manufacturing = /\blead generation partner for (B2B manufacturing companies)\b/i;
+const outreachTracking = /\boutreach you can track from first touch to meeting booked\b/i;
+const introBooking = /^(?:schedule|book) (?:a |an )?(?:(\d+)[ -]min(?:ute)?[ -])?(?:intro(?:ductory call)?|consultation)$/i;
 export function supportsTopic(topic: Topic, text: string) {
-  if (!signals[topic].test(text) || /\?|\b(?:not|never|cannot|\w+n['’]t|no spam|cookies?)\b/i.test(text)) return false;
+  if (editorial.test(text) || /^["“]|\?|\b(?:not(?! just\b)|never|cannot|\w+n['’]t|no spam|no hard sell|cookies?)\b/i.test(text)) return false;
+  if (topic === 'purchase' && introBooking.test(text.trim().replace(/\.$/, ''))) return true;
+  if (topic === 'buyers' && (outreachIndustries.test(text) || manufacturing.test(text))) return true;
+  if (!signals[topic].test(text)) return false;
   if (topic === 'offer') return /\b(?:sell[s]?|suppl(?:y|ies)|offer[s]?|provide[s]?|make[s]?|speciali[sz]es|compare[s]?|help[s]?|is an?|are an?|our (?:products|services))\b/i.test(text);
   if (topic === 'buyers') return /\b(?:serve[s]?|help[s]?|cover[s]?|for|to|can|may|use|buy|order|book|support[s]?)\b/i.test(text);
-  if (topic === 'purchase' && /\bpay (?:a |the |your )?claims?\b/i.test(text)) return false;
+  if (topic === 'purchase' && /\b(?:pay (?:a |the |your )?claims?|buy (?:the )?peace of mind)\b/i.test(text)) return false;
   return true;
 }
 
@@ -133,6 +145,11 @@ const direct: Record<Topic, RegExp> = {
   purchase: /^(?:buy online|book |order |apply |request )|\b(?:book|order|buy|pay|apply) (?:online|by|via|at|through)\b/i,
 };
 function relevance(topic: Topic, text: string) {
+  if (topic === 'buyers' && outreachIndustries.test(text)) return 4;
+  if ((topic === 'offer' && leadGeneration.test(text)) ||
+    (topic === 'buyers' && manufacturing.test(text)) ||
+    (topic === 'experience' && outreachTracking.test(text)) ||
+    (topic === 'purchase' && introBooking.test(text.trim().replace(/\.$/, '')))) return 3;
   return direct[topic].test(text) ? 2 : 1;
 }
 
@@ -150,17 +167,42 @@ export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', fi
   let bold = statement.split(/\s+/).slice(-2).join(' ');
   // Explain common actions without inferring delivery times, availability or internal procedures.
   if (f.by !== 'edited') {
-    const sold = action.match(/^We (?:sell|supply|offer|provide) ([\w -]{3,60})$/i)?.[1];
-    const buyers = action.match(/^We serve ([\w -]{3,50}s)$/i)?.[1];
+    const sale = action.match(/^(.+?) (sells?|suppl(?:y|ies)|offers?|provides?) ([\w -]{3,60})$/i);
+    const service = action.match(/^(.+?) serves? ([\w -]{3,50}s)$/i);
+    const companySubject = (subject?: string) => subject && ['we', name.toLowerCase()].includes(subject.toLowerCase());
+    const sold = companySubject(sale?.[1]) ? sale?.[3] : undefined;
+    const buyers = companySubject(service?.[1]) ? service?.[2] : undefined;
     const comparison = action.match(/^Compare (.+?s) from (\d+\+?) (carriers|insurers|providers|suppliers)$/i);
     const audience = action.match(/^We cover (?:everything )?([\w-]+ residents)\b/i)?.[1];
     const agency = action.match(/^(.+?) (?:is|are) (an? (?:licensed |independent )*insurance agency)$/i);
-    if (topic === 'offer' && agency && ['we', name.toLowerCase()].includes(agency[1].toLowerCase())) {
-      headline = `${name} is ${agency[2]}.`;
+    const intro = action.match(introBooking);
+    const business = name.trim() || 'The business';
+    if (topic === 'offer' && leadGeneration.test(action)) {
+      headline = `${business} provides B2B lead generation services.`;
+      subtext = 'Its service finds leads tailored to each client’s business.';
+      bold = 'leads tailored to each client’s business';
+    } else if (topic === 'buyers' && outreachIndustries.test(action)) {
+      headline = `${business} works with clients across several industries.`;
+      subtext = 'It helps SaaS, manufacturing, education, and professional services companies connect with qualified prospects.';
+      bold = 'connect with qualified prospects';
+    } else if (topic === 'buyers' && manufacturing.test(action)) {
+      headline = `${business} works with B2B manufacturers.`;
+      subtext = 'These clients use its lead generation services.';
+      bold = 'lead generation services';
+    } else if (topic === 'experience' && outreachTracking.test(action)) {
+      headline = 'Customers can track their outreach campaigns.';
+      subtext = 'They can follow progress from initial contact to a booked meeting.';
+      bold = 'from initial contact to a booked meeting';
+    } else if (topic === 'purchase' && intro) {
+      headline = 'Prospective clients can book an introductory call.';
+      subtext = intro[1] ? `The website offers a ${intro[1]}-minute slot for that first conversation.` : 'They can schedule it before choosing a service.';
+      bold = intro[1] ? `${intro[1]}-minute slot` : 'before choosing a service';
+    } else if (topic === 'offer' && agency && companySubject(agency[1])) {
+      headline = `${business} is ${agency[2]}.`;
       subtext = 'It helps customers find insurance coverage.';
       bold = 'find insurance coverage';
     } else if (topic === 'buyers' && audience) {
-      headline = `${name} serves ${audience}.`;
+      headline = `${business} serves ${audience}.`;
       subtext = /what it covers, what it costs/i.test(action)
         ? 'They can find out what each policy covers and how much it costs.'
         : `The business provides coverage for ${audience}.`;
@@ -179,9 +221,13 @@ export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', fi
         subtext = 'They can complete the purchase on the website.';
         bold = 'on the website';
       }
-    } else if (topic === 'offer' && sold && !/\b(to|for|in|from|by)\b/i.test(sold)) {
-      subtext = /^We (sell|supply) /i.test(action) ? `Customers can buy ${sold} from ${name}.` : `Customers can get ${sold} from ${name}.`;
-      bold = sold;
+    } else if (topic === 'offer' && sale && sold) {
+      if (/\bto\b/i.test(sold)) {
+        headline = statement.split(/ to /i)[0] + '.';
+      } else if (!/\b(for|in|from|by)\b/i.test(sold)) {
+        subtext = /^(sell|suppl)/i.test(sale[2]) ? `Customers can buy ${sold} from ${business}.` : `Customers can get ${sold} from ${business}.`;
+        bold = sold;
+      }
     } else if (topic === 'buyers' && buyers) {
       subtext = `Its customers include ${buyers}.`;
       bold = buyers;

@@ -28,8 +28,8 @@ export const understandingTask: Task<UnderstandingInput, Point[]> = {
   prompt: ({ name, findings }) => ({
     system: sys('understanding', `Rewrite verified facts about a business as exactly four points for its owner's agency. Use only the facts given; return an empty array if a topic lacks support. End sentences with punctuation.
 Answer these questions in this order, one point each: 1. What do they sell? 2. Who buys it? Name each kind of buyer and what it means for them. 3. What happens when a customer uses it? 4. How do people buy it? Use topics offer, buyers, experience, purchase in order.
-State the facts directly. Skip slogans, questions and disclaimers. Never introduce a quote with “the website says”. Distinguish buyers from suppliers and buying from paying a claim.
-Headline: at most 12 words. Subtext: one or two sentences, at most 35 words.
+State the facts directly. Skip slogans, questions, disclaimers and editorial excerpts. A blog's readers are not evidence of who buys the service. Distinguish buyers from suppliers and buying from paying a claim. For services, an explicit consultation or contact step can explain how a prospect gets started.
+Headline: at most 12 words. Subtext: one or two sentences, at most 35 words. Add a concrete detail supported by the same fact. Avoid repeating or extending the headline verbatim.
 This page sells nothing: never mention AI, gaps, problems, opportunities, history, awards or size.
 ${copyRules}`, true),
     user: json({ business: name, facts: findings.map((f, i) => ({ id: i, title: f.title, text: f.text, quote: f.quote })) })

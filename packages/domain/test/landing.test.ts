@@ -110,6 +110,7 @@ describe('landing evidence contract', () => {
     expect(pointProblem({ ...p, headline: 'Quill supplies 120 clinics.' }, 'Quill')).toMatch(/unit/);
     expect(pointProblem({ ...p, subtext: '' }, 'Quill')).toMatch(/empty/);
     expect(pointProblem({ ...p, headline: 'Products: hospital beds.' }, 'Quill')).toMatch(/labels/);
+    expect(pointProblem({ ...p, headline: 'QUILL supplies beds.', subtext: 'Quill supplies beds!' }, 'Quill')).toMatch(/headline/);
   });
 
   it('rejects missing boundaries, repeated categories and unsupported counts', () => {
@@ -155,5 +156,28 @@ describe('business evidence after crawling', () => {
     expect(items[2].subtext).toContain('20+ carriers');
     expect(items[3].subtext).toContain('person');
     expect(items.map(p => p.subtext).join(' ')).not.toContain('The website says');
+  });
+
+  it('summarises an outbound agency using its offer, industries, tracking and consultation', () => {
+    const url = 'https://theglobalassociates.com/';
+    const industries = { url: url + 'who-we-serve/', text: 'The business delivers outbound campaigns helping SaaS, manufacturing, education, and professional services companies connect with qualified conversations, not just contact lists.' };
+    const client = { ...blankDraft().client, name: 'The Global Associates', website: url,
+      site: { status: 'read' as const, at: '', url, pages: [industries],
+        description: 'The Global Associates offer Premium B2B Lead Generation Services that boost your sales by delivering high-quality, business-specific leads.',
+        excerpt: [
+          'No hard sell – just a diagnostic conversation.',
+          'This guide breaks down 12 practical PQL Tricks that help SaaS teams identify genuine',
+          'The TGA Outreach Engine personalizes at scale — targeting the right accounts and personas with outreach you can track from first touch to meeting booked.',
+          'Schedule a 15-min intro',
+          'They buy the peace of mind that someone will show up.',
+        ].join('\n') } };
+    const { items } = pointsFor(client);
+    expect(items.map(p => p.topic)).toEqual(topics);
+    expect(items.map(p => p.subtext)).toEqual([
+      expect.stringContaining('tailored'), expect.stringContaining('professional services'),
+      expect.stringContaining('booked meeting'), expect.stringContaining('15-minute'),
+    ]);
+    expect(items[1].evidence.url).toBe(industries.url);
+    expect(items.every(p => !p.subtext.startsWith(p.headline.slice(0, -1)) && !pointProblem(p, client.name))).toBe(true);
   });
 });
