@@ -72,7 +72,7 @@ function PointCard({ p, n, editing, disabled, save }: { p: Point; n: number; edi
     <div className="lp-point-text">
       <h2>{p.headline}</h2>
       {p.subtext && <p><Bolded text={p.subtext} bold={p.bold}/></p>}
-      {/\d/.test(p.headline + p.subtext) && <a href={p.evidence.url}>Source for {p.topic}</a>}
+      {/\d/.test(p.headline + p.subtext) && <a href={p.evidence.url}>View source</a>}
     </div>
     {editing && <button type="button" className="btn-link sm lp-point-edit" disabled={disabled} aria-label={'Edit: ' + p.headline} onClick={() => setOpen(true)}><PenLine size={13} aria-hidden="true"/> Edit</button>}
   </li>;

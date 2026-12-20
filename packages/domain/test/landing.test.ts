@@ -119,3 +119,41 @@ describe('landing evidence contract', () => {
     expect(ideaProblem({ ...c, beforeAfter: c.beforeAfter.map(r => ({ ...r, after: '15' })) }, '')).toBeTruthy();
   });
 });
+
+describe('business evidence after crawling', () => {
+  const noise = [
+    'Uncertainty is for hurricane forecasts, not your insurance.',
+    'Does switching insurance companies raise your rate?',
+    'We don’t write the policy and we don’t pay the claim.',
+    'The insurer will pay the claim.',
+  ];
+  const facts = [
+    'HoneyQuote is a licensed independent insurance agency.',
+    'We cover coastal residents.',
+    'Compare quotes from 20+ carriers.',
+    'Buy online or bring in a human',
+  ];
+  function read(lines: string[]) {
+    return { ...blankDraft().client, name: 'HoneyQuote', website: 'www.honeyquote.com',
+      site: { status: 'read' as const, at: '', excerpt: lines.join('\n') } };
+  }
+
+  it('leaves unsupported topics missing instead of converting questions or disclaimers into claims', () => {
+    expect(pointsFor(read([...noise, facts[2]])).items.map(p => p.topic)).toEqual(['experience']);
+  });
+
+  it('prioritises direct evidence within the model budget and explains it without quoting the page', () => {
+    const client = read([...noise, ...Array.from({ length: 25 }, (_, i) => `Learn about policy option ${i}.`), ...facts]);
+    const { items } = pointsFor(client);
+    expect(items.map(p => p.topic)).toEqual(topics);
+    expect(items.map(p => p.evidence.excerpt)).toEqual(facts);
+    expect(items.every(p => p.finding < 20 && !pointProblem(p, client.name))).toBe(true);
+    expect(items.map(p => p.headline)).toEqual([
+      'HoneyQuote is a licensed independent insurance agency.', 'HoneyQuote serves coastal residents.',
+      'Customers can compare quotes.', 'Customers can buy online.',
+    ]);
+    expect(items[2].subtext).toContain('20+ carriers');
+    expect(items[3].subtext).toContain('person');
+    expect(items.map(p => p.subtext).join(' ')).not.toContain('The website says');
+  });
+});

@@ -9,7 +9,7 @@ import { baseFacts, intakeExcerpts, intakeSummary, type Client } from './model';
 
 export type AiType = 'AI assistant' | 'AI agent' | 'AI workflow';
 /** One thing we understood about the client: a headline sentence, then what it means, with one phrase in bold. */
-export const copyVersion = 'v2';
+export const copyVersion = 'v3';
 export const topics = ['offer', 'buyers', 'experience', 'purchase'] as const;
 export type Topic = typeof topics[number];
 export type CopyEvidence = { url: string; excerpt: string };
@@ -72,6 +72,7 @@ export function evidenceProblem(text: string, evidence?: CopyEvidence) {
   }
 }
 export function pointProblem(p: Para & Partial<Point>, name: string) {
+  if (/\?|\bthe website says\b|\bdescribes what it offers\b|\bexplains (?:who it serves|how to get started)\b/i.test(p.headline + ' ' + p.subtext)) return 'State a concrete business fact.';
   return copyProblem(p.headline, { maxWords: 12, maxSentences: 1, name, selling: true })
     ?? copyProblem(p.subtext, { maxWords: 35, maxSentences: 2, name, selling: true })
     ?? boldProblem(p)
@@ -112,12 +113,27 @@ export function ideaProblem(c: IdeaCopy, name: string) {
 
 const signals: Record<Topic, RegExp> = {
   offer: /\b(?:sell[s]?|suppl(?:y|ies)|offer[s]?|provide[s]?|make[s]?|services|products|insurance|speciali[sz]es)\b/i,
-  buyers: /\b(?:serve[s]? (?:[\w-]+ ){0,2}[\w-]+s|patients|families|businesses|hospitals|clinics|teams|students|homeowners|retailers|manufacturers|schools|parents|children|doctors|companies|shoppers|developers|employers|agencies|contractors|individuals|seniors|restaurants|insurers)\b/i,
+  buyers: /\b(?:serve[s]? (?:[\w-]+ ){0,2}[\w-]+s|patients|families|businesses|hospitals|clinics|teams|students|residents|homeowners|retailers|manufacturers|schools|parents|children|doctors|companies|shoppers|developers|employers|agencies|contractors|individuals|seniors|restaurants|insurers)\b/i,
   experience: /\b(?:use|receive|access|compare|track|manage|check|browse|download|view|monitor|visit|deliver|delivery|get|attend|watch|learn|schedule)\w*\b/i,
   purchase: /\b(?:order(?:s|ing)?(?! (?:status|tracking|history))|book(?:s|ing)?|buy|purchase|apply|pay|shop|subscribe|enrol|(?:get|request|ask for) (?:a )?quote|checkout|sign up)\b/i,
 };
 export function supportsTopic(topic: Topic, text: string) {
-  return signals[topic].test(text);
+  if (!signals[topic].test(text) || /\?|\b(?:not|never|cannot|\w+n['’]t|no spam|cookies?)\b/i.test(text)) return false;
+  if (topic === 'offer') return /\b(?:sell[s]?|suppl(?:y|ies)|offer[s]?|provide[s]?|make[s]?|speciali[sz]es|compare[s]?|help[s]?|is an?|are an?|our (?:products|services))\b/i.test(text);
+  if (topic === 'buyers') return /\b(?:serve[s]?|help[s]?|cover[s]?|for|to|can|may|use|buy|order|book|support[s]?)\b/i.test(text);
+  if (topic === 'purchase' && /\bpay (?:a |the |your )?claims?\b/i.test(text)) return false;
+  return true;
+}
+
+// Prefer explicit statements of role, audience and customer actions over incidental mentions.
+const direct: Record<Topic, RegExp> = {
+  offer: /\b(?:is an?|are an?) (?:licensed |independent )*insurance agency\b|\b(?:sell[s]?|suppl(?:y|ies)|offer[s]?|provide[s]?)\b/i,
+  buyers: /\b(?:serve[s]?|help[s]?|cover[s]?|designed for|built for)\b/i,
+  experience: /^(?:compare|check|track|browse|view) |\bcan (?:compare|check|track|browse|view|manage|use)\b/i,
+  purchase: /^(?:buy online|book |order |apply |request )|\b(?:book|order|buy|pay|apply) (?:online|by|via|at|through)\b/i,
+};
+function relevance(topic: Topic, text: string) {
+  return direct[topic].test(text) ? 2 : 1;
 }
 
 export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', finding = 0): Point {
@@ -129,28 +145,47 @@ export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', fi
   const lower = action.charAt(0).toLowerCase() + action.slice(1);
   const statement = imperative ? `Customers can ${lower}` : subject.replace(/^(Customers|Patients|Clinics|Families) (book|order|buy|check|browse|compare|receive|use)\b/, '$1 can $2');
   const summary = statement.split(/, | and | for | by | through /)[0];
-  const headings = {
-    offer: `${name} describes what it offers.`,
-    buyers: `${name} explains who it serves.`,
-    experience: `Customers can see how ${name} works.`,
-    purchase: `${name} explains how to get started.`,
-  };
-  const concise = wordsIn(summary) >= 3 && wordsIn(summary) <= 12 && !/[.!?] /.test(summary) && !/^(We|Our|You)\b/i.test(summary);
-  const headline = concise ? summary + '.' : headings[topic];
-  let subtext = f.by === 'edited' ? f.text : `The website says, “${excerpt}”`;
-  const focus = (f.by === 'edited' ? f.text.replace(/[.!?]$/, '') : action).split(/\s+/).slice(-2).join(' ');
-  let bold = topic === 'buyers' && f.by !== 'edited' ? action.match(signals.buyers)?.[0] ?? focus : focus;
+  let headline = summary + '.';
+  let subtext = statement + '.';
+  let bold = statement.split(/\s+/).slice(-2).join(' ');
   // Explain common actions without inferring delivery times, availability or internal procedures.
   if (f.by !== 'edited') {
-    const sold = action.match(/^We (?:sell|supply) ([\w -]{3,60})$/i)?.[1];
+    const sold = action.match(/^We (?:sell|supply|offer|provide) ([\w -]{3,60})$/i)?.[1];
     const buyers = action.match(/^We serve ([\w -]{3,50}s)$/i)?.[1];
-    if (topic === 'offer' && sold && !/\b(to|for|in|from|by)\b/i.test(sold)) {
-      subtext = `Customers can buy ${sold} from ${name}.`;
+    const comparison = action.match(/^Compare (.+?s) from (\d+\+?) (carriers|insurers|providers|suppliers)$/i);
+    const audience = action.match(/^We cover (?:everything )?([\w-]+ residents)\b/i)?.[1];
+    const agency = action.match(/^(.+?) (?:is|are) (an? (?:licensed |independent )*insurance agency)$/i);
+    if (topic === 'offer' && agency && ['we', name.toLowerCase()].includes(agency[1].toLowerCase())) {
+      headline = `${name} is ${agency[2]}.`;
+      subtext = 'It helps customers find insurance coverage.';
+      bold = 'find insurance coverage';
+    } else if (topic === 'buyers' && audience) {
+      headline = `${name} serves ${audience}.`;
+      subtext = /what it covers, what it costs/i.test(action)
+        ? 'They can find out what each policy covers and how much it costs.'
+        : `The business provides coverage for ${audience}.`;
+      bold = subtext.includes('policy') ? 'what each policy covers' : audience;
+    } else if (topic === 'experience' && comparison) {
+      const [, product, count, providers] = comparison;
+      headline = 'Customers can compare ' + product + '.';
+      bold = count + ' ' + providers;
+      subtext = `The ${product} come from ${bold}.`;
+    } else if (topic === 'purchase' && /^buy online(?: or .+)?$/i.test(action)) {
+      headline = 'Customers can buy online.';
+      if (/\bor .*(?:human|agent|person)\b/i.test(action)) {
+        subtext = 'They can also ask a person for help.';
+        bold = 'ask a person';
+      } else if (/^buy online$/i.test(action)) {
+        subtext = 'They can complete the purchase on the website.';
+        bold = 'on the website';
+      }
+    } else if (topic === 'offer' && sold && !/\b(to|for|in|from|by)\b/i.test(sold)) {
+      subtext = /^We (sell|supply) /i.test(action) ? `Customers can buy ${sold} from ${name}.` : `Customers can get ${sold} from ${name}.`;
       bold = sold;
     } else if (topic === 'buyers' && buyers) {
-      subtext = `The business names ${buyers} as customers.`;
+      subtext = `Its customers include ${buyers}.`;
       bold = buyers;
-    } else if (topic === 'experience' && /^(?:Customers can )?check stock levels$/i.test(action)) {
+    } else if (topic === 'experience' && /^(?:[\w-]+ can )?check stock(?: levels)?$/i.test(action)) {
       subtext = 'Customers can see how much of a product is available.';
       bold = 'how much of a product';
     } else if (topic === 'purchase' && /^book an appointment online$/i.test(action)) {
@@ -159,7 +194,8 @@ export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', fi
     }
   }
   return { topic, finding, icon: f.icon, source: f.source, by: f.by, evidence: { url: f.url ?? '', excerpt },
-    headline: f.by === 'edited' && f.title ? f.title : headline, subtext, bold };
+    headline: f.by === 'edited' && f.title ? f.title : headline,
+    subtext: f.by === 'edited' ? f.text : subtext, bold: f.by === 'edited' ? f.text.replace(/[.!?]$/, '').split(/\s+/).slice(-2).join(' ') : bold };
 }
 
 /** A stable key for a set of findings: points are written again only when the findings change. */
@@ -188,20 +224,28 @@ export function websiteFacts(c: Client): SiteFinding[] {
       if (facts.length >= 80) break;
     }
   }
-  return facts.filter(f => fromWebsite(f) && /^https?:\/\//i.test(f.url));
+  const eligible = facts.filter(f => fromWebsite(f) && /^https?:\/\//i.test(f.url));
+  // Keep every supported topic in the first 20 facts sent to the model.
+  const ranked = topics.map(topic => eligible.filter(f => supportsTopic(topic, f.quote || f.text))
+    .sort((a, b) => relevance(topic, b.quote || b.text) - relevance(topic, a.quote || a.text)));
+  return [...new Set(ranked.flatMap(list => list.slice(0, 5)).concat(...ranked))];
 }
 
 export function rulePoints(site: SiteFinding[], name: string) {
   const used = new Set<string>();
   return topics.flatMap(topic => {
-    const choices = site.map((f, i) => pointOf(f, name, topic, i)).filter(p => supportsTopic(topic, p.evidence.excerpt) && !pointProblem(p, name));
+    const choices = site.flatMap((f, i) => {
+      if (!supportsTopic(topic, f.quote || f.text)) return [];
+      const point = pointOf(f, name, topic, i);
+      return pointProblem(point, name) ? [] : [point];
+    });
     choices.sort((a, b) => {
       const overlaps = (p: Point) => topics.filter(k => supportsTopic(k, p.evidence.excerpt)).length;
-      return overlaps(a) - overlaps(b);
+      return relevance(topic, b.evidence.excerpt) - relevance(topic, a.evidence.excerpt) || overlaps(a) - overlaps(b);
     });
-    const best = choices.find(p => !used.has(p.subtext));
+    const best = choices.find(p => !used.has(p.evidence.excerpt));
     if (!best) return [];
-    used.add(best.subtext);
+    used.add(best.evidence.excerpt);
     return [best];
   });
 }
@@ -220,11 +264,11 @@ export function pointsFor(c: Client, _context?: SiteFinding[]) {
   const items = topics.flatMap(topic => {
     const original = base.find(p => p.topic === topic);
     const edit = saved?.items.find(p => p.by === 'edited' && p.topic === topic);
-    if (edit && original && edit.evidence?.url === original.evidence.url && edit.evidence.excerpt === original.evidence.excerpt) {
-      const rebound = { ...edit, finding: original.finding };
+    if (edit?.evidence) {
+      const finding = site.findIndex(f => f.url === edit.evidence.url && (f.quote || f.text).trim() === edit.evidence.excerpt);
+      const rebound = { ...edit, finding };
       if (valid(rebound)) return rebound;
     }
-    if (edit && valid(edit)) return edit;
     if (!original) return [];
     const legacy = previous.find(f => f.quote === original.evidence.excerpt);
     if (legacy) {
