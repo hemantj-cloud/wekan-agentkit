@@ -23,7 +23,7 @@ export type FindingIcon = 'business' | 'service' | 'quote' | 'catalogue' | 'book
 /** One thing learned about the client. `title` is the short bold line; `text` the supporting sentence. */
 /** `quote` is verbatim homepage text; `by: 'ai'` marks a finding an AI wrote, whose quote was checked against the page (M34). */
 export type SiteFinding = { title?: string; text: string; source: string; url?: string; icon: FindingIcon; quote?: string; by?: 'ai' | 'rules' | 'manual' | 'edited' | 'excerpt' };
-export type Evidence = { sourceName?: string; templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
+export type Evidence = { sourceName?: string; url?: string; templateId: string; label: string; quote: string; source: 'site' | 'told' | 'note' | 'answer' | 'file'; weight: number };
 export type Kind = 'insurance' | 'legal' | 'saas' | 'supplier' | 'professional' | 'organization' | 'general';
 
 export type ClientFacts = { name: string; website: string; site?: SiteRead; told: string[]; note: string; files?: { name: string; text?: string }[]; extra?: Evidence[] };
@@ -126,6 +126,14 @@ export function evidenceFor(facts: ClientFacts): Evidence[] {
   for (const s of signals) {
     const match = s.pattern.exec(text);
     if (match) found.push({ templateId: s.template, label: s.label, quote: quoteAround(text, match), source: 'site', weight: s.weight });
+  }
+  if (facts.site?.status === 'read') {
+    for (const page of facts.site.pages ?? []) {
+      const quote = page.text.split('\n').find(line => /^(?:order (?:tracking|status)|track (?:your|an) order)[.!]?$/i.test(line.trim()));
+      if (!quote) continue;
+      found.push({ templateId: 'operations-desk', label: 'Helps customers track their orders', quote: quote.trim(), url: page.url, source: 'site', weight: 2 });
+      break;
+    }
   }
   for (const tech of facts.site?.tech ?? []) {
     // A CRM on the site means customer records the Operations Desk can read; online ordering means orders and stock.

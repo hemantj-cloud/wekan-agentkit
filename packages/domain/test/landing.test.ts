@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankDraft, DraftSchema, pointsFor, topics, BANNED_WORDS, aiTypeOf, copyProblem, findingsKey, ideaCopyFor, ideaCopyIds, ideaProblem, pointOf, pointProblem, possessive, statFor, templateIds, templateById, type SiteFinding } from '../src';
+import { blankDraft, DraftSchema, pointsFor, topics, BANNED_WORDS, aiTypeOf, copyProblem, findingsKey, ideaCopyFor, ideaCopyIds, ideaFor, ideaProblem, optionsFor, pointOf, pointProblem, possessive, statFor, templateIds, templateById, type SiteFinding } from '../src';
 
 const names = ['Northwind Supply', 'Harbor Partners', 'Alder & Co', 'Quill'];
 
@@ -122,6 +122,32 @@ describe('landing evidence contract', () => {
 });
 
 describe('business evidence after crawling', () => {
+  it('completes onboarding for an installment storefront with public order support', () => {
+    const url = 'https://snapmint.com/';
+    const faq = url + 'faq';
+    const client = {
+      ...blankDraft().client, name: 'Snapmint', website: url,
+      site: {
+        status: 'read' as const, at: '', url,
+        title: 'Snapmint: Easy EMI Shopping without Credit Card | Debit Card EMIs',
+        description: 'Easy EMI Shopping Online without Credit Card from Snapmint. Shop on No Cost EMI using Debit Card or UPI.',
+        excerpt: 'Credit Card Not Required Login & Know Your Credit Limit\nTop 100 Deals',
+        pages: [{ url: faq, text: 'Orders from Partner Merchants\nOrder Tracking\nRefund Related' }],
+      },
+    };
+    const items = pointsFor(client).items;
+    expect(items.map(p => p.topic)).toEqual(topics);
+    expect(items.every(p => p.evidence.url === url && !pointProblem(p, client.name))).toBe(true);
+    const { options, strong } = optionsFor(client);
+    expect(strong).toBe(true);
+    expect(options[0].template.id).toBe('operations-desk');
+    const { copy } = ideaFor(options[0].template, client);
+    expect(copy.headline).toContain('checks order status');
+    expect(copy.evidence).toEqual({ url: faq, excerpt: 'Order Tracking' });
+    expect(ideaProblem(copy, client.name)).toBeUndefined();
+    expect(optionsFor({ ...client, site: { ...client.site, pages: [] } }).strong).toBe(false);
+  });
+
   const noise = [
     'Uncertainty is for hurricane forecasts, not your insurance.',
     'Does switching insurance companies raise your rate?',

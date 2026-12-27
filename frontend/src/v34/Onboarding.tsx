@@ -314,7 +314,7 @@ function UnderstandingStep({ draft, readSite, ai, sync, setDraft, next, rewrite,
     setRetrying(true);
     setFailure('');
     try {
-      const site = c.site?.retryable ? await readSite(c.website, undefined, true) : await readSite(c.website, undefined, false, true);
+      const site = await readSite(c.website, undefined, false, true);
       setDraft(d => d.client.website === c.website ? { ...d, client: { ...d.client, site }, updatedAt: new Date().toISOString() } : d, true);
       if (site.status !== 'read') setFailure('We still couldn’t read that page. Try another public link.');
     } catch (e) { setFailure((e as Error).message); }

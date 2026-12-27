@@ -133,5 +133,5 @@ test('incomplete evidence stays in completion until retry supports four topics',
   expect(document.querySelector('.lp-points')).toBeNull();
   fireEvent.click(retry);
   expect(await screen.findByText(/Sources · Summarised by AI/)).toBeTruthy();
-  expect(api.readSite).toHaveBeenCalledWith('acme.example', undefined, true);
+  expect(api.readSite).toHaveBeenCalledWith('acme.example', undefined, false, true);
 });

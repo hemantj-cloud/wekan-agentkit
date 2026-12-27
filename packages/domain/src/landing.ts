@@ -126,8 +126,16 @@ const outreachIndustries = /\bhelping (SaaS, manufacturing, education, and profe
 const manufacturing = /\blead generation partner for (B2B manufacturing companies)\b/i;
 const outreachTracking = /\boutreach you can track from first touch to meeting booked\b/i;
 const introBooking = /^(?:schedule|book) (?:a |an )?(?:(\d+)[ -]min(?:ute)?[ -])?(?:intro(?:ductory call)?|consultation)$/i;
+const installmentSignals: Record<Topic, RegExp> = {
+  offer: /\bEMI shopping\b.*\b(?:without (?:a )?credit cards?|debit card EMIs?)\b/i,
+  buyers: /\bshopping online without (?:a )?credit cards?\b/i,
+  experience: /^(?:credit card not required\s+)?log\s*in (?:and|&) (?:know|check|see) your credit limit[.!]?$/i,
+  purchase: /\b(?:shop|pay) (?:on|with|in)\b.*\bEMIs?\b.*\busing (?:a )?debit card or UPI\b/i,
+};
 export function supportsTopic(topic: Topic, text: string) {
+  if (topic === 'experience' && installmentSignals.experience.test(text.trim())) return true;
   if (editorial.test(text) || /^["“]|\?|\b(?:not(?! just\b)|never|cannot|\w+n['’]t|no spam|no hard sell|cookies?)\b/i.test(text)) return false;
+  if (installmentSignals[topic].test(text)) return true;
   if (topic === 'purchase' && introBooking.test(text.trim().replace(/\.$/, ''))) return true;
   if (topic === 'buyers' && (outreachIndustries.test(text) || manufacturing.test(text))) return true;
   if (!signals[topic].test(text)) return false;
@@ -145,6 +153,7 @@ const direct: Record<Topic, RegExp> = {
   purchase: /^(?:buy online|book |order |apply |request )|\b(?:book|order|buy|pay|apply) (?:online|by|via|at|through)\b/i,
 };
 function relevance(topic: Topic, text: string) {
+  if (installmentSignals[topic].test(text)) return 3;
   if (topic === 'buyers' && outreachIndustries.test(text)) return 4;
   if ((topic === 'offer' && leadGeneration.test(text)) ||
     (topic === 'buyers' && manufacturing.test(text)) ||
@@ -177,7 +186,9 @@ export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', fi
     const agency = action.match(/^(.+?) (?:is|are) (an? (?:licensed |independent )*insurance agency)$/i);
     const intro = action.match(introBooking);
     const business = name.trim() || 'The business';
-    if (topic === 'offer' && leadGeneration.test(action)) {
+    if (installmentSignals[topic].test(action)) {
+      [headline, subtext, bold] = installmentCopy[topic];
+    } else if (topic === 'offer' && leadGeneration.test(action)) {
       headline = `${business} provides B2B lead generation services.`;
       subtext = 'Its service finds leads tailored to each client’s business.';
       bold = 'leads tailored to each client’s business';
@@ -244,6 +255,13 @@ export function pointOf(f: SiteFinding, name: string, topic: Topic = 'offer', fi
     subtext: f.by === 'edited' ? f.text : subtext, bold: f.by === 'edited' ? f.text.replace(/[.!?]$/, '').split(/\s+/).slice(-2).join(' ') : bold };
 }
 
+const installmentCopy: Record<Topic, [headline: string, subtext: string, bold: string]> = {
+  offer: ['The business offers installment payments for shopping.', 'Shoppers can split purchases into monthly payments.', 'monthly payments'],
+  buyers: ['Online shoppers can use it without a credit card.', 'It serves people who want to shop online without using a credit card.', 'shop online'],
+  experience: ['Customers can check their credit limit.', 'They can sign in to see their limit.', 'sign in'],
+  purchase: ['Customers can pay in monthly installments.', 'The payment options include debit cards and UPI.', 'debit cards and UPI'],
+};
+
 /** A stable key for a set of findings: points are written again only when the findings change. */
 export function findingsKey(findings: SiteFinding[], name = '') {
   let h = 0x811c9dc5;
@@ -262,7 +280,7 @@ export function websiteFacts(c: Client): SiteFinding[] {
   const site = c.site;
   const url = site?.url || (/^https?:/.test(c.website) ? c.website : 'https://' + c.website);
   const facts = findingsFor(baseFacts(c)).map(f => ({ ...f, url: f.url || url, by: f.by ?? 'rules' as const }));
-  const pages = [{ url, text: [site?.description, site?.excerpt].join('\n') }, ...site?.pages ?? [], ...c.linkPages ?? []];
+  const pages = [{ url, text: [site?.title, site?.description, site?.excerpt].join('\n') }, ...site?.pages ?? [], ...c.linkPages ?? []];
   for (const page of pages) {
     for (const text of page.text.split(/\n|(?<=[.!?])\s+/).map(x => x.trim())) {
       if (!text || text.length > 400 || facts.some(f => (f.quote || f.text) === text)) continue;
@@ -328,17 +346,20 @@ export function pointsFor(c: Client, _context?: SiteFinding[]) {
 
 export function ideaFor(t: Template, c: Client, contextFindings?: SiteFinding[]) {
   const shown = pointsFor(c, contextFindings);
-  const key = findingsKey(shown.items.map(p => ({ icon: p.icon, text: JSON.stringify([p.topic, p.headline, p.subtext, p.bold, p.by, p.finding]), source: shown.key })), c.name + '|' + t.id);
+  const reasons = evidenceFor({ name: c.name, website: c.website, site: c.site, told: [], note: '' });
+  const tracking = reasons.find(r => r.templateId === t.id && r.url);
+  const key = findingsKey(shown.items.map(p => ({ icon: p.icon, text: JSON.stringify([p.topic, p.headline, p.subtext, p.bold, p.by, p.finding]), source: shown.key })), c.name + '|' + t.id + (tracking ? '|' + tracking.url + '|' + tracking.quote : ''));
   const saved = c.ideas?.[t.id];
-  const copy = ideaCopyFor(t, c.name, shown.items);
-  const reason = evidenceFor({ name: c.name, website: c.website, site: c.site, told: [], note: '' }).find(r => r.templateId === t.id && r.weight > 0);
-  if (reason && c.site?.url) copy.evidence = { url: c.site.url, excerpt: reason.quote };
+  const copy = ideaCopyFor(t, c.name, shown.items, Boolean(tracking));
+  const reason = tracking ?? reasons.find(r => r.templateId === t.id && r.weight > 0);
+  const reasonUrl = reason?.url ?? c.site?.url;
+  if (reason && reasonUrl) copy.evidence = { url: reasonUrl, excerpt: reason.quote };
 
   if (saved?.key === key && saved.copy.aiType === copy.aiType && !ideaProblem(saved.copy, c.name)) {
     const evidence = shown.items.find(p => p.evidence.url === saved.copy.evidence?.url && p.evidence.excerpt === saved.copy.evidence?.excerpt)?.evidence;
-    return { copy: { ...saved.copy, evidence: evidence ?? copy.evidence }, by: saved.by, key };
+    return { copy: { ...saved.copy, evidence: evidence ?? copy.evidence }, base: copy, by: saved.by, key };
   }
-  return { copy, by: 'rules' as const, key };
+  return { copy, base: copy, by: 'rules' as const, key };
 }
 
 /* ---------- the idea copy ---------- */
@@ -397,9 +418,11 @@ function countScene(steps: IdeaStep[]): BeforeAfterRow[] {
   }));
 }
 
-export function ideaCopyFor(t: Template, _name: string, points: Point[] = []): IdeaCopy {
+const orderTrackingScene: Scene = ['order status', 'checks order status for staff', 'Staff get order updates in chat.', 'Where is my order?', 'looks up the order in the connected system', 'checks the order status before replying'];
+
+export function ideaCopyFor(t: Template, _name: string, points: Point[] = [], orderTracking = false): IdeaCopy {
   const aiType = aiTypeOf(t);
-  const [topic, result, description, question, action, review] = scenes[t.id];
+  const [topic, result, description, question, action, review] = orderTracking ? orderTrackingScene : scenes[t.id];
   const evidence = points.find(p => p.evidence.excerpt.toLowerCase().includes(topic.split(' ')[0]))?.evidence;
   const steps: IdeaStep[] = [
     { actor: 'customer', kind: 'customer', text: `At 10:30 a customer asks, “${question}”` },

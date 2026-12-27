@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { capabilitiesFor, clientFacts, findingsFor, websiteFacts, ideaFor, ideaCopyFor, intakeSources, intakeExcerpts, pointsFor, templateById, TemplateIdSchema,  type Draft } from '@agentkit/domain';
+import { capabilitiesFor, clientFacts, findingsFor, websiteFacts, ideaFor, intakeSources, intakeExcerpts, pointsFor, templateById, TemplateIdSchema,  type Draft } from '@agentkit/domain';
 import { badRequest } from '../errors';
 import { configurationTask, rankingTask, summaryTask, withCore, type Task } from '../ai/tasks';
 import { ideaTask, understandingTask } from '../ai/landing';
@@ -41,8 +41,7 @@ export async function draftAi(ai: Ai | undefined, draft: Draft, feature: string,
     const shown = pointsFor(client, draft.contextFindings);
     const publicPoints = shown.items.filter(p => p.by === 'ai' || p.by === 'rules');
     const points = publicPoints.map(({ headline, subtext }) => ({ headline, subtext }));
-    const { key } = ideaFor(t, client);
-    const base = ideaCopyFor(t, client.name, publicPoints);
+    const { key, base } = ideaFor(t, client);
     if (!points.length) return { feature, source: 'fallback', key, templateId: t.id, copy: base };
     const r = await run(ideaTask, { name: client.name, solution: t.name, base, points });
     const finding = (r.output.problem as { finding?: number }).finding;
